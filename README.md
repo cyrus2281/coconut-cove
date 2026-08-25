@@ -110,6 +110,16 @@ Everything is generated at startup from seeded noise — geometry, textures
   patrolling the shallows that scatter when you wade in; a green sea turtle
   that hauls out on random nights to dig a nest and slip away before dawn;
   a sloop forever rounding the island; drifting clouds.
+- **The shy ones** — three animals that would rather you hadn't noticed them.
+  A blue-violet **coconut crab** the size of a dinner plate dens in the
+  closed canopy nearest the palm grove, patrolling on stilt legs and turning
+  a hauled-home husk between both chelipeds; come within a few metres and it
+  stops being a moving thing at all, until you leave. **Parrots** — two or
+  three pairs — hold one stand of kapok crowns and are mostly a rasping
+  squawk out of the leaves; what you see of them is the crossing, a flash of
+  scarlet and green over a gap and gone into the next crown. And a **gecko**
+  baskes flattened on a shore boulder until you close to three metres, at
+  which point it is simply on the far side of the rock, peeking back.
 - **Hermit crabs** — one to three of them live on the drift line, each
   wearing a real beach shell: the same spiral the scatter litters the wrack
   with, tinted from the same palette. They amble slowly, because they are
@@ -125,8 +135,8 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
-  are, a dolphin's blowhole chuff from out on the lane, rain overhead. No
-  audio files.
+  are, parrots rasping out of the kapok canopy, a dolphin's blowhole chuff
+  from out on the lane, rain overhead. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
   fig with a rideable rope swing, a shipwreck's ribs cresting a dune, and a
@@ -217,12 +227,15 @@ Everything is generated at startup from seeded noise — geometry, textures
 Open <http://localhost:5173/components> for a debug gallery of every piece of
 the island in isolation, each on a lit stage:
 
-- **Animals** — gull, ghost crab, hermit crab (amble / tuck in / moving
-  house, the last one staged between the shell it is leaving and the one it
-  is moving into), turtles, butterflies, all the reef fish, the shark, the
-  dolphin, the ray, the flying fish (wings stowed / snapping open / locked
-  flat for the glide), the moon jelly and the moray, with their poses on
-  buttons (fly / fold / crawl / dig / burst / breach / bow ride…).
+- **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
+  moving house, the last one staged between the shell it is leaving and the
+  one it is moving into), turtles, butterflies, all the reef fish, the
+  shark, the dolphin, the ray, the flying fish (wings stowed / snapping open
+  / locked flat for the glide), the moon jelly and the moray, with their
+  poses on buttons (fly / fold / crawl / dig / burst / breach / bow ride…).
+- **Forest** — the coconut crab (patrolling, working a nut, frozen still)
+  and a parrot flying the same instanced card the canopy sees, crossing,
+  gliding or folded on a perch.
 - **Palms & trees** — a coconut palm, a single frond green or dead, and the
   grandmother fig with her rope swing. Wind is the pose: still air, breeze,
   gale, driven through the same `uWindAmp` the grove sways on (the empty
@@ -247,9 +260,9 @@ the island in isolation, each on a lit stage:
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
-  underwater wash) and seven one-shots (fire crackle, gull cry, coconut
-  thock, splash, thunder, dolphin chuff, bubble), each with a live spectrum,
-  a level meter, and the filter,
+  underwater wash) and eight one-shots (fire crackle, gull cry, parrot
+  squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each with
+  a live spectrum, a level meter, and the filter,
   swell and gain numbers read straight off the running node graph. Here the
   poses are **where you hear it from**: at the waterline or up the dune, under
   the crown or a few steps off, blazing or dying down, drizzle or downpour.
@@ -292,6 +305,9 @@ __beach.pondside()              // stand on the lagoon bank
 __beach.figview()               // face the grandmother fig
 __beach.swing()                 // sit on her rope swing (W/S pump, space flies)
 __beach.campview('summit')      // stand by a campfire ('beach' is the default)
+__beach.crabden()               // stand off the coconut crab in its forest den
+__beach.parrotroost()           // stand under the parrots and send them across
+__beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
 __beach.flyingfish()            // put a school of flying fish up right now
