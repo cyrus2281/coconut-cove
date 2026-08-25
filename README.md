@@ -102,6 +102,17 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Weather** — every couple of days a squall builds: the sky goes leaden,
   the sea grays and chops up, rain streaks lash the camera, the whole island
   soaks dark and then dries back out. Palms thrash, audio pours.
+- **The volcano's restless nights** — five kilometres out a stratovolcano
+  stands smoking on the horizon, its crater backlighting the base of its own
+  column after dark. Roughly one night in five to eight it wakes up: the
+  glow swells and pulses irregularly and the plume thickens, lit red from the
+  vent. Then, fifteen seconds later, the sound gets here — sound crosses that
+  water at 343 m/s, so the low sub-100 Hz swell of a pulse arrives long after
+  the light of it has faded, quiet enough to feel rather than hear. Nothing
+  points it out; connecting the two is yours to notice. The day after, ash
+  drifts over the cove and burns that evening's sunset down into coppers,
+  clearing again by the middle of the night. The island seed keeps the
+  calendar, so a given seed always rumbles on the same nights.
 - **Life & air** — gulls that soar, glide down, land, hop about and flush
   (crying off indignantly) when you walk up; ghost crabs that scuttle
   sideways, dodge surges and stitch tiny wave-washed tracks; fish schools
@@ -111,7 +122,8 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
-  are, rain overhead. No audio files.
+  are, rain overhead, and the volcano's sub-100 Hz rumble arriving from five
+  kilometres off. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
   fig with a rope swing, a shipwreck's ribs cresting a dune, and a walker's
@@ -173,8 +185,9 @@ the island in isolation, each on a lit stage:
   giant clam that slams shut on cue.
 - **Water & horizon** — the freshwater pond in its own basin (calm or in the
   rain), the volcano with its smoke column and night-lit crater (five
-  kilometres out, and big enough to look it), a sister island, and the
-  sloop.
+  kilometres out, and big enough to look it) under a clear sky, in a squall,
+  or on a restless night, where it brings its own dark and works the vent the
+  way the island's rare eventful nights do; a sister island, and the sloop.
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
@@ -208,6 +221,9 @@ __beach.tide()                  // { level, rising }
 __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
 __beach.sky.meteor(2)           // force a shooting star (at night)
+__beach.volcano.state()         // tonight's volcano: restless? which night is next?
+__beach.volcano.rumble()        // make tonight restless + pulse now (rumble lands ~15s later)
+__beach.volcano.calm()          // settle the mountain back down for tonight
 __beach.turtle.visit()          // invite the sea turtle ashore right now
 __beach.stampLine()             // lay a test track of footprints into the surge zone
 __beach.pondside()              // stand on the lagoon bank

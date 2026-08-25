@@ -406,6 +406,53 @@ export class OceanAudio {
     }
   }
 
+  // The volcano clearing its throat, five kilometres out. `delay` is the time
+  // the sound spends crossing that water (~14.6 s at 343 m/s), so this is
+  // fired the instant you see the pulse and simply arrives late. Sub-100 Hz
+  // noise swelling in over a couple of seconds and sinking away over five or
+  // six, under a near-infrasonic sine — deliberately quiet, more a pressure
+  // in the room than a sound, and easy to miss if you aren't listening.
+  rumble(delay = 14.6, intensity = 1) {
+    if (!this.ctx || this.muted) return 0;
+    const ctx = this.ctx;
+    const at = ctx.currentTime + Math.max(delay, 0);
+    const amp = 0.16 * Math.min(Math.max(intensity, 0), 1.4);
+    const swell = 1.6 + Math.random() * 1.2;
+    const fade = 5.5 + Math.random() * 3;
+    const ends = at + swell + fade;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    src.playbackRate.value = 0.26 + Math.random() * 0.12; // drag the noise down
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(95, at);
+    lp.frequency.exponentialRampToValueAtTime(38, ends);  // and darker as it goes
+    lp.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(Math.max(amp, 0.001), at + swell);
+    g.gain.exponentialRampToValueAtTime(0.0001, ends);
+    src.connect(lp).connect(g).connect(this.fx);
+    src.start(at, Math.random() * 3);
+    src.stop(ends + 0.2);
+
+    // the half you feel rather than hear
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(34 + Math.random() * 8, at);
+    o.frequency.exponentialRampToValueAtTime(21, ends);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, at);
+    og.gain.exponentialRampToValueAtTime(Math.max(amp * 0.7, 0.001), at + swell * 0.8);
+    og.gain.exponentialRampToValueAtTime(0.0001, ends);
+    o.connect(og).connect(this.fx);
+    o.start(at);
+    o.stop(ends + 0.2);
+    return delay;
+  }
+
   // Listen to one thing at a time. `null` is the island's full mix; a layer
   // id ('surf-a', 'wind', 'uw'...) is that bed alone; 'fx' is the one-shots
   // alone; `false` is silence. Only the component viewer ever calls this.

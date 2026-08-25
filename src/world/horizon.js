@@ -7,7 +7,8 @@
 // Landforms are wobbled lathe cones with height-banded vertex colors; the
 // exp2 fog paints the aerial haze by day and a squall swallows them whole.
 // At night the volcano's crater backlights the bottom of its own smoke
-// column.
+// column, and on the rare restless night (volcano.js keeps the calendar) it
+// does a great deal more than that.
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
@@ -200,9 +201,16 @@ export function volcanoPlume(rand, v, { count = 6, textures = null } = {}) {
 }
 
 const _smoke = new THREE.Color(), _ember = new THREE.Color();
+const _hot = new THREE.Color(1.0, 0.22, 0.08);   // the underlight on a pulse
+const _glowHot = new THREE.Color(1.0, 0.44, 0.14); // …and the halo above the rim
 
 // Cycle one cone's puffs up and downwind, and light the throat after dark.
-export function updatePlume(v, t) {
+// `vent` is the crater's unrest (0 on any ordinary night, up to 1 at the top
+// of a restless one): the glow swells and widens, the column thickens, and
+// the ember light climbs much further up the plume than a smoulder reaches.
+// It is all uniforms and material tweaks — the far LOD gains no geometry for
+// this, and on a calm night the arithmetic collapses back to what it was.
+export function updatePlume(v, t, vent = uniforms.uVent.value) {
   const night = uniforms.uNightF.value;
   const storm = uniforms.uStorm.value;
   const wind = uniforms.uWindDir.value;
@@ -219,18 +227,25 @@ export function updatePlume(v, t) {
       v.H + 4 + age * RISE * puffW,
       v.z + wind.y * age * DRIFT + Math.cos(age * 0.4 + p.wig) * 14
     );
-    const w = (65 + age * 6.5) * puffW;
+    const w = (65 + age * 6.5) * puffW * (1 + 0.22 * vent);
     p.s.scale.set(w, w * 0.9, 1);
-    const emberK = Math.max(0, 1 - k / 0.25) * night;
+    // the vent's light reaches a quarter of the way up the column at rest,
+    // most of the way up it when the throat is working
+    const emberK = Math.max(0, 1 - k / (0.25 + 0.4 * vent)) * night;
     p.s.material.opacity = 0.4 * sstep(0, 0.06, k) * Math.pow(1 - k, 1.5)
-      * (1 - storm * 0.45) * (1 + emberK * 0.4);
+      * (1 - storm * 0.45) * (1 + emberK * (0.4 + 0.5 * vent)) * (1 + 0.5 * vent);
     // day: pale ash gray; night: near-black, except the crater-lit base
     _smoke.setRGB(0.6, 0.58, 0.57).multiplyScalar(0.22 + 0.78 * (1 - night));
-    _ember.setRGB(1.0, 0.35, 0.16);
+    _ember.setRGB(1.0, 0.35, 0.16).lerp(_hot, vent);
     p.s.material.color.copy(_smoke).lerp(_ember, emberK * flick * 0.85);
   }
 
-  v.glow.material.opacity = night * (0.26 + 0.12 * flick) * (1 - storm * 0.85);
+  const g = v.glow.material;
+  g.opacity = Math.min(night * (0.26 + 0.12 * flick) + vent * (0.55 + 0.3 * flick), 1)
+    * (1 - storm * 0.85);
+  g.color.setRGB(1.0, 0.42, 0.18).lerp(_glowHot, vent * 0.6);
+  const halo = 1 + vent * 0.5;
+  v.glow.scale.set(v.rCr * 3.2 * halo, v.rCr * 1.4 * halo, 1);
 }
 
 export function buildHorizon() {
@@ -304,7 +319,8 @@ export function buildHorizon() {
     // drawn shows fog-colored cutouts against the sky dome's own haze
     group.visible = uniforms.uFogDensity.value < 0.0013;
     if (!group.visible) return;
-    for (const v of volcanoes) updatePlume(v, t);
+    // the restless nights belong to the big one; the shy sibling just smokes
+    for (const v of volcanoes) updatePlume(v, t, v === volcanoes[0] ? uniforms.uVent.value : 0);
   }
 
   const v0 = volcanoes[0];

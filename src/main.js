@@ -33,6 +33,7 @@ import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildWeather } from './world/weather.js';
+import { buildVolcano } from './world/volcano.js';
 import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
 import { buildUnderwater } from './world/underwater.js';
@@ -190,6 +191,8 @@ function disposeDeep(obj) {
 // the tide) plus the weather. The curated default island keeps its golden
 // afternoon; every other seed rolls its own hour and sky.
 function applySeedMood() {
+  // the calendar of restless nights out on the volcano rides the same seed
+  volcano.reseed(world.horizon.volcano);
   if (getSeed() === DEFAULT_SEED) {
     sky.setTod(0.60); // curated: golden afternoon, clear sky on arrival
     weather.clearNow();
@@ -230,7 +233,11 @@ scene.add(boat.group);
 
 const weather = buildWeather(camera, audio);
 scene.add(weather.group);
-applySeedMood(); // the seed picks the arrival hour + sky
+// the volcano's own director: which nights it goes restless, the flare
+// pulses on those nights, the rumble each one sends across the water, and
+// the ash that reddens the following dusk
+const volcano = buildVolcano(sky, audio);
+applySeedMood(); // the seed picks the arrival hour + sky (and the volcano's nights)
 
 // the underwater feel (fog, sun shafts, motes, bubbles, boundary message)
 // lives for the whole session; it reads the live island through uniforms
@@ -330,6 +337,7 @@ function stepFrame(dt, render = true) {
   touchUI.setSwimming(player.swimming);
   world.forest.update(player);
   world.birds.update(t, dt);
+  volcano.update(dt, t); // writes uVent + uAsh for the sky and the horizon
   sky.update(dt, t);
   underwater.update(t, dt); // after sky: it overrides the fog when submerged
   world.reef.update(t, dt, player);
@@ -414,6 +422,13 @@ function viewStations() {
 }
 window.__beach = {
   scene, renderer, camera, player, uniforms, audio, footprints, sky, boat, weather,
+  // the volcano's restless nights: force one (and a pulse right now, whose
+  // rumble is then ~15s out), settle it back down, or read the calendar
+  volcano: {
+    rumble: () => volcano.rumble(),
+    calm: () => volcano.calm(),
+    state: () => volcano.state(),
+  },
   get birds() { return world.birds; },
   get turtles() { return world.turtles; },
   get horizon() { return world.horizon; },
