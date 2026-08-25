@@ -117,6 +117,19 @@ function loft(stations, ring = 10) {
       idx.push(rows[i][k + 1], rows[i + 1][k], rows[i + 1][k + 1]);
     }
   }
+  // cap both ends: an open loft is a punched-out ring you can see straight
+  // through (head-on, the snout tip showed the sky through the mouth)
+  const cap = (row, st, u, facing) => {
+    const c = pos.length / 3;
+    pos.push(0, st[3], st[0]);
+    uv.push(u, 0.5);
+    for (let k = 0; k < ring; k++) {
+      if (facing > 0) idx.push(c, row[k], row[k + 1]);
+      else idx.push(c, row[k + 1], row[k]);
+    }
+  };
+  cap(rows[0], stations[0], 0, 1);                                   // toward +z
+  cap(rows[rows.length - 1], stations[stations.length - 1], 1, -1);  // toward -z
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
