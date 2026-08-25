@@ -135,8 +135,8 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
-  are, parrots rasping out of the kapok canopy, rain overhead. No audio
-  files.
+  are, parrots rasping out of the kapok canopy, a dolphin's blowhole chuff
+  from out on the lane, rain overhead. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
   fig with a rideable rope swing, a shipwreck's ribs cresting a dune, and a
@@ -194,6 +194,16 @@ Everything is generated at startup from seeded noise — geometry, textures
   shy blacktip reef sharks patrolling the deeper water, moon jellies pulsing
   near the surface (they glow at night), and a moray eel gaping from its
   den. Everything swims — tails whip, wings ripple, flippers fly.
+- **Dolphins at golden hour** — a pod of four to six bottlenose dolphins
+  works the deep water past the reef in the minutes either side of sunrise
+  and sunset, and holds station on the sun's own bearing: from the beach the
+  sun is going down over, they cross the glitter lane in front of it, lit
+  from behind. Each animal rides one analytic loop that pierces the live
+  swell — a long low leap, then a deeper glide — with the fluke driving under
+  the water and coasting through the air, spray off every entry and a soft
+  blowhole chuff carrying in from the lane. Now and then the pod cuts the
+  corner to meet the sloop, rides the pressure wave off her bow for half a
+  lap and peels away. The whole pod is one draw call.
 - **The edge of the cove** — you can snorkel the whole reef, but past it a
   firm current turns you back ("you can't swim any further").
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
@@ -209,8 +219,8 @@ the island in isolation, each on a lit stage:
 - **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
   moving house, the last one staged between the shell it is leaving and the
   one it is moving into), turtles, butterflies, all the reef fish, the
-  shark, the ray, the moon jelly and the moray, with their poses on buttons
-  (fly / fold / crawl / dig / burst…).
+  shark, the dolphin, the ray, the moon jelly and the moray, with their
+  poses on buttons (fly / fold / crawl / dig / burst / breach / bow ride…).
 - **Forest** — the coconut crab (patrolling, working a nut, frozen still)
   and a parrot flying the same instanced card the canopy sees, crossing,
   gliding or folded on a perch.
@@ -238,9 +248,9 @@ the island in isolation, each on a lit stage:
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
-  underwater wash) and six one-shots (fire crackle, gull cry, parrot squawk,
-  coconut thock, splash, bubble), each with a live spectrum, a level meter,
-  and the filter,
+  underwater wash) and eight one-shots (fire crackle, gull cry, parrot
+  squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each with
+  a live spectrum, a level meter, and the filter,
   swell and gain numbers read straight off the running node graph. Here the
   poses are **where you hear it from**: at the waterline or up the dune, under
   the crown or a few steps off, blazing or dying down, drizzle or downpour.
@@ -270,6 +280,8 @@ __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now
+__beach.dolphins.visit()        // summon the dolphin pod ('escort' sends it after the sloop)
+__beach.podview()               // stand on the beach the pod is working, looking out
 __beach.hermit.find()           // stand over a hermit crab on the drift line
 __beach.hermit.swap()           // wash a roomier shell up beside the nearest one
 __beach.hermit.list()           // where they are, what they are doing, shell size

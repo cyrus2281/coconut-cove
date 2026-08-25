@@ -380,6 +380,77 @@ export class OceanAudio {
     o.stop(now + 0.13);
   }
 
+  // The blowhole. Two parts, the way it carries over water: the low pop of
+  // the flap opening, then the exhale itself — a burst of breath that dulls
+  // as the lungs empty.
+  //
+  // The shared noise bed is heavily pink (b0 = 0.997 * b0), so it has almost
+  // nothing left above a kilohertz; a bandpass up there passes silence and
+  // leaves you hearing the pop alone. So the breath is built the way the fire
+  // pops are: run the buffer fast to drag the spectrum up, high-pass the
+  // rumble out from under it, and shape it with a lowpass falling from bright
+  // to dull. A peaking filter parks a formant in the throat so it reads as an
+  // animal breathing rather than tape hiss. The falloff is gentle on purpose:
+  // a chuff crosses a hundred metres of flat water easily, which is exactly
+  // the range the pod is heard from.
+  chuff(x, z, k = 1) {
+    if (!this.ctx || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 180) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = (0.58 + 0.3 * k) / (1 + dist * 0.016);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+
+    // the exhale
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const rate = 2.4 + Math.random() * 0.7;   // drag the pink spectrum up
+    src.playbackRate.value = rate;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 650;                 // clear the mud out from under it
+    hp.Q.value = 0.6;
+    const throat = ctx.createBiquadFilter();
+    throat.type = 'peaking';
+    throat.frequency.value = 1000 + Math.random() * 260;
+    throat.Q.value = 1.2;
+    throat.gain.value = 7;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(8600 + Math.random() * 1600, now);
+    lp.frequency.exponentialRampToValueAtTime(2600, now + 0.30);
+    lp.Q.value = 0.6;
+    const g = ctx.createGain();
+    // explosive attack, then the breath running out
+    const tail = 0.34 + Math.random() * 0.1;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(amp, now + 0.010);
+    g.gain.exponentialRampToValueAtTime(amp * 0.45, now + 0.070);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + tail);
+    src.connect(hp).connect(throat).connect(lp).connect(g).connect(out);
+    // start()'s duration is measured in BUFFER seconds, so a source running at
+    // 2.7x needs 2.7x of it to cover the same stretch of wall clock. Passing
+    // the envelope length raw cut the exhale off a third of the way through.
+    src.start(now, Math.random() * 3, (tail + 0.12) * rate);
+
+    // and the flap: a click felt under the breath, not a tone competing with
+    // it. Held long enough to read as a body and no longer, or the low sine
+    // becomes the loudest thing in the whole sound.
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(215, now);
+    o.frequency.exponentialRampToValueAtTime(112, now + 0.03);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(amp * 0.1, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    o.connect(og).connect(out);
+    o.start(now);
+    o.stop(now + 0.06);
+  }
+
   // how far under the player's head is (0 air → 1 submerged, pre-smoothed)
   setUnderwater(k) {
     this.uwK = k;
