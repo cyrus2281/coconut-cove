@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { islandNormal } from './island.js';
-import { rocks, boulderSurface } from './scatter.js';
+import { rocks } from './scatter.js';
 import { buildGecko } from '../creatures/gecko.js';
 
 const SPOOK = 3.0;    // it bolts inside this
@@ -77,14 +77,36 @@ export function buildGeckos(player) {
   const _dir = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3();
   const _pa = new THREE.Vector3(), _na = new THREE.Vector3();
   const _fwd = new THREE.Vector3(), _right = new THREE.Vector3();
-  const _m = new THREE.Matrix4();
+  const _m = new THREE.Matrix4(), _nm = new THREE.Matrix3();
   const _peek = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+  const _ray = new THREE.Raycaster(), _org = new THREE.Vector3(),
+    _in = new THREE.Vector3();
+  rock.mesh.updateWorldMatrix(true, false); // static: computed once, then cast against
 
-  // the surface point (and its outward normal) at a bearing and a droop
+  // The surface point (and its outward normal) at a bearing and a droop,
+  // read off the boulder's ACTUAL triangles by raycast. The smooth
+  // displacement function those triangles sampled is not the surface you
+  // see: between vertices the polygons run flat while the function curves,
+  // and standing on the function buried the gecko wherever a facet bulged
+  // proud of it. theta lives in the boulder's own frame, so it comes back
+  // through the rock's spin to aim the ray.
   function surfaceAt(theta, phi, outP, outN) {
+    const wt = theta - rock.yaw;
     const sp = Math.sin(phi);
-    _dir.set(sp * Math.cos(theta), Math.cos(phi), sp * Math.sin(theta));
-    boulderSurface(rock, _dir, outP, outN);
+    _dir.set(sp * Math.cos(wt), Math.cos(phi), sp * Math.sin(wt));
+    _org.set(rock.x, rock.y, rock.z).addScaledVector(_dir, rock.size * 3);
+    _ray.set(_org, _in.copy(_dir).negate());
+    const hit = _ray.intersectObject(rock.mesh, false)[0];
+    if (hit) {
+      outP.copy(hit.point);
+      _nm.getNormalMatrix(rock.mesh.matrixWorld);
+      outN.copy(hit.face.normal).applyMatrix3(_nm).normalize();
+    } else {
+      // the ray aims at the centre of a watertight rock, so this is only a
+      // numerical grazing miss: settle for the sphere's own skin
+      outP.set(rock.x, rock.y, rock.z).addScaledVector(_dir, rock.size);
+      outN.copy(_dir);
+    }
   }
 
   // The bearing of the rock's far side from where the player is standing.

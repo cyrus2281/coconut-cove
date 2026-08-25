@@ -446,7 +446,7 @@ export const CREATURES = [
           const frozen = state.anim === 'freeze';
           const live = frozen ? 0 : 1;
           const working = state.anim === 'work';
-          const speed = state.anim === 'patrol' ? 0.3 : 0;
+          const speed = state.anim === 'patrol' ? 0.45 : 0;
           const stride = speed > 0.01 ? 1 : 0;
           state.gait += dt * (4 + speed * 16) * stride * live;
           state.bob = THREE.MathUtils.lerp(state.bob, stride * live, dt * 4);

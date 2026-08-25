@@ -25,9 +25,9 @@ import { buildCoconutCrab as buildCoconutCrabMesh } from '../creatures/coconutcr
 const PATROL = 7.5;   // how far from the den it will wander
 const REACH = 18;     // how far it will walk to a nut worth turning
 const NUT_GAP = 0.30; // where it plants itself relative to the nut it works
-const SHY = 6.5;      // freeze inside this
-const CALM = 9.5;     // and only unfreeze back outside this
-const WALK = 0.3;     // m/s: a coconut crab is in no hurry
+const SHY = 4.0;      // freeze inside this
+const CALM = 6.5;     // and only unfreeze back outside this
+const WALK = 0.45;    // m/s: unhurried, but going somewhere
 const FAR = 130;      // beyond this it stops animating entirely
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -201,7 +201,7 @@ export function buildCoconutCrabs(player, coconuts, forest) {
         if (c.state === 'walk') {
           c.state = 'pause';
           c.speed = 0;
-          c.timer = 1.5 + rand() * 4;
+          c.timer = 0.8 + rand() * 2.2;
         } else if (c.state === 'toNut') {
           // gave up on the approach
           c.nut = null;
@@ -212,7 +212,7 @@ export function buildCoconutCrabs(player, coconuts, forest) {
           c.nut = null;
           c.state = 'pause';
           c.speed = 0;
-          c.timer = 2 + rand() * 4;
+          c.timer = 1.5 + rand() * 2.5;
         } else {
           const n = rand() < 0.45 ? nutFor() : null;
           if (n) {
@@ -226,7 +226,9 @@ export function buildCoconutCrabs(player, coconuts, forest) {
             if (p) {
               steer(p.x, p.z, WALK);
               c.state = 'walk';
-              c.timer = 2 + rand() * 5;
+              // sized to the leg, so it actually arrives instead of the
+              // timer cutting the walk off a stride in
+              c.timer = Math.hypot(p.x - c.pos.x, p.z - c.pos.y) / WALK + 0.5;
             } else {
               c.timer = 1;
             }
