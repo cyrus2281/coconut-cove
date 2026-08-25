@@ -32,13 +32,14 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `W A S D` / arrows | walk · swim (wade past chest depth and the water takes you) |
 | mouse | look (pointer lock, click-drag fallback) — underwater, you swim where you look |
 | `Shift` | run · swim faster |
-| `Space` | jump · float up |
+| `Space` | jump · float up · let go of the rope swing |
 | `C` | sink down / dive |
-| `E` | lie back in the hammock, again to sleep (any move key gets you up) |
+| `E` | lie back in the hammock, again to sleep · sit on the fig's rope swing (any move key gets you up) |
+| `W` / `S` | on the swing: lean forward / back to pump the arc up |
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `M` | toggle ocean sound |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the hammock and for building a sandcastle (press and hold that one) |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
 
 ## What's inside
 
@@ -127,11 +128,22 @@ Everything is generated at startup from seeded noise — geometry, textures
   are, rain overhead. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
-  fig with a rope swing, a shipwreck's ribs cresting a dune, and a walker's
-  cairn on the summit. Two driftwood campfires burn — one on the dry sand a
+  fig with a rideable rope swing, a shipwreck's ribs cresting a dune, and a
+  walker's cairn on the summit. Two driftwood campfires burn — one on the dry sand a
   short walk down the arrival beach, one beside the cairn at the top of the
   climb — crackling, throwing embers downwind, beaten down to smoke by every
   squall. The one you stand at is the one you hear.
+- **The rope swing** — the swing under the grandmother fig's low limb is a
+  real one. Walk up, `E` to sit, and you *are* the pendulum: a damped swing
+  on the rope's own pivot, pumped by leaning with it (`W`/`S`) and killed by
+  leaning against it, so a few well-timed pumps take you from a scuff of the
+  heels to a 4-metre arc through her leaves. The camera rides the arc and
+  leans into the motion; the ropes stretch and the plank tips under your
+  weight. `Space` lets go, and you leave on the tangent with exactly the
+  speed you had built — let go high on the forward swing for the big flight,
+  a second in the air, five metres up, before the ground arrives and you land
+  or tumble. Any movement key steps you off once the arc has died down, and
+  empty, the seat goes back to swaying on the wind.
 - **Small joys** — butterflies over the day grass and fireflies over the
   night grass; loose coconuts you can punt down the beach and watch the
   surf strand back on the wet sand; a striped hammock between two palms
@@ -197,7 +209,10 @@ the island in isolation, each on a lit stage:
   (fly / fold / crawl / dig / burst…).
 - **Palms & trees** — a coconut palm, a single frond green or dead, and the
   grandmother fig with her rope swing. Wind is the pose: still air, breeze,
-  gale, driven through the same `uWindAmp` the grove sways on.
+  gale, driven through the same `uWindAmp` the grove sways on (the empty
+  swing answers to it too). The fig has a fourth pose, **swinging**: the same
+  pendulum the island rides, pumped by an invisible rider, so you can watch
+  the weighted seat trace its arc.
 - **Undergrowth** — dune grass, pond reeds, seaweed wrack.
 - **Beach** — a kickable coconut (at rest, rolling, afloat), the four shell
   species, a starfish, a drift of pebbles, driftwood, a shore boulder, and a
@@ -258,6 +273,7 @@ __beach.castleStates()          // what each live castle looks like { grow, deca
 __beach.castleSite()            // can you build here? { sand, flat, dry, ok }
 __beach.pondside()              // stand on the lagoon bank
 __beach.figview()               // face the grandmother fig
+__beach.swing()                 // sit on her rope swing (W/S pump, space flies)
 __beach.campview('summit')      // stand by a campfire ('beach' is the default)
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden

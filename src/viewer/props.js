@@ -16,6 +16,7 @@ import {
 import { uwPatch } from '../world/underwater.js';
 import { MeshData, buildPalm, buildFrond, palmMaterials } from '../world/palms.js';
 import { buildFig } from '../world/fig.js';
+import { swingMotion } from '../world/swing.js';
 import { buildForestPlant } from '../world/forest.js';
 import { nutMesh } from '../world/coconuts.js';
 import { hammockRig } from '../world/hammock.js';
@@ -261,17 +262,42 @@ export const PROPS = [
     },
   },
 
-  windEntry('fig', 'grandmother fig', 'palms & trees', (rand) => {
-    reseedWorld(rand);
-    const fig = buildFig();
-    return {
-      object: sited(fig.group, {
-        x: fig.base.x, z: fig.base.z, r: fig.canopyR + 4,
-      }),
-      focus: fig.group,
-      floor: false,
-    };
-  }),
+  {
+    id: 'fig', label: 'grandmother fig', section: 'palms & trees', env: 'beach',
+    build(rand) {
+      reseedWorld(rand);
+      const fig = buildFig();
+      // Her rope swing runs on the same pendulum the island rides, so the
+      // fourth pose is a rider: the seat traces its arc under a weight, the
+      // rope stretches, the plank tips into the lean. Let go of the pose and
+      // the arc dies back down into the wind's own sway.
+      const rig = fig.swing;
+      const motion = rig ? swingMotion(rig.L, rig.phase) : null;
+      const state = { anim: 'breeze' };
+      const windState = { anim: 'breeze' };
+      let loadK = 0;
+      return {
+        object: sited(fig.group, {
+          x: fig.base.x, z: fig.base.z, r: fig.canopyR + 4,
+        }),
+        focus: fig.group,
+        floor: false,
+        anims: rig ? [...WIND_ANIMS, { id: 'swinging', label: 'swinging' }] : WIND_ANIMS,
+        state,
+        tick(t, dt) {
+          const riding = state.anim === 'swinging';
+          windState.anim = riding ? 'breeze' : state.anim;
+          windTick(windState, dt);
+          if (!motion) return;
+          // pump in rhythm up to an arc that stays on stage, then ride it
+          const lean = riding && motion.amp < 0.8 ? Math.sign(motion.omega || 1) : 0;
+          motion.step(dt, { t, lean, ridden: riding });
+          loadK += ((riding ? 1 : 0) - loadK) * Math.min(dt * 5, 1);
+          rig.setPose({ theta: motion.theta, load: loadK, lean, omega: motion.omega });
+        },
+      };
+    },
+  },
 
   // ------------------------------------------------------------ forest
   windEntry('kapok', 'kapok tree', 'forest', (rand) => ({
