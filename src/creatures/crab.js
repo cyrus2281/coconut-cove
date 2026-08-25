@@ -4,12 +4,16 @@
 // on a real hinge, and tall club-tipped eye stalks. crabs.js owns the
 // darting/fleeing brain and drives the hips, the claw pivots and the
 // pincers; the /components viewer drives them from buttons.
+//
+// The shell primitives — tapered tubes, limb runs, tubercle rows and the
+// finger unbanding — are exported: coconutcrab.js builds its giant out of
+// the same parts at its own proportions.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/rng.js';
 
-function tube(fx, fy, fz, tx, ty, tz, r1, r2, seg = 7) {
+export function tube(fx, fy, fz, tx, ty, tz, r1, r2, seg = 7) {
   const from = new THREE.Vector3(fx, fy, fz);
   const dir = new THREE.Vector3(tx - fx, ty - fy, tz - fz);
   const len = dir.length();
@@ -199,7 +203,7 @@ const CLAW = {
 
 // One run of the limb: tapered tubes between the stations with a knuckle at
 // each bend, so the joints read as one shell rather than cut pipe.
-function clawLimb(stations, radii, sign, k, seg = 8) {
+export function clawLimb(stations, radii, sign, k, seg = 8) {
   const P = stations.map(([x, y, z]) => [x * sign * k, y * k, z * k]);
   const parts = [];
   for (let i = 0; i < P.length - 1; i++) {
@@ -211,7 +215,7 @@ function clawLimb(stations, radii, sign, k, seg = 8) {
 
 // A row of tubercles walked from a to b: the teeth down a biting edge, or
 // the stridulating ridge on the big claw's inner face.
-function tubercles(a, b, n, r0, r1, sign, k, shape = [0.55, 0.9, 1.3]) {
+export function tubercles(a, b, n, r0, r1, sign, k, shape = [0.55, 0.9, 1.3]) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const t = n > 1 ? i / (n - 1) : 0.5;
@@ -256,7 +260,7 @@ function clawPalmGeometry(sign, k) {
 // The leg skin bands every tube at both ends, which is right for an arm and
 // wrong for a finger: a finger is one unbroken piece of shell. Drag the run
 // into a clean stretch of the texture instead, palest toward the tip.
-function unband(geos, z0, z1, k) {
+export function unband(geos, z0, z1, k) {
   for (const g of geos) {
     const uv = g.attributes.uv, pos = g.attributes.position;
     for (let i = 0; i < uv.count; i++) {

@@ -4,7 +4,9 @@
 // flat summit shelf, the preserved beach apron, the untouched offshore
 // profile, walkability from spawn to summit) and every placement promise
 // (cairn on the summit, fire beside it, hammock sited, wreck on sand, crabs
-// and palms on beaches, forest off the path). Zero fails = a healthy island.
+// and palms on beaches, forest off the path, the coconut crab in real shade
+// with nuts to hand, the parrots up in a tight stand of crowns, the gecko on
+// a dry boulder). Zero fails = a healthy island.
 
 import * as THREE from 'three';
 import {
@@ -222,6 +224,45 @@ export function makeAudit(deps) {
     for (const c of world.crabs.crabs) {
       if (biomeAt(c.pos.x, c.pos.y).w.sand < 0.25) { fails.push('crab off the sand'); break; }
     }
+    // the coconut crab is the mirror image: it wants shade, not sand, and it
+    // wants nuts within reach of its den
+    const cc = world.coconutCrab;
+    if (cc.den) {
+      const bio = biomeAt(cc.den.x, cc.den.z);
+      notes.crabDen = { forest: +bio.w.forest.toFixed(2), toFallenNut: Math.round(cc.denToNut) };
+      if (bio.w.sand > 0.35) fails.push('coconut crab denned on the beach');
+      if (!cc.larder.length) fails.push('coconut crab has nothing to work on');
+      for (const n of cc.larder) {
+        const d = Math.hypot(n.mesh.position.x - cc.den.x, n.mesh.position.z - cc.den.z);
+        if (d > 4) { fails.push('coconut crab larder scattered'); break; }
+      }
+    } else fails.push('no coconut crab');
+    // parrots roost in real crowns, well over your head, in one tight stand
+    const pr = world.parrots;
+    notes.parrots = pr.birds.length;
+    if (pr.center) {
+      for (const bd of pr.birds) {
+        if (bd.pos.y - islandHeight(bd.pos.x, bd.pos.z) < 3) {
+          fails.push('parrot roosting at head height');
+          break;
+        }
+      }
+      for (const c of pr.roost) {
+        if (Math.hypot(c.x - pr.center.x, c.z - pr.center.z) > 60) {
+          fails.push('parrot roost strung out across the island');
+          break;
+        }
+      }
+    }
+    // and the gecko is on its boulder, dry
+    const gk = world.gecko;
+    if (gk.rock) {
+      const gp = gk.pos();
+      const gd = Math.hypot(gp.x - gk.rock.x, gp.z - gk.rock.z);
+      notes.gecko = { boulder: +gk.rock.size.toFixed(2), offCentre: +gd.toFixed(2) };
+      if (gd > gk.rock.size * 2.2) fails.push('gecko off its boulder');
+      if (gp.y < uniforms.uTide.value + 0.2) fails.push('gecko basking under water');
+    } else fails.push('no boulder for the gecko');
     const fb = world.fig.base;
     if (fb) {
       const bio = biomeAt(fb.x, fb.z);

@@ -3,7 +3,7 @@
 // face, louder as you approach the waterline), a gentle lap rides the shore
 // everywhere, wind swells on the dune tops and in squalls, palms hiss when
 // you stand under a crown, rain drums during a squall, and gulls cry from
-// wherever they actually are.
+// wherever they actually are, and parrots squawk out of the kapok canopy.
 
 import { islandHeight, shoreRadius } from './world/island.js';
 import { ZONES } from './world/swash.js';
@@ -291,6 +291,70 @@ export class OceanAudio {
       og.gain.linearRampToValueAtTime(0, now + at + dur);
       o.start(now + at);
       o.stop(now + at + dur + 0.05);
+    }
+  }
+
+  // A parrot's squawk out of the canopy: one to three rasping syllables,
+  // each a tone tearing downward with a hard tremolo buzzing through it (the
+  // rasp is what makes a macaw a macaw) over a breathy attack. Positional,
+  // like the gull, so a call places itself in the trees around you.
+  parrotSquawk(x, z) {
+    if (!this.ctx || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 130) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.3 / (1 + dist * 0.05);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const n = 1 + (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0);
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const dur = 0.15 + Math.random() * 0.13;
+      const f0 = 760 + Math.random() * 300;
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0 * 1.2, now + at);
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.6, now + at + dur);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2000, now + at);
+      bp.frequency.exponentialRampToValueAtTime(1050, now + at + dur);
+      bp.Q.value = 1.5;
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0, now + at);
+      og.gain.linearRampToValueAtTime(amp * 0.55, now + at + 0.025);
+      og.gain.setValueAtTime(amp * 0.55, now + at + dur - 0.06);
+      og.gain.linearRampToValueAtTime(0, now + at + dur);
+      // the rasp rides the same gain node, so the buzz fades with the tone
+      const rasp = ctx.createOscillator();
+      rasp.type = 'square';
+      rasp.frequency.value = 58 + Math.random() * 40;
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0, now + at);
+      rg.gain.linearRampToValueAtTime(amp * 0.42, now + at + 0.03);
+      rg.gain.linearRampToValueAtTime(0, now + at + dur);
+      rasp.connect(rg).connect(og.gain);
+      o.connect(bp).connect(og).connect(out);
+      o.start(now + at);
+      o.stop(now + at + dur + 0.03);
+      rasp.start(now + at);
+      rasp.stop(now + at + dur + 0.03);
+      // the breath behind the attack
+      const br = ctx.createBufferSource();
+      br.buffer = this.noiseBuf;
+      br.playbackRate.value = 1.5 + Math.random() * 0.6;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 2400 + Math.random() * 900;
+      hp.Q.value = 0.8;
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(amp * 0.3, now + at);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + at + 0.09);
+      br.connect(hp).connect(bg).connect(out);
+      br.start(now + at, Math.random() * 3, 0.12);
+      at += dur + 0.03 + Math.random() * 0.06;
     }
   }
 

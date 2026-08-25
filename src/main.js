@@ -29,6 +29,9 @@ import { buildScatter } from './world/scatter.js';
 import { buildBirds } from './world/birds.js';
 import { buildFootprints } from './world/footprints.js';
 import { buildCrabs } from './world/crabs.js';
+import { buildCoconutCrabs } from './world/coconutcrab.js';
+import { buildParrots } from './world/parrots.js';
+import { buildGeckos } from './world/gecko.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
 import { buildTurtle } from './world/turtle.js';
@@ -128,6 +131,13 @@ function buildWorldNow() {
   scene.add(hammock.group);
   const crabs = buildCrabs(player, footprints);
   scene.add(crabs.group);
+  // the robber crab dens in the forest, but it wants the fallen nuts
+  const coconutCrab = buildCoconutCrabs(player, coconuts, forest);
+  scene.add(coconutCrab.group);
+  const parrots = buildParrots(player, audio, forest);
+  scene.add(parrots.group);
+  const gecko = buildGeckos(player); // after scatter: it lives on a boulder
+  scene.add(gecko.group);
   const fish = buildFish(player);
   scene.add(fish.group);
   const reef = buildReef();
@@ -162,8 +172,8 @@ function buildWorldNow() {
   console.info(`[cove] island #${getSeed()} grown in ${buildMs}ms`);
   return {
     terrain, maps, ocean, pond, horizon, palms, fig, forest, scatterG,
-    campfire, fireflies, butterflies, coconuts, hammock, crabs, fish,
-    birds, turtles, reef, sealife, buildMs,
+    campfire, fireflies, butterflies, coconuts, hammock, crabs, coconutCrab,
+    parrots, gecko, fish, birds, turtles, reef, sealife, buildMs,
   };
 }
 
@@ -205,7 +215,8 @@ function rebuildWorld() {
       world.terrain, world.ocean.group, world.pond.group, world.horizon.group,
       world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
       world.fireflies.group, world.butterflies.group, world.coconuts.group,
-      world.hammock.group, world.crabs.group, world.fish.group,
+      world.hammock.group, world.crabs.group, world.coconutCrab.group,
+      world.parrots.group, world.gecko.group, world.fish.group,
       world.birds.group, world.turtles.group, world.reef.group,
       world.sealife.group,
     ]) {
@@ -339,6 +350,9 @@ function stepFrame(dt, render = true) {
   world.fireflies.update(t, dt);
   world.butterflies.update(t, dt);
   world.coconuts.update(t, dt);
+  world.coconutCrab.update(t, dt); // after the nuts: it turns one where it lies
+  world.parrots.update(t, dt);
+  world.gecko.update(t, dt);
   world.hammock.update(t, dt);
   world.horizon.update(t);
   boat.update(t);
@@ -419,6 +433,9 @@ window.__beach = {
   get horizon() { return world.horizon; },
   get turtle() { return world.turtles.list[0]; },
   get crabs() { return world.crabs; },
+  get coconutCrab() { return world.coconutCrab; },
+  get parrots() { return world.parrots; },
+  get gecko() { return world.gecko; },
   get fish() { return world.fish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
@@ -471,6 +488,41 @@ window.__beach = {
     const x = c.x + Math.cos(bearing) * dist, z = c.z + Math.sin(bearing) * dist;
     this.teleport(x, z, Math.atan2(-(c.x - x), -(c.z - z)), -0.18);
     return { fire: f.where, at: [+c.x.toFixed(1), +c.z.toFixed(1)], k: +f.fireK().toFixed(2) };
+  },
+  // stand off the coconut crab in its forest den, looking at it. It freezes
+  // at 6.5 m, so the default stands you just outside that.
+  crabden(bearing = 1.1, dist = 8) {
+    const cc = world.coconutCrab;
+    const p = cc.pos();
+    const x = p.x + Math.cos(bearing) * dist, z = p.z + Math.sin(bearing) * dist;
+    this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), -0.16);
+    return {
+      at: [+p.x.toFixed(1), +p.z.toFixed(1)], state: p.state,
+      denToNut: +cc.denToNut.toFixed(1),
+    };
+  },
+  // stand under the parrots' roost and look up into the gaps between the
+  // kapok crowns. flush() sends every pair across at once.
+  parrotroost(look = 0.85) {
+    const pr = world.parrots;
+    if (!pr.center) return 'no kapok roost on this island';
+    const c = pr.center;
+    this.teleport(c.x, c.z, look, 0.75);
+    return {
+      roost: [+c.x.toFixed(1), +c.z.toFixed(1)],
+      crowns: pr.roost.length, birds: pr.birds.length,
+      flush: pr.flush(),
+    };
+  },
+  // stand off the gecko's boulder, looking at it. The default keeps you
+  // outside the 3 m it bolts at; spook() sends it round without walking up.
+  geckorock(bearing = 2.4, dist = 4) {
+    const gk = world.gecko;
+    if (!gk.rock) return 'no boulder on this island';
+    const r = gk.rock;
+    const x = r.x + Math.cos(bearing) * dist, z = r.z + Math.sin(bearing) * dist;
+    this.teleport(x, z, Math.atan2(-(r.x - x), -(r.z - z)), -0.3);
+    return { ...gk.pos(), boulder: +r.size.toFixed(2) };
   },
   // stand back from the big fig, looking at it
   figview(bearing = 2.2, dist = 14) {

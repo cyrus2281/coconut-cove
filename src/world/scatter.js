@@ -26,6 +26,12 @@ export function cairnPos() { return CAIRN_POS ? { ...CAIRN_POS } : null; }
 let WRECK_POS = null;
 export function wreckPos() { return WRECK_POS ? { ...WRECK_POS } : null; }
 
+// every boulder this island stands, and the noise field they were carved
+// from — gecko.js baskes on one and needs its exact surface
+let ROCKS = [];
+let ROCK_NOISE = null;
+export function rocks() { return ROCKS.map((r) => ({ ...r })); }
+
 // How much sandy beach this island has, in multiples of the old island's
 // whole coastline — the drift-line budgets scale with it.
 function measureCoast() {
@@ -324,9 +330,49 @@ export function boulderMaterial() {
   return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
 }
 
+// The exact surface of a placed boulder, sampled the same way boulderGeo
+// displaced its sphere — no raycasting, no mesh needed. Hand it a direction
+// in the boulder's own frame (+y up) and it hands back the world-space point
+// and the outward normal there. This is what the gecko clings to.
+const _bd = new THREE.Vector3(), _bp = new THREE.Vector3();
+const _bt1 = new THREE.Vector3(), _bt2 = new THREE.Vector3();
+const _bA = new THREE.Vector3(), _bB = new THREE.Vector3();
+const _bC = new THREE.Vector3(), _bD = new THREE.Vector3();
+const _bU = new THREE.Vector3(0, 1, 0), _bX = new THREE.Vector3(1, 0, 0);
+export function boulderSurface(rock, dir, outP, outN) {
+  const at = (n, out) => {
+    const disp = 1
+      + 0.30 * ROCK_NOISE.fbm(n.x * 1.6 + rock.ncx, (n.y + n.z) * 1.6 + rock.ncz, 3)
+      + 0.17 * ROCK_NOISE.fbm(n.x * 5.5 + rock.ncz, (n.z - n.y) * 5.5 + rock.ncx, 3);
+    const d = disp * rock.size;
+    return out.set(n.x * d, n.y * d * 0.70, n.z * d);
+  };
+  _bd.copy(dir).normalize();
+  at(_bd, _bp);
+  // normal from two finite tangents across the displaced surface
+  _bt1.crossVectors(Math.abs(_bd.y) > 0.9 ? _bX : _bU, _bd).normalize();
+  _bt2.crossVectors(_bd, _bt1).normalize();
+  const E = 0.06;
+  at(_bA.copy(_bd).addScaledVector(_bt1, E).normalize(), _bA);
+  at(_bB.copy(_bd).addScaledVector(_bt1, -E).normalize(), _bB);
+  at(_bC.copy(_bd).addScaledVector(_bt2, E).normalize(), _bC);
+  at(_bD.copy(_bd).addScaledVector(_bt2, -E).normalize(), _bD);
+  outN.crossVectors(_bA.sub(_bB), _bC.sub(_bD)).normalize();
+  if (outN.dot(_bp) < 0) outN.negate();
+  // out of the boulder's own frame and into the world
+  const c = Math.cos(rock.yaw), sn = Math.sin(rock.yaw);
+  outP.set(_bp.x * c + _bp.z * sn, _bp.y, -_bp.x * sn + _bp.z * c);
+  outP.set(outP.x + rock.x, outP.y + rock.y, outP.z + rock.z);
+  const nx = outN.x, nz = outN.z;
+  outN.set(nx * c + nz * sn, outN.y, -nx * sn + nz * c);
+  return outP;
+}
+
 function placeRocks(group) {
   const rand = mulberry32(subSeed('rocks'));
   const noise = new Simplex2(subSeed('rockShape'));
+  ROCKS = [];
+  ROCK_NOISE = noise;
   const rockMat = boulderMaterial();
 
   // the wading outcrop looks for the cliffiest bearing it can find (rocks
@@ -365,6 +411,13 @@ function placeRocks(group) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
+      // remember it exactly as it was carved: the noise offsets that shaped
+      // this one, its spin, and where it came to rest
+      ROCKS.push({
+        mesh, size, ground: h, yaw: mesh.rotation.y,
+        x: mesh.position.x, y: mesh.position.y, z: mesh.position.z,
+        ncx: cx, ncz: cz,
+      });
       cx += (rand() - 0.3) * size * 2.4;
       cz += (rand() - 0.5) * size * 2.4;
     }
