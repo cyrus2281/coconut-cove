@@ -3,11 +3,11 @@
 // (regrow, check, restore). Checks the terrain contracts (trail grade, the
 // flat summit shelf, the preserved beach apron, the untouched offshore
 // profile, walkability from spawn to summit) and every placement promise
-// (cairn on the summit, fire beside it, hammock sited, wreck on sand, crabs
-// and palms on beaches, hermits dry on the drift line, forest off the path,
-// the coconut crab in real shade with nuts to hand, the parrots up in a
-// tight stand of crowns, the gecko on a dry boulder). Zero fails = a
-// healthy island.
+// (cairn on the summit, fire beside it, hammock sited, the fig's rope swing
+// rideable and clear of her trunk, wreck on sand, crabs and palms on beaches,
+// hermits dry on the drift line, forest off the path, the coconut crab in
+// real shade with nuts to hand, the parrots up in a tight stand of crowns,
+// the gecko on a dry boulder). Zero fails = a healthy island.
 
 import * as THREE from 'three';
 import {
@@ -280,6 +280,30 @@ export function makeAudit(deps) {
       const bio = biomeAt(fb.x, fb.z);
       const nearPond = L && Math.hypot(fb.x - L.x, fb.z - L.z) < L.rOuter + 8;
       if (!nearPond && bio.w.forest < 0.2 && bio.kind !== 'meadow') fails.push('fig exiled: ' + bio.kind);
+
+      // ---- her rope swing: hung, rideable, and clear of her own trunk ----
+      const sw = world.fig.swing;
+      if (!sw) fails.push('the fig hangs no swing');
+      else {
+        const seatY = sw.P.y - sw.L;
+        notes.swing = {
+          ropeM: +sw.L.toFixed(2),
+          seatUpM: +(seatY - islandHeight(sw.P.x, sw.P.z)).toFixed(2),
+        };
+        if (!world.swing.tryToggle) fails.push('swing is the no-op stub');
+        // a seat you can walk up to and sit on
+        if (notes.swing.seatUpM < 0.3 || notes.swing.seatUpM > 0.9) {
+          fails.push('swing seat at ' + notes.swing.seatUpM + 'm');
+        }
+        if (sw.L < 1.2 || sw.L > 9) fails.push('swing rope ' + notes.swing.ropeM + 'm');
+        // the arc runs across the limb, so both ends of it swing away from
+        // the trunk rather than through it
+        for (const side of [-1, 1]) {
+          const s = Math.sin(1.32) * sw.L * side;
+          const d = Math.hypot(sw.P.x + sw.dir.x * s - fb.x, sw.P.z + sw.dir.z * s - fb.z);
+          if (d < 1.8) { fails.push('swing arc sweeps the trunk'); break; }
+        }
+      }
     }
     let forestBad = 0;
     for (let i = 0; i < world.forest.plants.length; i += 8) {
