@@ -5,7 +5,8 @@
 // profile, walkability from spawn to summit) and every placement promise
 // (cairn on the summit, fire beside it, hammock sited, the fig's rope swing
 // rideable and clear of her trunk, wreck on sand, crabs and palms on beaches,
-// forest off the path). Zero fails = a healthy island.
+// hermits dry on the drift line, forest off the path). Zero fails = a healthy
+// island.
 
 import * as THREE from 'three';
 import {
@@ -222,6 +223,17 @@ export function makeAudit(deps) {
     }
     for (const c of world.crabs.crabs) {
       if (biomeAt(c.pos.x, c.pos.y).w.sand < 0.25) { fails.push('crab off the sand'); break; }
+    }
+    // hermits live on the wrack line: sand, dry, and never so far up the
+    // beach that they have left it (they carry a house, they cannot outrun
+    // a wave, so the band is pinned above the local run-up)
+    notes.hermits = world.hermits.hermits.length;
+    if (!notes.hermits) fails.push('no hermits');
+    for (const hc of world.hermits.hermits) {
+      if (biomeAt(hc.pos.x, hc.pos.y).w.sand < 0.25) { fails.push('hermit off the sand'); break; }
+      if (hc.h - uniforms.uTide.value < 0.05) { fails.push('hermit in the water'); break; }
+      if (hc.h > 4) { fails.push('hermit up in the dunes'); break; }
+      if (hc.size > 0.2) { fails.push('hermit in an impossible shell'); break; }
     }
     const fb = world.fig.base;
     if (fb) {
