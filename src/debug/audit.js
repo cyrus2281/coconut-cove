@@ -4,9 +4,10 @@
 // flat summit shelf, the preserved beach apron, the untouched offshore
 // profile, walkability from spawn to summit) and every placement promise
 // (cairn on the summit, fire beside it, hammock sited, wreck on sand, crabs
-// and palms on beaches, forest off the path, the coconut crab in real shade
-// with nuts to hand, the parrots up in a tight stand of crowns, the gecko on
-// a dry boulder). Zero fails = a healthy island.
+// and palms on beaches, hermits dry on the drift line, forest off the path,
+// the coconut crab in real shade with nuts to hand, the parrots up in a
+// tight stand of crowns, the gecko on a dry boulder). Zero fails = a
+// healthy island.
 
 import * as THREE from 'three';
 import {
@@ -263,6 +264,17 @@ export function makeAudit(deps) {
       if (gd > gk.rock.size * 2.2) fails.push('gecko off its boulder');
       if (gp.y < uniforms.uTide.value + 0.2) fails.push('gecko basking under water');
     } else fails.push('no boulder for the gecko');
+    // hermits live on the wrack line: sand, dry, and never so far up the
+    // beach that they have left it (they carry a house, they cannot outrun
+    // a wave, so the band is pinned above the local run-up)
+    notes.hermits = world.hermits.hermits.length;
+    if (!notes.hermits) fails.push('no hermits');
+    for (const hc of world.hermits.hermits) {
+      if (biomeAt(hc.pos.x, hc.pos.y).w.sand < 0.25) { fails.push('hermit off the sand'); break; }
+      if (hc.h - uniforms.uTide.value < 0.05) { fails.push('hermit in the water'); break; }
+      if (hc.h > 4) { fails.push('hermit up in the dunes'); break; }
+      if (hc.size > 0.2) { fails.push('hermit in an impossible shell'); break; }
+    }
     const fb = world.fig.base;
     if (fb) {
       const bio = biomeAt(fb.x, fb.z);

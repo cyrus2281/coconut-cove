@@ -32,6 +32,7 @@ import { buildCrabs } from './world/crabs.js';
 import { buildCoconutCrabs } from './world/coconutcrab.js';
 import { buildParrots } from './world/parrots.js';
 import { buildGeckos } from './world/gecko.js';
+import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
 import { buildTurtle } from './world/turtle.js';
@@ -138,6 +139,8 @@ function buildWorldNow() {
   scene.add(parrots.group);
   const gecko = buildGeckos(player); // after scatter: it lives on a boulder
   scene.add(gecko.group);
+  const hermits = buildHermits(player, footprints);
+  scene.add(hermits.group);
   const fish = buildFish(player);
   scene.add(fish.group);
   const reef = buildReef();
@@ -173,13 +176,16 @@ function buildWorldNow() {
   return {
     terrain, maps, ocean, pond, horizon, palms, fig, forest, scatterG,
     campfire, fireflies, butterflies, coconuts, hammock, crabs, coconutCrab,
-    parrots, gecko, fish, birds, turtles, reef, sealife, buildMs,
+    parrots, gecko, hermits, fish, birds, turtles, reef, sealife, buildMs,
   };
 }
 
 function disposeDeep(obj) {
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
+    // skinned meshes grow a bone matrix texture on first render, hung off the
+    // skeleton rather than the material — nothing below would ever find it
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
     if (o.material) {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         for (const k in m) {
@@ -216,7 +222,8 @@ function rebuildWorld() {
       world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
       world.fireflies.group, world.butterflies.group, world.coconuts.group,
       world.hammock.group, world.crabs.group, world.coconutCrab.group,
-      world.parrots.group, world.gecko.group, world.fish.group,
+      world.parrots.group, world.gecko.group, world.hermits.group,
+      world.fish.group,
       world.birds.group, world.turtles.group, world.reef.group,
       world.sealife.group,
     ]) {
@@ -346,6 +353,7 @@ function stepFrame(dt, render = true) {
   world.reef.update(t, dt, player);
   world.sealife.update(t, dt);
   world.crabs.update(t, dt);
+  world.hermits.update(t, dt);
   world.campfire.update(t, dt);
   world.fireflies.update(t, dt);
   world.butterflies.update(t, dt);
@@ -436,6 +444,7 @@ window.__beach = {
   get coconutCrab() { return world.coconutCrab; },
   get parrots() { return world.parrots; },
   get gecko() { return world.gecko; },
+  get hermits() { return world.hermits; },
   get fish() { return world.fish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
@@ -622,5 +631,24 @@ window.__beach = {
     player.vel.set(0, 0, 0);
     player.yaw = yaw;
     player.pitch = pitch;
+  },
+};
+
+// The hermit crabs get their own little namespace: they are the one animal
+// with a story you may not want to wait for. swap() washes a roomier shell
+// up beside the nearest one right now; find() walks you over to watch.
+window.__beach.hermit = {
+  swap: (which) => world.hermits.swap(which),
+  list: () => world.hermits.list(),
+  shells: () => world.hermits.shells(),
+  // stand back from a hermit, looking down at it (n picks which one)
+  find(n = 0, dist = 3) {
+    const hc = world.hermits.hermits[n % Math.max(world.hermits.hermits.length, 1)];
+    if (!hc) return 'no hermits on this island';
+    // step back along the beach so the drift line runs across the view
+    const az = Math.atan2(hc.pos.y, hc.pos.x);
+    const x = hc.pos.x - Math.cos(az) * dist, z = hc.pos.y - Math.sin(az) * dist;
+    window.__beach.teleport(x, z, yawToward(x, z, hc.pos.x, hc.pos.y), -0.5);
+    return { hermit: n, at: [+hc.pos.x.toFixed(1), +hc.pos.y.toFixed(1)], state: hc.state };
   },
 };
