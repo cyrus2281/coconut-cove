@@ -154,6 +154,27 @@
     }
     #touchui.swimming #diveBtn { display: block; }
     #diveBtn.pressed { background: rgba(255, 255, 255, 0.38); }
+    /* riding the rope swing: LET GO takes over jump's slot, and the other
+       thumbs have nothing to do until you're back on your feet */
+    #letGoBtn {
+      position: absolute;
+      right: calc(28px + env(safe-area-inset-right));
+      bottom: calc(40px + env(safe-area-inset-bottom));
+      width: 88px; height: 88px; border-radius: 50%;
+      font-size: 13px; letter-spacing: 0.1em;
+      font-family: ui-monospace, Menlo, monospace;
+      color: #fff; border: 2px solid rgba(255, 235, 200, 0.6);
+      background: rgba(35, 25, 12, 0.38);
+      backdrop-filter: blur(4px);
+      pointer-events: auto; touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      display: none;
+    }
+    #touchui.swinging #letGoBtn { display: block; }
+    #letGoBtn.pressed { background: rgba(255, 235, 200, 0.45); }
+    #touchui.swinging #jumpBtn,
+    #touchui.swinging #diveBtn,
+    #touchui.swinging #runBtn { display: none; }
     /* sprint toggle: tap to latch, tap to walk again */
     #runBtn {
       position: absolute;
@@ -266,9 +287,9 @@
       <span><b>W A S D</b>walk · swim</span>
       <span><b>mouse</b>look</span>
       <span><b>shift</b>run</span>
-      <span><b>space</b>jump · float</span>
+      <span><b>space</b>jump · float · let go</span>
       <span><b>C</b>dive</span>
-      <span><b>E</b>hammock · sleep</span>
+      <span><b>E</b>hammock · rope swing</span>
       <span><b>R</b>new island</span>
       <span><b>M</b>sound</span>
     </div>
@@ -301,6 +322,7 @@
     <div id="joy"><div id="knob"></div></div>
     <button id="diveBtn">DIVE</button>
     <button id="jumpBtn">JUMP</button>
+    <button id="letGoBtn">LET GO</button>
     <button id="runBtn">RUN</button>
   </div>
 
