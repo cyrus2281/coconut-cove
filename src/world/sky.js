@@ -528,6 +528,15 @@ export function buildSky(scene, renderer, camera) {
     setSubmerged,
     setTod(v) { tod = ((v % 1) + 1) % 1; },
     getTod: () => tod,
+    // The TRUE sun, whichever body happens to be lighting the world:
+    // uniforms.uSunDir hands over to the moon around dusk, so anything that
+    // cares where the sun actually is (the dolphin pod, which only shows up
+    // in the golden-hour bands and holds station in the glitter lane) has to
+    // ask the clock instead of the light.
+    sunNow() {
+      const a = angles(tod);
+      return { az: a.az, elev: a.sunElev, tod };
+    },
     warp(s) { tod = (tod + s / DAY_CYCLE_SECONDS) % 1; },
     // Where a sleep in the hammock lands, and how many seconds of clock it
     // takes to get there: doze off in daylight and you wake at midnight,
