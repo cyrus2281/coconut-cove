@@ -170,6 +170,9 @@ function buildWorldNow() {
 function disposeDeep(obj) {
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
+    // skinned meshes grow a bone matrix texture on first render, hung off the
+    // skeleton rather than the material — nothing below would ever find it
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
     if (o.material) {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         for (const k in m) {
