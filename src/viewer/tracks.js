@@ -181,6 +181,20 @@ export const AUDIO_TRACKS = [
     shot(audio, s) { audio.thunder(s.pose === 'far' ? 2.6 : 0.5, 1); },
   }),
   track({
+    id: 'aud-chuff', label: 'dolphin chuff', layer: 'fx',
+    blurb: 'the blowhole of a dolphin clearing the surface: the low pop of the flap, then the exhale falling away. It carries a long way over flat water, so the pod is audible from the beach they are porpoising off.',
+    spec: 'sine pop 205 to 115 Hz · noise exhale · bandpass sweep 1.5 kHz to 420 Hz · 250 to 340 ms',
+    anims: [
+      { id: 'close', label: 'just off the bar' },
+      { id: 'lane', label: 'out on the lane' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 0); },
+    shot(audio, s) {
+      const q = s.ahead(s.pose === 'lane' ? 95 : 22);
+      audio.chuff(q.x, q.z, 1);
+    },
+  }),
+  track({
     id: 'aud-bubble', label: 'bubble', layer: 'fx',
     blurb: 'one exhaled bubble wobbling up past your mask.',
     spec: 'sine blip curling up about an octave · 100 ms',

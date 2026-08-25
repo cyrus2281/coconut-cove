@@ -17,6 +17,7 @@ import { rayGeometry, rayMaterial } from '../creatures/ray.js';
 import { jellyGeometry, jellyMaterial } from '../creatures/jelly.js';
 import { buildEel } from '../creatures/eel.js';
 import { buildShark } from '../creatures/shark.js';
+import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { silversideAsset } from '../creatures/shorefish.js';
 import { PROPS } from './props.js';
@@ -305,6 +306,61 @@ export const CREATURES = [
           swimmer.rotation.y = 0.17 * Math.sin(t * 0.11) + 0.05 * Math.sin(t * 0.29);
           swimmer.rotation.z = -0.075 * Math.sin(t * 0.11 + 0.6);
           swimmer.rotation.x = 0.035 * Math.sin(t * 0.19);
+        },
+      };
+    },
+  },
+  {
+    id: 'dolphin', label: 'bottlenose dolphin', section: 'open water', env: 'water',
+    // the hide and the material are painted once and shared with the pod out
+    // on the island; the hull is lofted per view, so the viewer can drop it
+    shared: true,
+    build() {
+      const geo = dolphinGeometry();
+      const beat = beatAttribute(geo, 1);
+      const inst = new THREE.InstancedMesh(geo, dolphinMaterial(), 1);
+      inst.frustumCulled = false;
+      // The porpoise loop, mirrored off world/dolphins.js: AIR is the slice of
+      // the cycle spent in the air, and the dive depth follows from the leap
+      // so both halves meet the surface at the same slope. WATER is where the
+      // studio's notional surface sits.
+      const AIR = 0.34, WATER = 1.5;
+      const state = { anim: 'cruise', p: 0.12, amp: 1 };
+      const arc = (p, leap) => {
+        const dive = (leap * (1 - AIR)) / AIR;
+        return p < AIR
+          ? { h: leap * Math.sin((Math.PI * p) / AIR), d: leap * (Math.PI / AIR) * Math.cos((Math.PI * p) / AIR) }
+          : { h: -dive * Math.sin((Math.PI * (p - AIR)) / (1 - AIR)),
+            d: -dive * (Math.PI / (1 - AIR)) * Math.cos((Math.PI * (p - AIR)) / (1 - AIR)) };
+      };
+      return {
+        object: inst,
+        anims: [
+          { id: 'cruise', label: 'cruise' },
+          { id: 'breach', label: 'breach' },
+          { id: 'escort', label: 'bow ride' },
+        ],
+        state,
+        tick(t, dt) {
+          // the three gaits the brain runs: the lane's easy porpoise, the
+          // apex of a leap held for inspection, and the fast flat rhythm of
+          // an animal surfing the sloop's bow wave
+          const held = state.anim === 'breach';
+          const period = state.anim === 'escort' ? 1.6 : 2.6;
+          const leap = state.anim === 'escort' ? 0.5 : 0.78;
+          if (held) state.p = AIR * 0.5 + Math.sin(t * 0.5) * 0.03;
+          else { state.p += dt / period; if (state.p >= 1) state.p -= Math.floor(state.p); }
+          const a = arc(state.p, leap);
+          const pitch = THREE.MathUtils.clamp(Math.atan2(a.d / period, 4.4), -0.95, 0.95);
+          // fluke drives underwater, coasts through the air, two strokes to
+          // the leap and phase-locked so the beat never drifts off the arc
+          const want = state.p < AIR ? 0.30 : 1.15;
+          state.amp += (want - state.amp) * Math.min(dt * 7, 1);
+          beat.setXY(0, (state.p * 2 + 0.12) * Math.PI * 2, state.amp);
+          beat.needsUpdate = true;
+          composeAt(inst, 0, WATER + a.h, 0,
+            Math.sin(t * 0.25) * 0.22, pitch,
+            state.anim === 'escort' ? Math.sin(t * 0.9) * 0.14 : Math.sin(t * 0.4) * 0.06, 1);
         },
       };
     },

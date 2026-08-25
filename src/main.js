@@ -31,6 +31,7 @@ import { buildFootprints } from './world/footprints.js';
 import { buildCrabs } from './world/crabs.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
+import { buildDolphins } from './world/dolphins.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildWeather } from './world/weather.js';
 import { buildReef } from './world/reef.js';
@@ -134,6 +135,9 @@ function buildWorldNow() {
   scene.add(reef.group);
   const sealife = buildSealife(player, reef);
   scene.add(sealife.group);
+  // the pod works the deep water past the reef, on the sun's own bearing
+  const dolphins = buildDolphins(player, sky, audio);
+  scene.add(dolphins.group);
   const birds = buildBirds(player, audio);
   scene.add(birds.group);
   // the seed decides how many turtles call this island home
@@ -163,7 +167,7 @@ function buildWorldNow() {
   return {
     terrain, maps, ocean, pond, horizon, palms, fig, forest, scatterG,
     campfire, fireflies, butterflies, coconuts, hammock, crabs, fish,
-    birds, turtles, reef, sealife, buildMs,
+    birds, turtles, reef, sealife, dolphins, buildMs,
   };
 }
 
@@ -207,7 +211,7 @@ function rebuildWorld() {
       world.fireflies.group, world.butterflies.group, world.coconuts.group,
       world.hammock.group, world.crabs.group, world.fish.group,
       world.birds.group, world.turtles.group, world.reef.group,
-      world.sealife.group,
+      world.sealife.group, world.dolphins.group,
     ]) {
       scene.remove(obj);
       disposeDeep(obj);
@@ -342,6 +346,7 @@ function stepFrame(dt, render = true) {
   world.hammock.update(t, dt);
   world.horizon.update(t);
   boat.update(t);
+  world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.fish.update(t, dt);
   world.turtles.update(t, dt);
   weather.update(t, dt);
@@ -422,6 +427,7 @@ window.__beach = {
   get fish() { return world.fish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
+  get dolphins() { return world.dolphins; },
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
   get fireflies() { return world.fireflies; },
@@ -488,6 +494,19 @@ window.__beach = {
     const x = Math.cos(az) * r, z = Math.sin(az) * r;
     this.teleport(x, z, Math.atan2(-(v.x - x), -(v.z - z)), 0.02);
     return { volcano: [Math.round(v.x), Math.round(v.z)], h: Math.round(v.h) };
+  },
+  // stand on the beach the pod is working, looking out at them. With no pod
+  // out there it summons one first, so this is the one call that makes the
+  // golden-hour shot.
+  podview() {
+    const d = world.dolphins;
+    if (d.center().mode === 'away') d.visit();
+    const c = d.center();
+    const az = Math.atan2(c.z, c.x);
+    const r = shoreRadius(az) - 3;
+    const x = Math.cos(az) * r, z = Math.sin(az) * r;
+    this.teleport(x, z, Math.atan2(-(c.x - x), -(c.z - z)), 0.02);
+    return d.state();
   },
   // stand on the lagoon bank looking across the water
   pondside(bearing = 0.9) {

@@ -316,6 +316,47 @@ export class OceanAudio {
     o.stop(now + 0.13);
   }
 
+  // the blowhole: a soft breathy chuff as a dolphin clears the surface. Two
+  // parts, the way it sounds over water — the low pop of the flap opening,
+  // then the exhale itself, a wide band of breath falling in pitch as the
+  // lungs empty. It carries a long way over a flat sea, hence the gentle
+  // falloff and the wide cutoff.
+  chuff(x, z, k = 1) {
+    if (!this.ctx || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 180) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = (0.26 + 0.16 * k) / (1 + dist * 0.05);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.playbackRate.value = 1.05 + Math.random() * 0.35;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1450 + Math.random() * 520, now);
+    bp.frequency.exponentialRampToValueAtTime(420, now + 0.26);
+    bp.Q.value = 1.1;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(amp, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.24 + Math.random() * 0.1);
+    src.connect(bp).connect(g).connect(out);
+    src.start(now, Math.random() * 3, 0.45);
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(205, now);
+    o.frequency.exponentialRampToValueAtTime(115, now + 0.055);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(amp * 0.45, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    o.connect(og).connect(out);
+    o.start(now);
+    o.stop(now + 0.1);
+  }
+
   // how far under the player's head is (0 air → 1 submerged, pre-smoothed)
   setUnderwater(k) {
     this.uwK = k;
