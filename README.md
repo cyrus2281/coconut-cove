@@ -35,9 +35,10 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `Space` | jump · float up |
 | `C` | sink down / dive |
 | `E` | lie back in the hammock, again to sleep (any move key gets you up) |
+| `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `M` | toggle ocean sound |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch) |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the hammock and for building a sandcastle (press and hold that one) |
 
 ## What's inside
 
@@ -143,6 +144,20 @@ Everything is generated at startup from seeded noise — geometry, textures
   grass in fast, jinking flight, silhouetted against the afterglow. The
   colony thins as true night settles and hangs back in the roost long
   before dawn; once in a while you might half-hear a tiny chitter overhead.
+- **Sandcastles** — hold `B` on dry sand above the run-up line and one grows
+  a couple of steps in front of you over ~6 s in three passes: a packed
+  mound, then a crenellated curtain wall with a gateway and a
+  bucket-stamped keep, then corner towers
+  and a scooped moat with a causeway. Then the sea takes it. Erosion reads
+  the same analytic swash model as everything else: each time the run-up
+  climbs over a castle's foot counts as one soaking, and four of them finish
+  it (edges slump, walls collapse, a smoothed lump, gone), with a bore that
+  swamps the whole thing costing two. Left high and dry it still crumbles,
+  over about ten minutes. Three stand at a time; a fourth recycles the
+  oldest. Walk off mid-build and it keeps what it has (look back at it and
+  carry on); hold `B` on a finished one and you pat the crumble back off.
+  Nothing is stored but a recipe and two numbers, how far built and how far
+  gone, so one generator draws every state.
 - **Snorkeling** — wade past chest depth and you're swimming: float at the
   surface riding the swell, look down and kick to dive. Below, the world
   changes — sea-water fog that darkens with depth, the sky visible only
@@ -185,7 +200,9 @@ the island in isolation, each on a lit stage:
   gale, driven through the same `uWindAmp` the grove sways on.
 - **Undergrowth** — dune grass, pond reeds, seaweed wrack.
 - **Beach** — a kickable coconut (at rest, rolling, afloat), the four shell
-  species, a starfish, a drift of pebbles, driftwood, a shore boulder.
+  species, a starfish, a drift of pebbles, driftwood, a shore boulder, and a
+  sandcastle (fresh, with the tide coming in, or slumped to a lump) whose
+  ruin plays out on the pose button.
 - **Camp** — the walker's cairn, the wrecked hull dug out of its dune, the
   campfire (blazing / squall / after the rain), the hammock slung between
   two palms, and footprint decals for a walker, a crab and a turtle.
@@ -236,6 +253,9 @@ __beach.hermit.find()           // stand over a hermit crab on the drift line
 __beach.hermit.swap()           // wash a roomier shell up beside the nearest one
 __beach.hermit.list()           // where they are, what they are doing, shell size
 __beach.stampLine()             // lay a test track of footprints into the surge zone
+__beach.castle()                // build a sandcastle in front of you (castle(0.4) = half-built)
+__beach.castleStates()          // what each live castle looks like { grow, decay, soaks, stage }
+__beach.castleSite()            // can you build here? { sand, flat, dry, ok }
 __beach.pondside()              // stand on the lagoon bank
 __beach.figview()               // face the grandmother fig
 __beach.campview('summit')      // stand by a campfire ('beach' is the default)

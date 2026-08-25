@@ -29,6 +29,7 @@ import { buildPalms } from './world/palms.js';
 import { buildScatter } from './world/scatter.js';
 import { buildBirds } from './world/birds.js';
 import { buildFootprints } from './world/footprints.js';
+import { buildSandcastles } from './world/sandcastle.js';
 import { buildCrabs } from './world/crabs.js';
 import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
@@ -74,6 +75,11 @@ scene.add(footprints.mesh);
 const player = new Player(camera, canvas);
 player.onStep = footprints.stamp;
 player.onSplash = (k) => audio.splash(k);
+
+// Sandcastles are the player's, not the island's: like footprints they live
+// for the whole session and are simply cleared when the island is regrown.
+const sandcastles = buildSandcastles(player);
+scene.add(sandcastles.group);
 
 // sleeping in the hammock: the fade to black and the clock jump behind it
 const sleepFx = buildSleep(sky, warpClock);
@@ -227,6 +233,7 @@ function rebuildWorld() {
     if (world.hammock.dispose) world.hammock.dispose(); // DOM hint + listeners
     if (player.resting) player.resting = false;
     footprints.clear();
+    sandcastles.clear();
   }
   world = buildWorldNow();
   applySeedMood();
@@ -304,6 +311,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyE') {
     world.hammock.tryToggle && world.hammock.tryToggle();
   }
+  // B is a hold, not a press: sandcastle.js reads player.keys each frame
 });
 muteBtn.addEventListener('click', () => {
   muteBtn.blur(); // else Space (jump) re-clicks it
@@ -352,6 +360,7 @@ function stepFrame(dt, render = true) {
   world.bats.update(t, dt);
   world.coconuts.update(t, dt);
   world.hammock.update(t, dt);
+  sandcastles.update(t, dt);
   world.horizon.update(t);
   boat.update(t);
   world.fish.update(t, dt);
@@ -444,6 +453,15 @@ window.__beach = {
   bats: () => world.bats.burst(),
   get coconuts() { return world.coconuts; },
   get hammock() { return world.hammock; },
+  sandcastles,
+  // build a sandcastle just in front of you (castle(0.4) for a half-finished
+  // one). Unlike holding B this ignores the dry-sand rule: dropping one in
+  // the surf is exactly how you watch it erode.
+  castle: (grow = 1) => sandcastles.place(grow),
+  castleStates: () => sandcastles.states(),
+  // can you build there? { sand, flat, dry, ok }, at the spot you're aiming
+  // at unless you name one
+  castleSite: (x, z) => sandcastles.site(x, z),
   seed: () => getSeed(),
   reseed(s) {
     setSeed(s === undefined ? randomSeed() : s);
