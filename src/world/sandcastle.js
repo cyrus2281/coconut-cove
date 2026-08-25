@@ -564,17 +564,16 @@ export function buildSandcastles(player) {
       building = null;
     }
 
-    const near = player.enabled && player.grounded && still
-      && site.sand && site.flat;
+    // The prompt only ever offers what you can actually do. Somewhere you
+    // can't build, it simply isn't there: a pill explaining why the sand
+    // under your feet is wrong is noise you'd read once and then resent.
     if (building) pill.set(stageWord(building.grow), true);
     else if (canBuild) {
       const verb = mine
         ? (mine.grow < 1 ? 'finish the castle' : 'shore up the castle')
         : 'build a sandcastle';
       pill.set(touch ? verb : 'B  ' + verb, true);
-    } else if (near && crowded) pill.set('a castle stands here', true);
-    else if (near && !site.dry) pill.set('the sea would take it', true);
-    else pill.hide();
+    } else pill.hide();
 
     // ---- the sea, and time ----
     const tide = uniforms.uTide.value;
