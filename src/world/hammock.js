@@ -11,6 +11,7 @@ import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import { islandHeight } from './island.js';
 import { hammockTexture, barkTexture } from '../core/textures.js';
+import { promptRow, onTouchUI } from '../promptpill.js';
 
 const EYE_LYING = 0.5; // camera above the cloth's low point
 
@@ -124,57 +125,9 @@ export function buildHammock(player, trees, camera, onSleep) {
   // Two slots side by side: the main one carries the action E performs
   // (lie back, then sleep), and once you're lying down a touchscreen gets a
   // second one to sit back up (a keyboard just presses a movement key).
-  const prompt = document.createElement('div');
-  prompt.id = 'hammockHint';
-  Object.assign(prompt.style, {
-    position: 'fixed', left: '50%', bottom: '64px', transform: 'translateX(-50%)',
-    display: 'flex', gap: '10px', zIndex: 6, pointerEvents: 'none',
-  });
-  document.body.appendChild(prompt);
-
-  function makePill(onTap) {
-    const el = document.createElement('div');
-    Object.assign(el.style, {
-      fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '13px',
-      color: 'rgba(255,255,255,0.85)', background: 'rgba(10,25,35,0.45)',
-      border: '1px solid rgba(255,255,255,0.25)', borderRadius: '999px',
-      padding: '7px 16px', opacity: 0, transition: 'opacity 0.3s',
-      pointerEvents: 'none', letterSpacing: '0.08em', backdropFilter: 'blur(4px)',
-      cursor: 'pointer', userSelect: 'none', webkitUserSelect: 'none',
-      touchAction: 'none', whiteSpace: 'nowrap',
-    });
-    // tappable/clickable — pointer events only turn on while it's visible,
-    // so an invisible pill can't catch stray taps
-    el.addEventListener('touchstart', (e) => {
-      e.preventDefault(); // also swallows the synthetic click that would follow
-      e.stopPropagation();
-      onTap();
-    }, { passive: false });
-    el.addEventListener('click', () => onTap());
-    prompt.appendChild(el);
-    let shown = '';
-    return {
-      set(text, on) {
-        if (text !== shown) { shown = text; el.textContent = text; }
-        el.style.opacity = on ? 0.9 : 0;
-        el.style.pointerEvents = on ? 'auto' : 'none';
-      },
-      hide() { el.style.opacity = 0; el.style.pointerEvents = 'none'; },
-    };
-  }
-  const mainPill = makePill(() => tryToggle());
-  const upPill = makePill(() => { if (resting && !sleeping) dismount(); });
-  const touchRoot = document.getElementById('touchui');
-  const onTouchUI = () => touchRoot && !touchRoot.classList.contains('hidden');
-
-  // thumbs own the bottom corners, so on touch the row rides above the
-  // joystick (24 + 132 tall) and the JUMP button rather than across them
-  let lifted = null;
-  function liftRow(on) {
-    if (on === lifted) return;
-    lifted = on;
-    prompt.style.bottom = on ? 'calc(168px + env(safe-area-inset-bottom))' : '64px';
-  }
+  const row = promptRow('hammockHint');
+  const mainPill = row.pill({ tap: () => tryToggle() });
+  const upPill = row.pill({ tap: () => { if (resting && !sleeping) dismount(); } });
 
   // ---- state ----
   let resting = false;
@@ -232,7 +185,7 @@ export function buildHammock(player, trees, camera, onSleep) {
     swing.rotation.x = ang; // about the anchor line, thanks to YXZ order
 
     const touch = onTouchUI();
-    liftRow(touch);
+    row.lift(touch);
 
     if (resting) {
       restT += dt;
@@ -268,7 +221,7 @@ export function buildHammock(player, trees, camera, onSleep) {
   }
 
   function dispose() {
-    prompt.remove();
+    row.remove();
   }
 
   return {

@@ -20,6 +20,7 @@ import { buildFireflies } from './world/fireflies.js';
 import { buildButterflies } from './world/butterflies.js';
 import { buildCoconuts } from './world/coconuts.js';
 import { buildHammock } from './world/hammock.js';
+import { rideSwing } from './world/swing.js';
 import { reseedSwash } from './world/swash.js';
 import { buildOcean } from './world/water.js';
 import { buildHorizon } from './world/horizon.js';
@@ -28,10 +29,12 @@ import { buildPalms } from './world/palms.js';
 import { buildScatter } from './world/scatter.js';
 import { buildBirds } from './world/birds.js';
 import { buildFootprints } from './world/footprints.js';
+import { buildSandcastles } from './world/sandcastle.js';
 import { buildCrabs } from './world/crabs.js';
 import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
+import { buildDolphins } from './world/dolphins.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
 import { buildWeather } from './world/weather.js';
@@ -75,6 +78,11 @@ const player = new Player(camera, canvas);
 player.onStep = footprints.stamp;
 player.onSplash = (k) => audio.splash(k);
 
+// Sandcastles are the player's, not the island's: like footprints they live
+// for the whole session and are simply cleared when the island is regrown.
+const sandcastles = buildSandcastles(player);
+scene.add(sandcastles.group);
+
 // sleeping in the hammock: the fade to black and the clock jump behind it
 const sleepFx = buildSleep(sky, warpClock);
 
@@ -111,6 +119,8 @@ function buildWorldNow() {
   scene.add(palms.group);
   const fig = buildFig();
   scene.add(fig.group);
+  // her rope swing is rideable: the rig hangs off the fig, the ride is here
+  const swing = rideSwing(fig.swing, player, camera);
   const forest = buildForest(); // after the fig: it clears her glade
   scene.add(forest.group);
   const scatterG = buildScatter();
@@ -138,6 +148,9 @@ function buildWorldNow() {
   scene.add(reef.group);
   const sealife = buildSealife(player, reef);
   scene.add(sealife.group);
+  // the pod works the deep water past the reef, on the sun's own bearing
+  const dolphins = buildDolphins(player, sky, audio);
+  scene.add(dolphins.group);
   const birds = buildBirds(player, audio);
   scene.add(birds.group);
   // the nests the turtles leave behind, and the boils they become. Built
@@ -169,9 +182,9 @@ function buildWorldNow() {
   const buildMs = Math.round(performance.now() - t0);
   console.info(`[cove] island #${getSeed()} grown in ${buildMs}ms`);
   return {
-    terrain, maps, ocean, pond, horizon, palms, fig, forest, scatterG,
+    terrain, maps, ocean, pond, horizon, palms, fig, swing, forest, scatterG,
     campfire, fireflies, butterflies, coconuts, hammock, crabs, hermits, fish,
-    birds, turtles, hatchlings, reef, sealife, buildMs,
+    birds, turtles, hatchlings, reef, sealife, dolphins, buildMs,
   };
 }
 
@@ -218,7 +231,7 @@ function rebuildWorld() {
       world.fireflies.group, world.butterflies.group, world.coconuts.group,
       world.hammock.group, world.crabs.group, world.hermits.group, world.fish.group,
       world.birds.group, world.turtles.group, world.hatchlings.group,
-      world.reef.group, world.sealife.group,
+      world.reef.group, world.sealife.group, world.dolphins.group,
     ]) {
       scene.remove(obj);
       disposeDeep(obj);
@@ -226,8 +239,10 @@ function rebuildWorld() {
     world.maps.heightTex.dispose();
     world.maps.biomeTex.dispose();
     if (world.hammock.dispose) world.hammock.dispose(); // DOM hint + listeners
+    world.swing.dispose();
     if (player.resting) player.resting = false;
     footprints.clear();
+    sandcastles.clear();
   }
   world = buildWorldNow();
   applySeedMood();
@@ -303,8 +318,12 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyR' && player.enabled) {
     regenerateIsland();
   } else if (e.code === 'KeyE') {
-    world.hammock.tryToggle && world.hammock.tryToggle();
+    // whichever you're standing at: the hammock answers first, and says so
+    if (!(world.hammock.tryToggle && world.hammock.tryToggle())) {
+      world.swing.tryToggle && world.swing.tryToggle();
+    }
   }
+  // B is a hold, not a press: sandcastle.js reads player.keys each frame
 });
 muteBtn.addEventListener('click', () => {
   muteBtn.blur(); // else Space (jump) re-clicks it
@@ -339,6 +358,7 @@ function stepFrame(dt, render = true) {
   uniforms.uTime.value = t;
   player.update(dt);
   touchUI.setSwimming(player.swimming);
+  touchUI.setSwinging(world.swing.riding());
   world.forest.update(player);
   world.birds.update(t, dt);
   sky.update(dt, t);
@@ -352,8 +372,11 @@ function stepFrame(dt, render = true) {
   world.butterflies.update(t, dt);
   world.coconuts.update(t, dt);
   world.hammock.update(t, dt);
+  world.swing.update(t, dt);
+  sandcastles.update(t, dt);
   world.horizon.update(t);
   boat.update(t);
+  world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.fish.update(t, dt);
   world.turtles.update(t, dt);
   world.hatchlings.update(t, dt); // after the turtles: a pit closed this tick counts
@@ -437,12 +460,23 @@ window.__beach = {
   get fish() { return world.fish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
+  get dolphins() { return world.dolphins; },
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
   get fireflies() { return world.fireflies; },
   get butterflies() { return world.butterflies; },
   get coconuts() { return world.coconuts; },
   get hammock() { return world.hammock; },
+  get ropeSwing() { return world.swing; }, // the live ride (swing() boards it)
+  sandcastles,
+  // build a sandcastle just in front of you (castle(0.4) for a half-finished
+  // one). Unlike holding B this ignores the dry-sand rule: dropping one in
+  // the surf is exactly how you watch it erode.
+  castle: (grow = 1) => sandcastles.place(grow),
+  castleStates: () => sandcastles.states(),
+  // can you build there? { sand, flat, dry, ok }, at the spot you're aiming
+  // at unless you name one
+  castleSite: (x, z) => sandcastles.site(x, z),
   seed: () => getSeed(),
   reseed(s) {
     setSeed(s === undefined ? randomSeed() : s);
@@ -487,6 +521,12 @@ window.__beach = {
     this.teleport(x, z, Math.atan2(-(c.x - x), -(c.z - z)), -0.18);
     return { fire: f.where, at: [+c.x.toFixed(1), +c.z.toFixed(1)], k: +f.fireK().toFixed(2) };
   },
+  // sit on the fig's rope swing from wherever you are (W/S pump, space flies)
+  swing() {
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    return world.swing.board();
+  },
   // stand back from the big fig, looking at it
   figview(bearing = 2.2, dist = 14) {
     const f = world.fig;
@@ -503,6 +543,19 @@ window.__beach = {
     const x = Math.cos(az) * r, z = Math.sin(az) * r;
     this.teleport(x, z, Math.atan2(-(v.x - x), -(v.z - z)), 0.02);
     return { volcano: [Math.round(v.x), Math.round(v.z)], h: Math.round(v.h) };
+  },
+  // stand on the beach the pod is working, looking out at them. With no pod
+  // out there it summons one first, so this is the one call that makes the
+  // golden-hour shot.
+  podview() {
+    const d = world.dolphins;
+    if (d.center().mode === 'away') d.visit();
+    const c = d.center();
+    const az = Math.atan2(c.z, c.x);
+    const r = shoreRadius(az) - 3;
+    const x = Math.cos(az) * r, z = Math.sin(az) * r;
+    this.teleport(x, z, Math.atan2(-(c.x - x), -(c.z - z)), 0.02);
+    return d.state();
   },
   // stand on the lagoon bank looking across the water
   pondside(bearing = 0.9) {

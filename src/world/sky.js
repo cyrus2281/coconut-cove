@@ -540,6 +540,17 @@ export function buildSky(scene, renderer, camera) {
     setSubmerged,
     setTod(v) { tod = ((v % 1) + 1) % 1; },
     getTod: () => tod,
+    // The TRUE sun, whichever body happens to be lighting the world:
+    // uniforms.uSunDir hands over to the moon around dusk, so anything that
+    // cares where the sun actually is (the dolphin pod, which only shows up
+    // in the golden-hour bands and holds station in the glitter lane) has to
+    // ask the clock instead of the light.
+    sunNow() {
+      const a = angles(tod);
+      return { az: a.az, elev: a.sunElev, tod };
+    },
+    // advance(), not a bare modulo: whole days have to reach `day`, or a warp
+    // past midnight silently loses one and dayTime() stops being monotonic
     warp(s) { advance(s / DAY_CYCLE_SECONDS); },
     getDay: () => day,
     // the monotonic clock: whole days plus the current hour, in days
