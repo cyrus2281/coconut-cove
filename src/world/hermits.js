@@ -25,15 +25,29 @@ import { uniforms } from '../core/env.js';
 import { islandHeight, shoreRadius, beachAz, isSandyShore } from './island.js';
 import { runupNow, angFall, ZONES, AMBIENT } from './swash.js';
 import { subSeed } from '../core/seed.js';
-import { buildHermitAssets, buildHermit, HERMIT_SHELL_TINTS } from '../creatures/hermit.js';
+import {
+  buildHermitAssets, buildHermit, shellExtentY, HERMIT_SHELL_TINTS,
+} from '../creatures/hermit.js';
 
 const LOOSE_MAX = 12;        // slots in the loose-shell instance buffer
 const TUCK_IN = 1.9;         // how close you have to get
 const TUCK_OUT = 2.8;        // and how far back off before it trusts you
 const TRUST_SECS = 1.4;      // ...for this long
 const DRIFT = [0.12, 0.58];  // the wrack band, measured above the peak run-up
-const BRACE = 0.85;          // how far it backs off before stepping out, in m
 const SHELL_CAP = 0.19;      // no shell on this beach is roomier than this
+// The move itself, paced to be watchable. A real hermit flips between two
+// shells held aperture to aperture and it is over in a blink; here it
+// backs off a clear pace, hesitates once it is out, crosses at three
+// times its walking speed, and fumbles itself into the new whorl.
+const BRACE = 1.15;          // how far it backs off before stepping out, in m
+const BRACE_WALK = 0.4;      // and how fast it backs off
+const BARE_PAUSE = 0.5;      // the beat of hesitation once it is out
+const NAKED_RUN = 0.62;      // and how fast it crosses, bare, in m/s
+const WRIGGLE = 0.7;         // working the abdomen into the new whorl
+// How much of a loose shell's height beds into the sand. A shell that has
+// been lying there settles; one the last tide delivered sits proud.
+const SINK_SETTLED = 0.2;
+const SINK_FRESH = 0.1;
 
 // The highest the surge ever reaches on a bearing. swashShape tops out at
 // 1, so the peak is just the tallest channel there — no sweep over time
@@ -72,9 +86,14 @@ export function buildHermits(player, footprints) {
   const assets = buildHermitAssets();
 
   // ---- the loose shells: everything on the sand that nobody is wearing.
-  // One instanced mesh, dressed exactly the way placeShells dresses the
-  // drift line (laid on its side, bedded a third of its size into the sand,
-  // tinted from the same palette), so an abandoned shell IS a beach shell.
+  // One instanced mesh, using the drift line's own geometry, material and
+  // tint palette and laid on its side the same way, so an abandoned shell
+  // IS a beach shell. The one thing it does not copy is placeShells' own
+  // bedding: that sinks a shell by a fraction of its SIZE measured from
+  // the geometry origin, and since the spiral is authored around its
+  // aperture rather than its centre, most of the coil ends up underground
+  // (about three quarters of it, and worse the bigger the shell). These
+  // bed by their measured underside instead, so you can see them.
   const loose = new THREE.InstancedMesh(assets.shellGeo, assets.shellMat, LOOSE_MAX);
   loose.name = 'hermitShells';
   loose.castShadow = true;
@@ -91,7 +110,11 @@ export function buildHermits(player, footprints) {
     const s = looseList[i];
     _e.set(s.pitch, s.yaw, s.roll);
     _q.setFromEuler(_e);
-    _v.set(s.x, s.h - s.size * 0.3, s.z);
+    // bed it by its measured underside, not by its origin: the spiral is
+    // authored around its aperture, so dropping one at h - size * k sinks
+    // most of the coil out of sight (and the bigger the shell, the more
+    // of it goes under)
+    _v.set(s.x, s.h - s.sink - s.lo, s.z);
     _sc.setScalar(s.size / 0.5);
     _m.compose(_v, _q, _sc);
     loose.setMatrixAt(i, _m);
@@ -100,7 +123,17 @@ export function buildHermits(player, footprints) {
     if (loose.instanceColor) loose.instanceColor.needsUpdate = true;
   }
 
+  // Work out how this one lies before it goes in the buffer.
+  function bed(rec) {
+    const k = rec.size / 0.5;
+    const ext = shellExtentY(assets.shellGeo, _e.set(rec.pitch, rec.yaw, rec.roll));
+    rec.lo = ext.lo * k;
+    rec.sink = ext.height * k * (rec.offer ? SINK_FRESH : SINK_SETTLED);
+    return rec;
+  }
+
   function addLoose(rec) {
+    bed(rec);
     // reuse a vacated slot first, then grow, then tidy the oldest shell
     // nobody is walking toward
     let slot = looseList.findIndex((s) => s.h === GONE);
@@ -125,7 +158,7 @@ export function buildHermits(player, footprints) {
     if (i < 0) return;
     looseList[i] = {
       x: 0, z: 0, h: GONE, size: 0.0001, tint: rec.tint,
-      pitch: 0, yaw: 0, roll: 0, offer: false, age: -1,
+      pitch: 0, yaw: 0, roll: 0, offer: false, age: -1, lo: 0, sink: 0,
     };
     writeLoose(i);
   }
@@ -180,6 +213,8 @@ export function buildHermits(player, footprints) {
       offer: null,                 // the shell it is moving toward
       brace: null,                 // where it stands to step out of the old one
       insT: 0,
+      nakT: 0,
+      wriggle: 0,
       orbit: 0,
       tap: 0,
       probe: 0,
@@ -252,7 +287,9 @@ export function buildHermits(player, footprints) {
     hc.abdomen.visible = true;
     hc.brace = null;
     hc.state = 'naked';
-    hc.timer = 6;
+    hc.nakT = 0;
+    hc.wriggle = 0;
+    hc.timer = 9;
   }
 
   function moveIn(hc) {
@@ -378,16 +415,26 @@ export function buildHermits(player, footprints) {
         if (!b) beginNaked(hc);
         else if (Math.hypot(b.x - hc.pos.x, b.z - hc.pos.y) < 0.07 || hc.timer <= 0) {
           beginNaked(hc);
-        } else faceTarget(hc, b.x, b.z, 0.34);
+        } else faceTarget(hc, b.x, b.z, BRACE_WALK);
       } else if (naked) {
         const o = hc.offer;
+        hc.nakT += dt;
         if (!o || o.h === GONE) moveIn(hc);
-        else {
-          // a bare abdomen on open sand: this is the fastest it ever moves
-          faceTarget(hc, o.x, o.z, pd < 3 ? 1.15 : 0.92);
+        else if (hc.nakT < BARE_PAUSE) {
+          // out of its shell on open sand, and it plainly knows it: one
+          // beat hunched over its own bare abdomen before it commits
+          hc.speed = 0;
+        } else if (hc.wriggle > 0) {
+          // arrived: working the abdomen down into the new whorl
+          hc.speed = 0;
+          hc.wriggle -= dt;
+          if (hc.wriggle <= 0) moveIn(hc);
+        } else {
+          // the crossing, at three times its walking speed
+          faceTarget(hc, o.x, o.z, pd < 3 ? NAKED_RUN * 1.3 : NAKED_RUN);
           if (Math.hypot(o.x - hc.pos.x, o.z - hc.pos.y) < 0.1 || hc.timer <= 0) {
             hc.speed = 0;
-            moveIn(hc);
+            hc.wriggle = WRIGGLE;
           }
         }
       } else if (hc.state === 'settle') {
@@ -443,7 +490,9 @@ export function buildHermits(player, footprints) {
           }
         } else if (naked) {
           moveIn(hc);                  // cannot reach it: squeeze in from here
-        } else if (hc.state === 'seek' || hc.state === 'back') {
+        } else if (hc.state === 'back') {
+          beginNaked(hc);              // no room to back off: go from here
+        } else if (hc.state === 'seek') {
           giveUp(hc);                  // the sea put it somewhere it cannot go
         } else {
           hc.timer = 0;                // off the band — pick a new plan
@@ -464,7 +513,8 @@ export function buildHermits(player, footprints) {
       hc.gait += dt * (6 + hc.speed * 30) * moving;
       hc.stride = THREE.MathUtils.lerp(hc.stride, moving, dt * 5);
       const out = 1 - THREE.MathUtils.smoothstep(hc.tuckK, 0.05, 0.92);
-      hc.poseLegs(hc.gait, 0.30 * hc.stride + 0.04, out);
+      const jitter = naked && hc.speed < 0.01 ? Math.abs(Math.sin(t * 11)) * 0.05 : 0;
+      hc.poseLegs(hc.gait, 0.30 * hc.stride + 0.04 + jitter, out);
 
       // claws: held out front, pressed onto the shell to knock, and thrown
       // across the mouth as it withdraws (the big claw is the door)
@@ -490,23 +540,34 @@ export function buildHermits(player, footprints) {
         a.pivot.rotation.y = Math.sin(t * sweep * 0.7 + a.side * 2) * 0.22;
         a.pivot.scale.setScalar(Math.max(1 - hc.tuckK * 1.25, 0.001));
       }
-      // the bare abdomen trails back and flexes with the scramble
-      hc.abdomen.rotation.x = naked ? -0.04 + Math.sin(hc.gait * 0.5) * 0.09 : 0;
+      // the bare abdomen trails back and flexes with the scramble, and
+      // shivers while it stands there with nothing over it
+      const bare = naked
+        ? (hc.speed > 0.01 ? Math.sin(hc.gait * 0.5) * 0.09 : Math.sin(t * 9) * 0.05)
+        : 0;
+      hc.abdomen.rotation.x = naked ? -0.04 + bare : 0;
 
       // ---- the shell: a settled one beds into the sand and rocks itself out
       hc.rock *= Math.exp(-dt * 2.3);
       hc.rockPh += dt * 10.5;
       const wob = Math.sin(hc.rockPh) * hc.rock;
-      const bed = hc.tuckK * (0.03 + hc.size * 0.3); // down to a scatter shell's depth
+      // Walking, the legs stand on the sand and the shell's underside just
+      // clears it. Hidden, the whole thing settles until the shell is
+      // bedded the way a loose one on the beach is, measured off the coil
+      // rather than off the crab so it holds at any shell size.
+      const drop = hc.tuckK
+        * (0.03 + hc.shellHeight() * SINK_SETTLED + hc.shellFloor());
       hc.group.position.set(
         hc.pos.x,
-        hc.h + 0.03 - bed + Math.abs(Math.sin(hc.gait * 0.5)) * 0.004 * hc.stride,
+        hc.h + 0.03 - drop + Math.abs(Math.sin(hc.gait * 0.5)) * 0.004 * hc.stride,
         hc.pos.y
       );
       hc.group.rotation.y = hc.yaw + hc.tuckK * hc.lie * 0.7;
       hc.group.rotation.z = wob * 0.3 + Math.sin(hc.gait * 0.5) * 0.03 * hc.stride
         + hc.tuckK * hc.lie * 0.55;
-      hc.group.rotation.x = wob * 0.16 + hc.probe * 0.16 + hc.tuckK * 0.1;
+      // hunched over the bare abdomen while it stands there exposed
+      hc.group.rotation.x = wob * 0.16 + hc.probe * 0.16 + hc.tuckK * 0.1
+        + (naked && hc.speed < 0.01 ? 0.07 : 0);
       // walking, the shell sways on its back; hidden, it holds dead still
       hc.shellPivot.rotation.z = Math.sin(hc.gait * 0.5 + 1) * 0.05 * hc.stride * (1 - hc.tuckK);
       hc.shellPivot.rotation.x = -hc.tuckK * 0.12;

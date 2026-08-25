@@ -10,7 +10,9 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { buildGull } from '../creatures/gull.js';
 import { buildCrab } from '../creatures/crab.js';
-import { buildHermitAssets, buildHermit, HERMIT_SHELL_TINTS } from '../creatures/hermit.js';
+import {
+  buildHermitAssets, buildHermit, shellExtentY, HERMIT_SHELL_TINTS,
+} from '../creatures/hermit.js';
 import { buildTurtleMesh, buildSwimTurtleMesh } from '../creatures/turtle.js';
 import { speciesLibrary } from '../creatures/species.js';
 import { wigAttribute } from '../creatures/fishcraft.js';
@@ -161,21 +163,26 @@ export const CREATURES = [
 
       // the spare shell it is moving into, laid on the sand the way the
       // drift line lays them, plus the one it is about to walk out of
+      // Both loose shells bed by their measured underside, the way
+      // hermits.js beds them: the spiral is authored around its aperture,
+      // so dropping one by its origin buries most of the coil.
+      const lay = (mesh, sz, euler, x, z, sink) => {
+        const k = sz / 0.5;
+        const ext = shellExtentY(assets.shellGeo, euler);
+        mesh.scale.setScalar(k);
+        mesh.rotation.copy(euler);
+        mesh.position.set(x, -ext.height * k * sink - ext.lo * k, z);
+        mesh.castShadow = true;
+      };
       const spare = new THREE.Mesh(assets.shellGeo, assets.shellMat.clone());
-      const spareSize = size * 1.35;
+      const spareSize = size * 1.4;
       spare.material.color.copy(HERMIT_SHELL_TINTS[Math.floor(rand() * HERMIT_SHELL_TINTS.length)]);
-      spare.scale.setScalar(spareSize / 0.5);
-      spare.rotation.set(Math.PI / 2 + 0.2, 1.1, -0.1);
-      spare.position.set(0.34, -spareSize * 0.3, 0.05);
-      spare.castShadow = true;
+      lay(spare, spareSize, new THREE.Euler(Math.PI / 2 + 0.2, 1.1, -0.1), 0.36, 0.05, 0.1);
       const dropped = new THREE.Mesh(assets.shellGeo, parts.shell.material);
-      dropped.scale.setScalar(size / 0.5);
-      dropped.rotation.set(Math.PI / 2 - 0.15, 2.4, 0.16);
-      dropped.position.set(-0.30, -size * 0.3, -0.04);
-      dropped.castShadow = true;
+      lay(dropped, size, new THREE.Euler(Math.PI / 2 - 0.15, 2.4, 0.16), -0.32, -0.04, 0.2);
       root.add(spare, dropped);
 
-      const state = { anim: 'walk', gait: 0, stride: 0, tuckK: 0, rock: 0, rockPh: 0, dash: 0 };
+      const state = { anim: 'walk', gait: 0, stride: 0, tuckK: 0, rock: 0, rockPh: 0, beat: 0 };
       let last = 'walk';
       return {
         object: root,
@@ -193,6 +200,11 @@ export const CREATURES = [
           }
           const tucking = state.anim === 'tuck';
           const naked = state.anim === 'swap';
+          // the swap pose plays the island's three beats on a loop:
+          // hesitate bare, cross, work into the new whorl
+          if (naked) state.beat = (state.beat + dt) % 3.4;
+          else state.beat = 0;
+          const crossing = naked && state.beat > 0.5 && state.beat < 2.5;
           spare.visible = naked;
           dropped.visible = naked;
           parts.shell.visible = !naked;
@@ -200,14 +212,15 @@ export const CREATURES = [
 
           // the gaits the brain derives from ground speed: an amble, and the
           // scramble of a crab with nothing on its back
-          const speed = tucking ? 0 : naked ? 1.05 : 0.2;
+          const speed = tucking ? 0 : naked ? (crossing ? 0.62 : 0) : 0.2;
           const moving = speed > 0.01 ? 1 : 0;
           state.gait += dt * (6 + speed * 30) * moving;
           state.stride = THREE.MathUtils.lerp(state.stride, moving, dt * 5);
           state.tuckK += ((tucking ? 1 : 0) - state.tuckK) * Math.min(dt * 3.4, 1);
           const k = state.tuckK;
           const out = 1 - THREE.MathUtils.smoothstep(k, 0.05, 0.92);
-          parts.poseLegs(state.gait, 0.30 * state.stride + 0.04, out);
+          const jitter = naked && !crossing ? Math.abs(Math.sin(t * 11)) * 0.05 : 0;
+          parts.poseLegs(state.gait, 0.30 * state.stride + 0.04 + jitter, out);
 
           for (const pv of parts.claws) {
             const rest = pv.userData.rest;
@@ -224,17 +237,19 @@ export const CREATURES = [
             a.pivot.rotation.y = Math.sin(t * 0.77 + a.side * 2) * 0.22;
             a.pivot.scale.setScalar(Math.max(1 - k * 1.25, 0.001));
           }
-          parts.abdomen.rotation.x = naked ? -0.04 + Math.sin(state.gait * 0.5) * 0.09 : 0;
+          parts.abdomen.rotation.x = naked
+            ? -0.04 + (crossing ? Math.sin(state.gait * 0.5) * 0.09 : Math.sin(t * 9) * 0.05)
+            : 0;
 
           // the shell: bedded and rocking itself still when it hides
           state.rock *= Math.exp(-dt * 2.3);
           state.rockPh += dt * 10.5;
           const wob = Math.sin(state.rockPh) * state.rock;
           const g = parts.group;
-          g.position.set(0, 0.03 - k * (0.03 + size * 0.3), 0);
+          g.position.set(0, 0.03 - k * (0.03 + parts.shellHeight() * 0.2 + parts.shellFloor()), 0);
           g.rotation.y = naked ? Math.sin(t * 0.8) * 0.12 : k * 0.24;
           g.rotation.z = wob * 0.3 + Math.sin(state.gait * 0.5) * 0.03 * state.stride + k * 0.19;
-          g.rotation.x = wob * 0.16 + k * 0.1;
+          g.rotation.x = wob * 0.16 + k * 0.1 + (naked && !crossing ? 0.07 : 0);
           parts.shellPivot.rotation.z = Math.sin(state.gait * 0.5 + 1) * 0.05 * state.stride * (1 - k);
           parts.shellPivot.rotation.x = -k * 0.12;
         },

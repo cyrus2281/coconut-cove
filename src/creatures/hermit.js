@@ -22,7 +22,31 @@ import { spiralShellGeometry, shellMaterial, SHELL_TINTS } from '../world/scatte
 // with the aperture at y=0, radius ~0.4, then halved). Lying the coil back
 // over the abdomen takes a pitch past the horizontal and a roll onto one
 // side, which is how a hermit actually carries it.
-const SHELL_POSE = { pitch: -1.34, roll: 0.26, yaw: 0.30, x: 0.004, y: 0.006, z: -0.012 };
+const SHELL_POSE = { pitch: -1.34, roll: 0.26, yaw: 0.30, x: 0.004, y: 0.004, z: -0.012 };
+
+// How far the underside of the carried shell rides above the crab's own
+// origin. The feet reach 0.032 down, so this sets the shell grazing the
+// sand right where the legs stand.
+const FOOT_CLEAR = 0.026;
+
+// The spiral is authored around its aperture, not its centre: the coil
+// hangs a long way off to one side of the origin, and how far depends on
+// the pose. So measure it rather than guessing — placing a shell by its
+// origin buries most of it, and the bigger the shell the worse it gets.
+// Exact (every vertex, once) rather than a rotated bounding box, which
+// over-estimates and would leave the shell floating.
+export function shellExtentY(geo, euler) {
+  const q = new THREE.Quaternion().setFromEuler(euler);
+  const p = geo.attributes.position;
+  const v = new THREE.Vector3();
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyQuaternion(q);
+    if (v.y < lo) lo = v.y;
+    if (v.y > hi) hi = v.y;
+  }
+  return { lo, hi, height: hi - lo };
+}
 
 function tube(fx, fy, fz, tx, ty, tz, r1, r2, seg = 7) {
   const from = new THREE.Vector3(fx, fy, fz);
@@ -199,14 +223,18 @@ export function buildHermitAssets() {
     stalks.push(st);
     eyes.push(new THREE.SphereGeometry(0.0044, 8, 6).translate(0.0145 * s, 0.024, 0.045));
   }
+  const shellGeo = spiralShellGeometry(2.6, 1.35);
   return {
     stalks: mergeGeometries(stalks),
     eyes: mergeGeometries(eyes),
+    // where the shell's coil sits under the carry pose, per unit of scale
+    carry: shellExtentY(shellGeo, new THREE.Euler(
+      SHELL_POSE.pitch, SHELL_POSE.yaw, SHELL_POSE.roll)),
     body: bodyGeometry(),
     leg: legGeometry(),
     claws: [clawGeometry(-1, 1.35), clawGeometry(1, 0.9)], // left big, right small
     abdomen: abdomenGeometry(),
-    shellGeo: spiralShellGeometry(2.6, 1.35),
+    shellGeo,
     shellMat: shellMaterial(),
     limbMap,
     abdomenMap: abdomenTexture(),
@@ -325,15 +353,21 @@ export function buildHermit(assets, tint, shellTint, shellSize = 0.085) {
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(),
     _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
-  // Size the worn shell (and place it over the waist). Called on build and
-  // again every time the crab moves house.
+  // Size the worn shell and seat it on the crab's back. The vertical
+  // offset is derived from the measured coil, not from the size directly:
+  // a hermit in a roomy shell carries it higher and tipped further back,
+  // which is both what they do and the only way the underside clears the
+  // sand at every size.
   function setShell(tintOrNull, size) {
     if (tintOrNull) wornMat.color.copy(tintOrNull);
     if (size !== undefined) shellSize = size;
     const k = shellSize / 0.5;
     shell.scale.setScalar(k);
     shellPivot.position.set(
-      SHELL_POSE.x, SHELL_POSE.y + shellSize * 0.14, SHELL_POSE.z - shellSize * 0.34);
+      SHELL_POSE.x,
+      SHELL_POSE.y - A.carry.lo * k - FOOT_CLEAR,
+      SHELL_POSE.z - shellSize * 0.34
+    );
     return shellSize;
   }
   setShell(null, shellSize);
@@ -363,6 +397,10 @@ export function buildHermit(assets, tint, shellTint, shellSize = 0.085) {
     group, head, body, abdomen, claws, legs, legInst, shell, shellPivot, antennae,
     poseLegs, setShell,
     shellSize: () => shellSize,
+    // the shell's underside, relative to the crab's origin (constant by
+    // construction), and how tall the coil stands once carried
+    shellFloor: () => SHELL_POSE.y - FOOT_CLEAR,
+    shellHeight: () => A.carry.height * (shellSize / 0.5),
     dispose: [limbMat, abdMat, wornMat],
   };
 }
