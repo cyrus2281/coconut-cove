@@ -145,6 +145,20 @@ export const AUDIO_TRACKS = [
     },
   }),
   track({
+    id: 'aud-parrot', label: 'parrot squawk', layer: 'fx',
+    blurb: 'the rasping call that comes down out of the kapok crowns. One to three syllables, each tearing downward, with a hard tremolo buzzing through the tone. You hear these long before you see a parrot, and usually instead of.',
+    spec: 'sawtooth 910 to 460 Hz · square-wave rasp 58 to 98 Hz on the gain · bandpass sweep 2000 to 1050 Hz · breath transient per syllable',
+    anims: [
+      { id: 'overhead', label: 'in the crown above' },
+      { id: 'across', label: 'across the clearing' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 2); },
+    shot(audio, s) {
+      const q = s.ahead(s.pose === 'across' ? 45 : 8);
+      audio.parrotSquawk(q.x, q.z);
+    },
+  }),
+  track({
     id: 'aud-thock', label: 'coconut thock', layer: 'fx',
     blurb: 'the hollow knock of a booted coconut. Goes silent past thirty metres.',
     spec: 'sine 210 to 70 Hz · 110 ms exponential decay',
