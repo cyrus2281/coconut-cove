@@ -294,6 +294,36 @@ export class OceanAudio {
     }
   }
 
+  // a bat's social chitter: a fast run of tiny down-slurred squeaks, right
+  // at the top of the mix and very quiet — half-heard once, at dusk
+  chitter(x, z) {
+    if (!this.ctx || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 26) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.03 / (1 + dist * 0.12);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const n = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const at = now + i * (0.03 + Math.random() * 0.016);
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      const f0 = 5400 + Math.random() * 1900;
+      o.frequency.setValueAtTime(f0, at);
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.55, at + 0.02);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(amp * (0.7 + Math.random() * 0.3), at + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.026);
+      o.connect(g).connect(out);
+      o.start(at);
+      o.stop(at + 0.032);
+    }
+  }
+
   // the hollow knock of a booted coconut
   thock(x, z) {
     if (!this.ctx || this.muted) return;

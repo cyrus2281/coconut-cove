@@ -29,7 +29,8 @@ const SUN_DIP = 0.50, MOON_DIP = 0.40;    // how deep the off-duty body rides
 // above: sunrise/sunset are where the sun's elevation crosses the horizon on
 // the way up and down, midnight is the middle of the moon's window.
 const SUNRISE_TOD = DAY_FRAC * Math.asin(HANDOVER / (SUN_PEAK + HANDOVER)) / Math.PI;
-const SUNSET_TOD = DAY_FRAC - SUNRISE_TOD;
+// exported for the dusk-timed systems (the bats key their window off it)
+export const SUNSET_TOD = DAY_FRAC - SUNRISE_TOD;
 const MIDNIGHT_TOD = DAY_FRAC + (1 - DAY_FRAC) / 2;
 
 const sstep = (a, b, x) => {

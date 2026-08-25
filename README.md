@@ -125,6 +125,12 @@ Everything is generated at startup from seeded noise — geometry, textures
   (`E` to lie back and watch the fronds, clouds and shooting stars, `E`
   again to sleep: the screen fades out and you wake at midnight, or at
   sunrise if you turned in after dark).
+- **Dusk bats** — the handoff between those two shifts: at sunset a colony
+  of 20-40 bats streams out of one seeded roost (a notch in the sea cliffs,
+  or the deep forest canopy) and hawks insects over the pond and the dune
+  grass in fast, jinking flight, silhouetted against the afterglow. The
+  colony thins as true night settles and hangs back in the roost long
+  before dawn; once in a while you might half-hear a tiny chitter overhead.
 - **Snorkeling** — wade past chest depth and you're swimming: float at the
   surface riding the swell, look down and kick to dive. Below, the world
   changes — sea-water fog that darkens with depth, the sky visible only
@@ -156,9 +162,10 @@ Everything is generated at startup from seeded noise — geometry, textures
 Open <http://localhost:5173/components> for a debug gallery of every piece of
 the island in isolation, each on a lit stage:
 
-- **Animals** — gull, ghost crab, turtles, butterflies, all the reef fish,
-  the shark, the ray, the moon jelly and the moray, with their poses on
-  buttons (fly / fold / crawl / dig / burst…).
+- **Animals** — gull, ghost crab, turtles, butterflies, the dusk bat
+  (hawking, or bursting from its roost), all the reef fish, the shark, the
+  ray, the moon jelly and the moray, with their poses on buttons
+  (fly / fold / crawl / dig / burst…).
 - **Palms & trees** — a coconut palm, a single frond green or dead, and the
   grandmother fig with her rope swing. Wind is the pose: still air, breeze,
   gale, driven through the same `uWindAmp` the grove sways on.
@@ -178,8 +185,9 @@ the island in isolation, each on a lit stage:
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
-  underwater wash) and five one-shots (fire crackle, gull cry, coconut thock,
-  splash, bubble), each with a live spectrum, a level meter, and the filter,
+  underwater wash) and seven one-shots (fire crackle, gull cry, bat chitter,
+  coconut thock, splash, thunder, bubble), each with a live spectrum, a
+  level meter, and the filter,
   swell and gain numbers read straight off the running node graph. Here the
   poses are **where you hear it from**: at the waterline or up the dune, under
   the crown or a few steps off, blazing or dying down, drizzle or downpour.
@@ -209,6 +217,7 @@ __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now
+__beach.bats()                  // force the bat colony's roost-burst right now
 __beach.stampLine()             // lay a test track of footprints into the surge zone
 __beach.pondside()              // stand on the lagoon bank
 __beach.figview()               // face the grandmother fig
