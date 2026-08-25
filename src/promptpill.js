@@ -3,29 +3,26 @@
 // keyboard they are keycap hints; on a touchscreen they are the tap (or
 // press-and-hold) target for the same action, so a thumb never needs a key.
 //
-// Rows sit at a fixed height and lift clear of the joystick and the JUMP
-// button while the on-screen controls are up. Pills inside a row lay out
-// side by side, and pointer events only turn on while a pill is visible, so
-// an invisible one can never swallow a tap meant for the world.
+// Look is in .promptRow / .promptPill in index.html, which is also where a
+// touchscreen grows them into 46px thumb targets. Only the per-row height and
+// each pill's visibility are set here, since those are data, not style.
+//
+// Rows sit at a fixed height and lift clear of the thumb controls while they
+// are up: the touch offsets clear the RUN toggle and the DIVE button, not
+// just the joystick, and a second row stacks above the first. Pointer events
+// only turn on while a pill is visible, so an invisible one can never
+// swallow a tap meant for the world.
 
-const PILL_STYLE = {
-  fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '13px',
-  color: 'rgba(255,255,255,0.85)', background: 'rgba(10,25,35,0.45)',
-  border: '1px solid rgba(255,255,255,0.25)', borderRadius: '999px',
-  padding: '7px 16px', opacity: 0, transition: 'opacity 0.3s',
-  pointerEvents: 'none', letterSpacing: '0.08em', backdropFilter: 'blur(4px)',
-  cursor: 'pointer', userSelect: 'none', webkitUserSelect: 'none',
-  touchAction: 'none', whiteSpace: 'nowrap',
-};
+// bottom offsets in px: [mouse, touch]. The touch row for a second prompt
+// stacks a pill's height above the first (see the sandcastle's row).
+export const ROW_ONE = { bottom: 64, bottomTouch: 258 };
+export const ROW_TWO = { bottom: 104, bottomTouch: 314 };
 
-export function promptRow(id, { bottom = 64, bottomTouch = 168 } = {}) {
+export function promptRow(id, { bottom, bottomTouch } = ROW_ONE) {
   const row = document.createElement('div');
   row.id = id;
-  Object.assign(row.style, {
-    position: 'fixed', left: '50%', bottom: bottom + 'px',
-    transform: 'translateX(-50%)',
-    display: 'flex', gap: '10px', zIndex: 6, pointerEvents: 'none',
-  });
+  row.className = 'promptRow';
+  row.style.bottom = bottom + 'px';
   document.body.appendChild(row);
 
   const teardown = [];
@@ -35,7 +32,7 @@ export function promptRow(id, { bottom = 64, bottomTouch = 168 } = {}) {
   // you hold (building a sandcastle takes six seconds of holding).
   function pill(handlers = {}) {
     const el = document.createElement('div');
-    Object.assign(el.style, PILL_STYLE);
+    el.className = 'promptPill';
     const on = (target, type, fn, opts) => {
       target.addEventListener(type, fn, opts);
       teardown.push(() => target.removeEventListener(type, fn, opts));
@@ -48,17 +45,32 @@ export function promptRow(id, { bottom = 64, bottomTouch = 168 } = {}) {
       on(el, 'click', () => handlers.tap());
     }
     if (handlers.press) {
-      const down = (e) => { e.preventDefault(); e.stopPropagation(); handlers.press(); };
-      const up = () => handlers.release && handlers.release();
+      // Which finger is holding the button. The other thumb is busy looking
+      // around, and its touchend must not put this one down, so only the
+      // finger that started the press can end it.
+      let finger = null;
+      const down = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (e.changedTouches && e.changedTouches.length) {
+          finger = e.changedTouches[0].identifier;
+        }
+        handlers.press();
+      };
+      const up = () => {
+        finger = null;
+        if (handlers.release) handlers.release();
+      };
+      const upFinger = (e) => {
+        for (const t of e.changedTouches) if (t.identifier === finger) { up(); return; }
+      };
       on(el, 'touchstart', down, { passive: false });
-      on(el, 'touchend', up);
-      on(el, 'touchcancel', up);
       on(el, 'mousedown', down);
-      // let go on anything that ends a press, wherever the finger went: a
-      // held button that never hears its release would stay held forever
+      // Listen wide, not just on the pill: a finger that slid off, a gesture
+      // the OS took over, a backgrounded tab. A held button that never hears
+      // its release would stay held forever.
+      on(window, 'touchend', upFinger);
+      on(window, 'touchcancel', upFinger);
       on(window, 'mouseup', up);
-      on(window, 'touchend', up);
-      on(window, 'touchcancel', up);
       on(window, 'pointercancel', up);
       on(window, 'blur', up);
       on(document, 'visibilitychange', up);
@@ -77,7 +89,8 @@ export function promptRow(id, { bottom = 64, bottomTouch = 168 } = {}) {
 
   return {
     pill,
-    // thumbs own the bottom corners: on touch the row rides above them
+    // thumbs own the bottom of the screen, so on touch the row rides above
+    // the controls entirely (a wide pill spans both thumb columns)
     lift(touch) {
       if (touch === lifted) return;
       lifted = touch;

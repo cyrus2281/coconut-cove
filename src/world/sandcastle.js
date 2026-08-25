@@ -26,7 +26,7 @@ import {
 } from './island.js';
 import { runupNow, DRY_SECONDS } from './swash.js';
 import { sandTextures } from '../core/textures.js';
-import { promptRow, onTouchUI } from '../promptpill.js';
+import { promptRow, onTouchUI, ROW_TWO } from '../promptpill.js';
 
 export const BUILD_SECONDS = 6;          // hands-on time for a full castle
 export const CRUMBLE_SECONDS = 600;      // dry sand alone finishes it in ~10 min
@@ -430,11 +430,13 @@ export function buildSandcastles(player) {
   let building = null;
 
   // ---- the prompt: a keycap hint on desktop, a hold button on touch ----
-  const row = promptRow('castleHint', { bottom: 104, bottomTouch: 252 });
-  let holdTouch = false;
+  // (holdable with a mouse too, so clicking the hint does what it says)
+  const row = promptRow('castleHint', ROW_TWO); // above the hammock's row
+  let holdBtn = false;
+  let wasTouch = false;
   const pill = row.pill({
-    press: () => { holdTouch = true; },
-    release: () => { holdTouch = false; },
+    press: () => { holdBtn = true; },
+    release: () => { holdBtn = false; },
   });
 
   // Where the castle goes: a couple of steps along your own line of sight,
@@ -534,11 +536,14 @@ export function buildSandcastles(player) {
   function update(t, dt) {
     const touch = onTouchUI();
     row.lift(touch);
-    if (!touch && holdTouch) holdTouch = false;
+    // the thumb controls going away takes any held button with them (a
+    // button that never hears its release would stay held forever)
+    if (wasTouch && !touch) holdBtn = false;
+    wasTouch = touch;
 
     // ---- your hands ----
     const held = player.enabled && !player.resting && !player.swimming
-      && (player.keys.has('KeyB') || holdTouch);
+      && (player.keys.has('KeyB') || holdBtn);
     const [ax, az] = aim();
     const site = siteAt(ax, az, t);
     const mine = resume(ax, az);
@@ -567,8 +572,8 @@ export function buildSandcastles(player) {
         ? (mine.grow < 1 ? 'finish the castle' : 'shore up the castle')
         : 'build a sandcastle';
       pill.set(touch ? verb : 'B  ' + verb, true);
-    } else if (near && crowded) pill.set('there is a castle here already', true);
-    else if (near && !site.dry) pill.set('the sea would take it here', true);
+    } else if (near && crowded) pill.set('a castle stands here', true);
+    else if (near && !site.dry) pill.set('the sea would take it', true);
     else pill.hide();
 
     // ---- the sea, and time ----

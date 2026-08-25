@@ -38,7 +38,7 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `M` | toggle ocean sound |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual buttons appear for the hammock and for building a sandcastle |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the hammock and for building a sandcastle (press and hold that one) |
 
 ## What's inside
 
