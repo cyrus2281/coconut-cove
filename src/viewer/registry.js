@@ -398,11 +398,12 @@ export const CREATURES = [
           state.flap += (want - state.flap) * Math.min(dt * 3, 1);
           flaps[0] = state.flap;
           flapAttr.needsUpdate = true;
-          // a slow turn through the studio so both liveries come round
+          // a slow turn through the studio so both liveries come round; a
+          // perched macaw sits chest-up, the long tail hanging behind
           const perched = state.anim === 'perch';
           const yaw = Math.sin(t * 0.3) * 0.8;
           const roll = perched ? 0 : Math.sin(t * 0.3 + 1.4) * 0.26;
-          const pitch = perched ? 0.18 : Math.sin(t * 0.9) * 0.08;
+          const pitch = perched ? -0.45 : Math.sin(t * 0.9) * 0.08;
           _e.set(pitch, yaw, roll, 'YXZ');
           _q.setFromEuler(_e);
           _v.set(0, 1.25 + (perched ? 0 : Math.sin(t * 1.7) * 0.05), 0);
