@@ -1,6 +1,8 @@
 // A small sloop forever rounding the island, hull-down near the horizon.
 // Pure set dressing: ~300 triangles, one lap every ~7 minutes, gentle bob
-// and heel, and a warm masthead light once the stars come out.
+// and heel, and a warm masthead light once the stars come out. It also
+// publishes its live `bow` heading, because now and then something flushes
+// out of the water in front of it (see world/flyingfish.js).
 
 import * as THREE from 'three';
 import { uniforms } from '../core/env.js';
@@ -82,6 +84,10 @@ export function buildBoat() {
   light.position.set(0.5, 12.9, 0);
   g.add(light);
 
+  // the bow's world heading, kept fresh for whatever swims ahead of it.
+  // The lap is a circle, so this is just its tangent.
+  const bow = new THREE.Vector3(0, 0, 1);
+
   function update(t) {
     const az = t * ((Math.PI * 2) / LAP_SECONDS) + 0.8;
     g.position.set(
@@ -93,7 +99,8 @@ export function buildBoat() {
     g.rotation.z = 0.06 + Math.sin(t * 0.31) * 0.035; // heel
     g.rotation.x = Math.sin(t * 0.53) * 0.02;         // pitch
     light.material.opacity = uniforms.uNightF.value * 0.95;
+    bow.set(-Math.sin(az), 0, Math.cos(az));
   }
 
-  return { group: g, update };
+  return { group: g, update, bow };
 }

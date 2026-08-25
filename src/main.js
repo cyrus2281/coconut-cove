@@ -31,6 +31,7 @@ import { buildFootprints } from './world/footprints.js';
 import { buildCrabs } from './world/crabs.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
+import { buildFlyingFish } from './world/flyingfish.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildWeather } from './world/weather.js';
 import { buildReef } from './world/reef.js';
@@ -130,6 +131,10 @@ function buildWorldNow() {
   scene.add(crabs.group);
   const fish = buildFish(player);
   scene.add(fish.group);
+  // the sloop is built once for the whole session, after this function ever
+  // runs, so the school reaches it through a getter rather than an argument
+  const flyingfish = buildFlyingFish(player, audio, () => boat);
+  scene.add(flyingfish.group);
   const reef = buildReef();
   scene.add(reef.group);
   const sealife = buildSealife(player, reef);
@@ -163,7 +168,7 @@ function buildWorldNow() {
   return {
     terrain, maps, ocean, pond, horizon, palms, fig, forest, scatterG,
     campfire, fireflies, butterflies, coconuts, hammock, crabs, fish,
-    birds, turtles, reef, sealife, buildMs,
+    flyingfish, birds, turtles, reef, sealife, buildMs,
   };
 }
 
@@ -206,8 +211,8 @@ function rebuildWorld() {
       world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
       world.fireflies.group, world.butterflies.group, world.coconuts.group,
       world.hammock.group, world.crabs.group, world.fish.group,
-      world.birds.group, world.turtles.group, world.reef.group,
-      world.sealife.group,
+      world.flyingfish.group, world.birds.group, world.turtles.group,
+      world.reef.group, world.sealife.group,
     ]) {
       scene.remove(obj);
       disposeDeep(obj);
@@ -343,6 +348,7 @@ function stepFrame(dt, render = true) {
   world.horizon.update(t);
   boat.update(t);
   world.fish.update(t, dt);
+  world.flyingfish.update(t, dt); // after the boat: it reads a fresh bow
   world.turtles.update(t, dt);
   weather.update(t, dt);
   audio.update(t);
@@ -420,6 +426,7 @@ window.__beach = {
   get turtle() { return world.turtles.list[0]; },
   get crabs() { return world.crabs; },
   get fish() { return world.fish; },
+  get flyers() { return world.flyingfish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
   get campfire() { return world.campfire; },
@@ -529,6 +536,10 @@ window.__beach = {
     player.pitch = -0.12;
     return { cluster: [+cl.x.toFixed(1), +cl.z.toFixed(1)], depth: +(-cl.h).toFixed(1) };
   },
+  // put a school of flying fish up right now ('boat' flushes one off the
+  // sloop's bow instead). __beach.flyers.ready() reports what the trigger
+  // itself can see: armed, airborne, seconds of cooldown left.
+  flyingfish(where) { return world.flyingfish.force(where); },
   snap() { window.__snapReq = true; }, // grab the next rendered frame to window.__cap
   // world-invariant audits: audit() for this island, auditMany([seeds]) to
   // sweep several (regrows each, then restores the current island)

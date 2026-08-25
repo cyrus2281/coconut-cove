@@ -144,6 +144,17 @@ Everything is generated at startup from seeded noise — geometry, textures
   shy blacktip reef sharks patrolling the deeper water, moon jellies pulsing
   near the surface (they glow at night), and a moray eel gaping from its
   den. Everything swims — tails whip, wings ripple, flippers fly.
+- **Flying fish** — sprint (`Shift`) along the surface over deep water and a
+  handful of them erupt ahead of you: a leap out of the swell, wing-fins
+  snapping open, a flat glide of 10-20 m about a metre over the water, the odd
+  tail-tap on a crest to buy another few metres, then a nose-down splash back
+  in. Every arc is closed-form and measured against the Gerstner surface, so
+  the school rides the swell exactly. Then a 45-second silence, because the
+  point is that it surprises you. One school, one draw call, none at all
+  between bursts. Now and then a school flushes off the sloop's bow as well,
+  with nobody out there to watch it: the sloop rounds the island hull-down at
+  780 m, well past the swim limit, so that one is the world carrying on
+  without you (`__beach.flyingfish('boat')` if you want to go and look).
 - **The edge of the cove** — you can snorkel the whole reef, but past it a
   firm current turns you back ("you can't swim any further").
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
@@ -157,7 +168,8 @@ Open <http://localhost:5173/components> for a debug gallery of every piece of
 the island in isolation, each on a lit stage:
 
 - **Animals** — gull, ghost crab, turtles, butterflies, all the reef fish,
-  the shark, the ray, the moon jelly and the moray, with their poses on
+  the shark, the ray, the flying fish (wings stowed / snapping open / locked
+  flat for the glide), the moon jelly and the moray, with their poses on
   buttons (fly / fold / crawl / dig / burst…).
 - **Palms & trees** — a coconut palm, a single frond green or dead, and the
   grandmother fig with her rope swing. Wind is the pose: still air, breeze,
@@ -215,4 +227,6 @@ __beach.figview()               // face the grandmother fig
 __beach.campview('summit')      // stand by a campfire ('beach' is the default)
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
+__beach.flyingfish()            // put a school of flying fish up right now
+__beach.flyingfish('boat')      // ...off the sloop's bow instead
 ```
