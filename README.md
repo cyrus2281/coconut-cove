@@ -119,6 +119,18 @@ Everything is generated at startup from seeded noise — geometry, textures
   real but every hatchling makes the water. It goes off whether or not you
   ever saw the nest dug, and the whole clutch is one instanced draw call
   that costs nothing at all on the days nothing is hatching.
+- **Hermit crabs** — one to three of them live on the drift line, each
+  wearing a real beach shell: the same spiral the scatter litters the wrack
+  with, tinted from the same palette. They amble slowly, because they are
+  carrying a house. Walk up and one tucks: legs, claws and eyes fold away,
+  the shell drops, rocks itself still, and becomes a shell on a beach full
+  of shells. The tell is that it gets up again once you step back. Wait long
+  enough (or nudge the schedule from the console) and the sea washes a
+  roomier shell up beside one. It goes over, circles the thing, knocks on
+  it, tries the opening, backs off a pace, and then moves house in a
+  hurried, bare-abdomen dash between the two. The shell it walked out of
+  stays exactly where it dropped it, bedded in the sand, from then on just
+  another shell on the beach.
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
@@ -167,10 +179,12 @@ Everything is generated at startup from seeded noise — geometry, textures
 Open <http://localhost:5173/components> for a debug gallery of every piece of
 the island in isolation, each on a lit stage:
 
-- **Animals** — gull, ghost crab, turtles (the nester, the open-water
-  cruiser and a hatchling out of the nest), butterflies, all the reef fish,
-  the shark, the ray, the moon jelly and the moray, with their poses on
-  buttons (fly / fold / crawl / dig / erupt / scramble / burst…).
+- **Animals** — gull, ghost crab, hermit crab (amble / tuck in / moving
+  house, the last one staged between the shell it is leaving and the one it
+  is moving into), turtles (the nester, the open-water cruiser and a
+  hatchling out of the nest), butterflies, all the reef fish, the shark, the
+  ray, the moon jelly and the moray, with their poses on buttons
+  (fly / fold / crawl / dig / erupt / scramble / burst…).
 - **Palms & trees** — a coconut palm, a single frond green or dead, and the
   grandmother fig with her rope swing. Wind is the pose: still air, breeze,
   gale, driven through the same `uWindAmp` the grove sways on.
@@ -224,6 +238,9 @@ __beach.turtle.visit()          // invite the sea turtle ashore right now
 __beach.turtle.nest()           // where her nest is and which dusk it goes off
 __beach.turtle.hatch()          // bring the clutch up now (digs a nest if she has none)
 __beach.hatchlings.report()     // every nest on the island, and the live boil
+__beach.hermit.find()           // stand over a hermit crab on the drift line
+__beach.hermit.swap()           // wash a roomier shell up beside the nearest one
+__beach.hermit.list()           // where they are, what they are doing, shell size
 __beach.stampLine()             // lay a test track of footprints into the surge zone
 __beach.pondside()              // stand on the lagoon bank
 __beach.figview()               // face the grandmother fig
