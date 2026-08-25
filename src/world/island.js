@@ -1146,6 +1146,23 @@ export function buildTerrain(maps) {
   return group;
 }
 
+// The terrain's detail maps carry no seed: every one of them is painted from
+// a fixed RNG, so the same four canvases come out for every island. They also
+// live only inside the shader closure below, where the rebuild's disposeDeep
+// walk can't reach them — so bake them once and lend them to each new island.
+let _detail = null;
+function detailMaps() {
+  if (!_detail) {
+    _detail = {
+      caustics: causticTexture(),
+      breakup: foamTexture(), // reused as a generic tileable noise mask
+      grassMap: forestFloorTexture(),
+      rockMap: rockTexture(),
+    };
+  }
+  return _detail;
+}
+
 function buildTerrainMaterial(maps) {
   const { map, normalMap } = sandTextures();
   const TILE = 5.2; // meters per texture repeat
@@ -1162,10 +1179,7 @@ function buildTerrainMaterial(maps) {
     metalness: 0.0,
   });
 
-  const caustics = causticTexture();
-  const breakup = foamTexture(); // reused as a generic tileable noise mask
-  const grassMap = forestFloorTexture();
-  const rockMap = rockTexture();
+  const { caustics, breakup, grassMap, rockMap } = detailMaps();
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;

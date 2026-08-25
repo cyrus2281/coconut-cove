@@ -85,11 +85,28 @@ function tex(canvas, { srgb = true, repeat = true } = {}) {
   return t;
 }
 
-const registry = [];
-function track(t) { registry.push(t); return t; }
+// Every painted map wants the renderer's anisotropy, but the first ones are
+// baked before there is a renderer to ask. Those few wait in `pending` for the
+// retro-fit; from the first applyAnisotropy call onward the figure is known and
+// each new texture is stamped at birth, so nothing needs remembering and no
+// island reroll re-uploads a map that was already right. Textures that die
+// before the renderer speaks (the /components bench swaps its props and never
+// asks at all) drop themselves off the list rather than pinning their canvas.
+let maxAniso = null;
+const pending = new Set();
+function track(t) {
+  if (maxAniso === null) {
+    pending.add(t);
+    t.addEventListener('dispose', () => pending.delete(t));
+  } else {
+    t.anisotropy = maxAniso;
+  }
+  return t;
+}
 export function applyAnisotropy(renderer) {
-  const max = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  for (const t of registry) { t.anisotropy = max; t.needsUpdate = true; }
+  maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  for (const t of pending) { t.anisotropy = maxAniso; t.needsUpdate = true; }
+  pending.clear();
 }
 
 // ---------------------------------------------------------------- sand

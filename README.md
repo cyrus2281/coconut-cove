@@ -108,6 +108,18 @@ Everything is generated at startup from seeded noise — geometry, textures
   patrolling the shallows that scatter when you wade in; a green sea turtle
   that hauls out on random nights to dig a nest and slip away before dawn;
   a sloop forever rounding the island; drifting clouds.
+- **Hermit crabs** — one to three of them live on the drift line, each
+  wearing a real beach shell: the same spiral the scatter litters the wrack
+  with, tinted from the same palette. They amble slowly, because they are
+  carrying a house. Walk up and one tucks: legs, claws and eyes fold away,
+  the shell drops, rocks itself still, and becomes a shell on a beach full
+  of shells. The tell is that it gets up again once you step back. Wait long
+  enough (or nudge the schedule from the console) and the sea washes a
+  roomier shell up beside one. It goes over, circles the thing, knocks on
+  it, tries the opening, backs off a pace, and then moves house in a
+  hurried, bare-abdomen dash between the two. The shell it walked out of
+  stays exactly where it dropped it, bedded in the sand, from then on just
+  another shell on the beach.
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
@@ -162,8 +174,10 @@ Everything is generated at startup from seeded noise — geometry, textures
 Open <http://localhost:5173/components> for a debug gallery of every piece of
 the island in isolation, each on a lit stage:
 
-- **Animals** — gull, ghost crab, turtles, butterflies, the dusk bat
-  (hawking, or bursting from its roost), all the reef fish, the shark, the
+- **Animals** — gull, ghost crab, hermit crab (amble / tuck in / moving
+  house, the last one staged between the shell it is leaving and the one it
+  is moving into), turtles, butterflies, the dusk bat (hawking, or bursting
+  from its roost), all the reef fish, the shark, the
   ray, the moon jelly and the moray, with their poses on buttons
   (fly / fold / crawl / dig / burst…).
 - **Palms & trees** — a coconut palm, a single frond green or dead, and the
@@ -218,6 +232,9 @@ __beach.reseed()                // regrow a random island (reseed(1234) for a sp
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now
 __beach.bats()                  // force the bat colony's roost-burst right now
+__beach.hermit.find()           // stand over a hermit crab on the drift line
+__beach.hermit.swap()           // wash a roomier shell up beside the nearest one
+__beach.hermit.list()           // where they are, what they are doing, shell size
 __beach.stampLine()             // lay a test track of footprints into the surge zone
 __beach.pondside()              // stand on the lagoon bank
 __beach.figview()               // face the grandmother fig
