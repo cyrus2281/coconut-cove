@@ -10,10 +10,12 @@ import { islandHeight, shoreRadius, waterLevelAt, biomeAt } from './world/island
 import { runupNow, runupVel, ZONES } from './world/swash.js';
 import { uniforms } from './core/env.js';
 
-const EYE = 1.66;
+export const EYE = 1.66;
 const EYE_SURF = 0.42;  // eye height above the waterline while surface swimming
 const WALK = 4.3, RUN = 7.6;
-const GRAVITY = 22, JUMP = 6.8;
+export const GRAVITY = 22;
+const JUMP = 6.8;
+const HARD_LAND = 8.5;  // land faster than this and the arrival shows
 const MAX_WADE_DEPTH = 1.25; // walking deeper than this pushes you back
 const SWIM_ON = 1.12;   // water this deep floats you off your feet
 const SWIM_OFF = 0.95;  // wading back in: feet find the ground again
@@ -51,7 +53,14 @@ export class Player {
     this.bobPhase = 0;
     this.bob = 0;
     this.enabled = false; // set true when the intro overlay is dismissed
-    this.resting = false; // lying in the hammock: it owns the camera
+    this.resting = false; // lying in the hammock or riding the swing: it owns the camera
+
+    // launched off the fig's rope swing: a flight, not a jump, so the air
+    // gives you nothing to steer against until you land
+    this.ballistic = false;
+    this.jolt = 0;      // 0→1 shock left in the legs from a hard landing
+    this.joltT = 0;
+    this.joltDir = 1;   // which way the tumble rolls the horizon
 
     // swimming
     this.swimming = false;
@@ -85,6 +94,8 @@ export class Player {
     this.submerged = false;
     this.subK = 0;
     this.boundaryK = 0;
+    this.ballistic = false;
+    this.jolt = 0;
   }
 
   _bind() {
@@ -111,6 +122,7 @@ export class Player {
     this.touchMove = new THREE.Vector2();
     this.touchJump = false;
     this.touchDive = false;
+    this.touchLetGo = false; // the LET GO thumb, up while you ride the swing
     this.touchRun = false; // latched by the on-screen RUN toggle
     const looks = new Map();
     dom.addEventListener('touchstart', (e) => {
@@ -151,7 +163,7 @@ export class Player {
   }
 
   update(dt) {
-    if (this.resting) return; // the hammock drives the camera; keys still read
+    if (this.resting) return; // the hammock or the swing owns the camera; keys still read
     const t = uniforms.uTime.value;
     const ground = islandHeight(this.pos.x, this.pos.z);
     const still = waterLevelAt(this.pos.x, this.pos.z);
@@ -163,6 +175,7 @@ export class Player {
       if (depth > SWIM_ON && this.pos.y - EYE < this.surfaceY - 0.55) {
         this.swimming = true;
         this.grounded = false;
+        this.ballistic = false; // the water ends any flight
         this.swimTime = 0;
         this.strideAcc = 0.45;
         if (this.onSplash) {
@@ -182,8 +195,19 @@ export class Player {
     this.submerged = this.pos.y + this.bob < this.surfaceY - 0.02;
     this.subK += ((this.submerged ? 1 : 0) - this.subK) * Math.min(dt * 7, 1);
 
-    this.camera.position.set(this.pos.x, this.pos.y + this.bob, this.pos.z);
-    this.camera.rotation.set(this.pitch, this.yaw, 0);
+    // a hard arrival (off the rope swing, or a fall down a mountain) tumbles
+    // you: the eye dips, the horizon rolls, and both settle back in a second
+    let dip = 0, roll = 0;
+    if (this.jolt > 0.001) {
+      this.joltT += dt;
+      const env = this.jolt * Math.exp(-this.joltT * 3.1);
+      if (env < 0.002) this.jolt = 0;
+      dip = -env * 0.34 * Math.sin(this.joltT * 8.5);
+      roll = this.joltDir * env * 0.30 * Math.sin(this.joltT * 6.4);
+    }
+
+    this.camera.position.set(this.pos.x, this.pos.y + this.bob + dip, this.pos.z);
+    this.camera.rotation.set(this.pitch, this.yaw, roll);
   }
 
   // ---------------------------------------------------------------- swimming
@@ -332,8 +356,10 @@ export class Player {
       }
     }
 
-    // horizontal velocity with pleasant accel/decel
-    const accel = this.grounded ? 34 : 8;
+    // horizontal velocity with pleasant accel/decel. Mid-flight off the rope
+    // swing there is nothing to push against, so the launch is kept whole
+    // until the ground arrives.
+    const accel = this.grounded ? 34 : (this.ballistic ? 0 : 8);
     this.vel.x += (dir.x * target * drag * climbK + driftX - this.vel.x) * Math.min(accel * dt, 1);
     this.vel.z += (dir.z * target * drag * climbK + driftZ - this.vel.z) * Math.min(accel * dt, 1);
 
@@ -362,9 +388,19 @@ export class Player {
     this.pos.y += this.vel.y * dt;
     const floor = islandHeight(this.pos.x, this.pos.z) + EYE;
     if (this.pos.y <= floor) {
+      // coming down fast enough and you don't land, you tumble: the run-out
+      // scrubs off in the grass and the jolt rocks the camera
+      if (!this.grounded && this.vel.y < -HARD_LAND) {
+        this.jolt = Math.min((-this.vel.y - HARD_LAND) / 8, 1);
+        this.joltT = 0;
+        this.joltDir = this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw) >= 0 ? 1 : -1;
+        this.vel.x *= 0.3;
+        this.vel.z *= 0.3;
+      }
       this.pos.y = floor;
       this.vel.y = 0;
       this.grounded = true;
+      this.ballistic = false;
     } else if (this.pos.y > floor + 0.02) {
       this.grounded = false;
     }
