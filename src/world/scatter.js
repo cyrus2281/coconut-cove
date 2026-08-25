@@ -26,6 +26,11 @@ export function cairnPos() { return CAIRN_POS ? { ...CAIRN_POS } : null; }
 let WRECK_POS = null;
 export function wreckPos() { return WRECK_POS ? { ...WRECK_POS } : null; }
 
+// every boulder this island stands — gecko.js baskes on one, walking the
+// mesh itself by raycast, so each record carries the placed mesh
+let ROCKS = [];
+export function rocks() { return ROCKS.map((r) => ({ ...r })); }
+
 // How much sandy beach this island has, in multiples of the old island's
 // whole coastline — the drift-line budgets scale with it.
 function measureCoast() {
@@ -324,9 +329,11 @@ export function boulderMaterial() {
   return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
 }
 
+
 function placeRocks(group) {
   const rand = mulberry32(subSeed('rocks'));
   const noise = new Simplex2(subSeed('rockShape'));
+  ROCKS = [];
   const rockMat = boulderMaterial();
 
   // the wading outcrop looks for the cliffiest bearing it can find (rocks
@@ -365,6 +372,11 @@ function placeRocks(group) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
+      // remember it as placed: the mesh itself, its spin, where it rests
+      ROCKS.push({
+        mesh, size, ground: h, yaw: mesh.rotation.y,
+        x: mesh.position.x, y: mesh.position.y, z: mesh.position.z,
+      });
       cx += (rand() - 0.3) * size * 2.4;
       cz += (rand() - 0.5) * size * 2.4;
     }

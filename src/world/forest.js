@@ -728,6 +728,9 @@ export function buildForest() {
     shrub: [['leaf', 'shrub', false]],
   };
   const underMeshes = [];
+  const crowns = []; // where the kapok canopies actually sit — parrots.js
+                     // perches in them, and only the chunk loop knows which
+                     // variant (and so which crown height) each tree got
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v4 = new THREE.Vector3(), s4 = new THREE.Vector3();
   let ci = 0;
   for (const [key, ch] of chunks) {
@@ -736,6 +739,14 @@ export function buildForest() {
       const list = ch[species];
       if (!list || !list.length) continue;
       const variant = variants[species][(ci + species.length) % 3];
+      if (species === 'kapok') {
+        if (!variant.leaf.boundingBox) variant.leaf.computeBoundingBox();
+        const bb = variant.leaf.boundingBox;
+        const mid = (bb.min.y + bb.max.y) * 0.5;
+        for (const p of list) {
+          crowns.push({ x: p.x, z: p.z, y: p.y + mid * p.scale, top: p.y + bb.max.y * p.scale });
+        }
+      }
       for (const [part, matName, canopy] of PARTS[species]) {
         const canonical = variant[part];
         if (!canonical) continue;
@@ -779,5 +790,5 @@ export function buildForest() {
     }
   }
 
-  return { group, update, plants };
+  return { group, update, plants, crowns };
 }
