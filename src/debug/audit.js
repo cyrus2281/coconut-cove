@@ -3,8 +3,11 @@
 // (regrow, check, restore). Checks the terrain contracts (trail grade, the
 // flat summit shelf, the preserved beach apron, the untouched offshore
 // profile, walkability from spawn to summit) and every placement promise
-// (cairn on the summit, fire beside it, hammock sited, wreck on sand, crabs
-// and palms on beaches, forest off the path). Zero fails = a healthy island.
+// (cairn on the summit, fire beside it, hammock sited, the fig's rope swing
+// rideable and clear of her trunk, wreck on sand, crabs and palms on beaches,
+// hermits dry on the drift line, forest off the path, the coconut crab in
+// real shade with nuts to hand, the parrots up in a tight stand of crowns,
+// the gecko on a dry boulder). Zero fails = a healthy island.
 
 import * as THREE from 'three';
 import {
@@ -222,11 +225,85 @@ export function makeAudit(deps) {
     for (const c of world.crabs.crabs) {
       if (biomeAt(c.pos.x, c.pos.y).w.sand < 0.25) { fails.push('crab off the sand'); break; }
     }
+    // the coconut crab is the mirror image: it wants shade, not sand, and it
+    // wants nuts within reach of its den
+    const cc = world.coconutCrab;
+    if (cc.den) {
+      const bio = biomeAt(cc.den.x, cc.den.z);
+      notes.crabDen = { forest: +bio.w.forest.toFixed(2), toFallenNut: Math.round(cc.denToNut) };
+      if (bio.w.sand > 0.35) fails.push('coconut crab denned on the beach');
+      if (!cc.larder.length) fails.push('coconut crab has nothing to work on');
+      for (const n of cc.larder) {
+        const d = Math.hypot(n.mesh.position.x - cc.den.x, n.mesh.position.z - cc.den.z);
+        if (d > 4) { fails.push('coconut crab larder scattered'); break; }
+      }
+    } else fails.push('no coconut crab');
+    // parrots roost in real crowns, well over your head, in one tight stand
+    const pr = world.parrots;
+    notes.parrots = pr.birds.length;
+    if (pr.center) {
+      for (const bd of pr.birds) {
+        if (bd.pos.y - islandHeight(bd.pos.x, bd.pos.z) < 3) {
+          fails.push('parrot roosting at head height');
+          break;
+        }
+      }
+      for (const c of pr.roost) {
+        if (Math.hypot(c.x - pr.center.x, c.z - pr.center.z) > 60) {
+          fails.push('parrot roost strung out across the island');
+          break;
+        }
+      }
+    }
+    // and the gecko is on its boulder, dry
+    const gk = world.gecko;
+    if (gk.rock) {
+      const gp = gk.pos();
+      const gd = Math.hypot(gp.x - gk.rock.x, gp.z - gk.rock.z);
+      notes.gecko = { boulder: +gk.rock.size.toFixed(2), offCentre: +gd.toFixed(2) };
+      if (gd > gk.rock.size * 2.2) fails.push('gecko off its boulder');
+      if (gp.y < uniforms.uTide.value + 0.2) fails.push('gecko basking under water');
+    } else fails.push('no boulder for the gecko');
+    // hermits live on the wrack line: sand, dry, and never so far up the
+    // beach that they have left it (they carry a house, they cannot outrun
+    // a wave, so the band is pinned above the local run-up)
+    notes.hermits = world.hermits.hermits.length;
+    if (!notes.hermits) fails.push('no hermits');
+    for (const hc of world.hermits.hermits) {
+      if (biomeAt(hc.pos.x, hc.pos.y).w.sand < 0.25) { fails.push('hermit off the sand'); break; }
+      if (hc.h - uniforms.uTide.value < 0.05) { fails.push('hermit in the water'); break; }
+      if (hc.h > 4) { fails.push('hermit up in the dunes'); break; }
+      if (hc.size > 0.2) { fails.push('hermit in an impossible shell'); break; }
+    }
     const fb = world.fig.base;
     if (fb) {
       const bio = biomeAt(fb.x, fb.z);
       const nearPond = L && Math.hypot(fb.x - L.x, fb.z - L.z) < L.rOuter + 8;
       if (!nearPond && bio.w.forest < 0.2 && bio.kind !== 'meadow') fails.push('fig exiled: ' + bio.kind);
+
+      // ---- her rope swing: hung, rideable, and clear of her own trunk ----
+      const sw = world.fig.swing;
+      if (!sw) fails.push('the fig hangs no swing');
+      else {
+        const seatY = sw.P.y - sw.L;
+        notes.swing = {
+          ropeM: +sw.L.toFixed(2),
+          seatUpM: +(seatY - islandHeight(sw.P.x, sw.P.z)).toFixed(2),
+        };
+        if (!world.swing.tryToggle) fails.push('swing is the no-op stub');
+        // a seat you can walk up to and sit on
+        if (notes.swing.seatUpM < 0.3 || notes.swing.seatUpM > 0.9) {
+          fails.push('swing seat at ' + notes.swing.seatUpM + 'm');
+        }
+        if (sw.L < 1.2 || sw.L > 9) fails.push('swing rope ' + notes.swing.ropeM + 'm');
+        // the arc runs across the limb, so both ends of it swing away from
+        // the trunk rather than through it
+        for (const side of [-1, 1]) {
+          const s = Math.sin(1.32) * sw.L * side;
+          const d = Math.hypot(sw.P.x + sw.dir.x * s - fb.x, sw.P.z + sw.dir.z * s - fb.z);
+          if (d < 1.8) { fails.push('swing arc sweeps the trunk'); break; }
+        }
+      }
     }
     let forestBad = 0;
     for (let i = 0; i < world.forest.plants.length; i += 8) {

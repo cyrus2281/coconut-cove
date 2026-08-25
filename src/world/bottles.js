@@ -18,6 +18,7 @@ import {
 } from './island.js';
 import { runupNow, runupVel } from './swash.js';
 import { barkTexture } from '../core/textures.js';
+import { promptRow, onTouchUI } from '../promptpill.js';
 
 const wrapAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -439,31 +440,9 @@ export function buildBottles(player) {
     glint.visible = true;
   }
 
-  // ---- the prompt pill (same look as the hammock's) ----
-  const pill = document.createElement('div');
-  Object.assign(pill.style, {
-    position: 'fixed', left: '50%', bottom: '110px', transform: 'translateX(-50%)',
-    fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '13px',
-    color: 'rgba(255,255,255,0.85)', background: 'rgba(10,25,35,0.45)',
-    border: '1px solid rgba(255,255,255,0.25)', borderRadius: '999px',
-    padding: '7px 16px', opacity: 0, transition: 'opacity 0.3s', zIndex: 6,
-    pointerEvents: 'none', letterSpacing: '0.08em', backdropFilter: 'blur(4px)',
-    cursor: 'pointer', userSelect: 'none', webkitUserSelect: 'none',
-    touchAction: 'none', whiteSpace: 'nowrap',
-  });
-  pill.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    tryInteract();
-  }, { passive: false });
-  pill.addEventListener('click', () => tryInteract());
-  document.body.appendChild(pill);
-  let pillShown = '';
-  function setPill(text, on) {
-    if (text !== pillShown) { pillShown = text; pill.textContent = text; }
-    pill.style.opacity = on ? 0.9 : 0;
-    pill.style.pointerEvents = on ? 'auto' : 'none';
-  }
+  // ---- the prompt pill: keycap hint on desktop, tap target on touch ----
+  const row = promptRow('bottleHint');
+  const pill = row.pill({ tap: () => tryInteract() });
 
   // ---- the note overlay ----
   const wrap = document.createElement('div');
@@ -515,11 +494,6 @@ export function buildBottles(player) {
   let hadLock = false;
   const noteCache = new Map(); // sender seed -> painted canvas
 
-  function onTouchUI() {
-    const root = document.getElementById('touchui');
-    return root && !root.classList.contains('hidden');
-  }
-
   function openNote() {
     if (!active || open) return;
     const sender = active.entry.sender;
@@ -534,7 +508,7 @@ export function buildBottles(player) {
     active.read = true;
     wrap.style.opacity = 1;
     wrap.style.pointerEvents = 'auto';
-    setPill('', false);
+    pill.hide();
     // hand the mouse back so the buttons are clickable
     hadLock = document.pointerLockElement != null;
     if (hadLock && document.exitPointerLock) document.exitPointerLock();
@@ -590,7 +564,9 @@ export function buildBottles(player) {
       spawn(plan[idx], false);
       idx++;
     }
-    if (!active) { setPill('', false); return; }
+    const touch = onTouchUI();
+    row.lift(touch);
+    if (!active) { pill.hide(); return; }
 
     const b = active;
     const m = b.mesh;
@@ -678,7 +654,7 @@ export function buildBottles(player) {
 
     // the prompt
     const showPill = player.enabled && !open && nearBottle() && b.state !== 'afloat';
-    setPill(onTouchUI() ? 'read the note' : 'E  read the note', showPill);
+    pill.set(touch ? 'read the note' : 'E  read the note', showPill);
   }
 
   // strand the next scheduled bottle right now (or one from a specific
@@ -703,7 +679,7 @@ export function buildBottles(player) {
   function dispose() {
     if (open) closeNote();
     window.removeEventListener('keydown', onKey);
-    pill.remove();
+    row.remove();
     wrap.remove();
   }
 
