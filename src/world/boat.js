@@ -1,14 +1,37 @@
 // A small sloop forever rounding the island, hull-down near the horizon.
 // Pure set dressing: ~300 triangles, one lap every ~7 minutes, gentle bob
-// and heel, and a warm masthead light once the stars come out. It also
-// publishes its live `bow` heading, because now and then something flushes
-// out of the water in front of it (see world/flyingfish.js).
+// and heel, and a warm masthead light once the stars come out.
+//
+// The lap is analytic, and boatAt() below hands it out: anything that wants
+// to MEET her can read her future as cheaply as her present, which is how
+// the dolphin pod cuts the corner to fall in on her bow (world/dolphins.js)
+// and how a school of flying fish knows where to break away from under it
+// (world/flyingfish.js).
 
 import * as THREE from 'three';
 import { uniforms } from '../core/env.js';
 
-const LAP_RADIUS = 780; // clear of the biggest island's shore + swim limit
-const LAP_SECONDS = 420;
+export const LAP_RADIUS = 780; // clear of the biggest island's shore + swim limit
+export const LAP_SECONDS = 420;
+// how fast she is actually making way, and how far forward of her centre the
+// bow is: a dolphin riding the pressure wave there needs both
+export const LAP_SPEED = (Math.PI * 2 * LAP_RADIUS) / LAP_SECONDS;
+const BOW = 5.6;
+
+// Where she is at world time `t`, with the bow direction along the lap.
+export function boatAt(t, pos, dir) {
+  const az = t * ((Math.PI * 2) / LAP_SECONDS) + 0.8;
+  if (pos) pos.set(Math.cos(az) * LAP_RADIUS, 0, Math.sin(az) * LAP_RADIUS);
+  if (dir) dir.set(-Math.sin(az), 0, Math.cos(az)); // counter-clockwise tangent
+  return az;
+}
+
+// The bow itself: her stem, where the pressure wave a dolphin surfs sits.
+export function boatBow(t, pos, dir) {
+  const az = boatAt(t, pos, dir);
+  if (pos) pos.set(pos.x - Math.sin(az) * BOW, pos.y, pos.z + Math.cos(az) * BOW);
+  return az;
+}
 
 function sailGeometry(pts) {
   const geo = new THREE.BufferGeometry();
@@ -84,23 +107,15 @@ export function buildBoat() {
   light.position.set(0.5, 12.9, 0);
   g.add(light);
 
-  // the bow's world heading, kept fresh for whatever swims ahead of it.
-  // The lap is a circle, so this is just its tangent.
-  const bow = new THREE.Vector3(0, 0, 1);
-
+  const _p = new THREE.Vector3();
   function update(t) {
-    const az = t * ((Math.PI * 2) / LAP_SECONDS) + 0.8;
-    g.position.set(
-      Math.cos(az) * LAP_RADIUS,
-      Math.sin(t * 0.47) * 0.3 + 0.5 + uniforms.uTide.value,
-      Math.sin(az) * LAP_RADIUS
-    );
+    const az = boatAt(t, _p);
+    g.position.set(_p.x, Math.sin(t * 0.47) * 0.3 + 0.5 + uniforms.uTide.value, _p.z);
     g.rotation.y = -az - Math.PI / 2; // bow along the (counter-clockwise) lap
     g.rotation.z = 0.06 + Math.sin(t * 0.31) * 0.035; // heel
     g.rotation.x = Math.sin(t * 0.53) * 0.02;         // pitch
     light.material.opacity = uniforms.uNightF.value * 0.95;
-    bow.set(-Math.sin(az), 0, Math.cos(az));
   }
 
-  return { group: g, update, bow };
+  return { group: g, update };
 }

@@ -29,6 +29,7 @@ import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import { islandHeight } from './island.js';
 import { seaSurfaceY } from './water.js';
+import { boatBow } from './boat.js';
 import { flyingFishAsset, flightAttribute } from '../creatures/flyingfish.js';
 import { wigAttribute } from '../creatures/fishcraft.js';
 
@@ -162,7 +163,7 @@ function wigK(f, tau) {
   return 0.06 + 1.14 * Math.min((u - f.T) / (DIVE * 0.6), 1);
 }
 
-export function buildFlyingFish(player, audio, getBoat) {
+export function buildFlyingFish(player, audio) {
   const group = new THREE.Group();
   group.name = 'flyingfish';
 
@@ -317,13 +318,14 @@ export function buildFlyingFish(player, audio, getBoat) {
     return fire(t, 'player', site, { near: 3, far: 9, fan: 0.85 });
   }
 
+  // The sloop's stem, read straight off her analytic lap (see boat.js) rather
+  // than off whatever her group happened to be set to this frame — so this
+  // does not care whether boat.update() has run yet.
+  const _bowP = new THREE.Vector3(), _bowD = new THREE.Vector3();
   function fireBoat(t) {
-    const boat = getBoat && getBoat();
-    if (!boat || !boat.bow) return false;
-    const p = boat.group.position, b = boat.bow;
-    const th = Math.atan2(b.z, b.x);
+    boatBow(t, _bowP, _bowD);
     return fire(t, 'boat',
-      { x: p.x + b.x * 10, z: p.z + b.z * 10, th },
+      { x: _bowP.x + _bowD.x * 6, z: _bowP.z + _bowD.z * 6, th: Math.atan2(_bowD.z, _bowD.x) },
       { near: 4, far: 16, fan: 0.7 });
   }
 
