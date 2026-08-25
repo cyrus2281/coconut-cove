@@ -100,15 +100,21 @@ function loft(stations, ring = 10) {
       const a = (k / ring) * Math.PI * 2 - Math.PI / 2; // start at the spine
       row.push(pos.length / 3);
       pos.push(Math.cos(a) * w, y + Math.sin(a) * h, z);
-      // v: 0 along the spine, 1 along the belly
-      uv.push(i / (stations.length - 1), Math.abs(((k / ring) * 2) % 2 - 1));
+      // the canvas paints back at its top and belly at its bottom, and the
+      // upload flips rows, so the spine (ring top) wants v = 1 and the
+      // belly (ring bottom, where the ring starts) wants v = 0
+      uv.push(i / (stations.length - 1), 1 - Math.abs(((k / ring) * 2) % 2 - 1));
     }
     rows.push(row);
   }
+  // winding: rings run counterclockwise seen from +z while the stations
+  // march toward -z, so the outward face is (this ring, NEXT ring, this
+  // ring's neighbour) — the other order turns the skin inside out and
+  // culling erases the gecko from above and below
   for (let i = 0; i < rows.length - 1; i++) {
     for (let k = 0; k < ring; k++) {
-      idx.push(rows[i][k], rows[i][k + 1], rows[i + 1][k]);
-      idx.push(rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]);
+      idx.push(rows[i][k], rows[i + 1][k], rows[i][k + 1]);
+      idx.push(rows[i][k + 1], rows[i + 1][k], rows[i + 1][k + 1]);
     }
   }
   const geo = new THREE.BufferGeometry();
