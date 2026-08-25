@@ -10,6 +10,9 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { buildGull } from '../creatures/gull.js';
 import { buildCrab } from '../creatures/crab.js';
+import { buildCoconutCrab } from '../creatures/coconutcrab.js';
+import { buildParrotFlock } from '../creatures/parrot.js';
+import { buildGecko } from '../creatures/gecko.js';
 import {
   buildHermitAssets, buildHermit, shellExtentY, HERMIT_SHELL_TINTS,
 } from '../creatures/hermit.js';
@@ -23,6 +26,7 @@ import { buildShark } from '../creatures/shark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { silversideAsset } from '../creatures/shorefish.js';
+import { nutMesh } from '../world/coconuts.js';
 import { PROPS } from './props.js';
 import { WEATHER_EXHIBITS } from './weathers.js';
 import { AUDIO_TRACKS } from './tracks.js';
@@ -417,6 +421,153 @@ export const CREATURES = [
         tick(t) {
           const yaw = Math.sin(t * 0.4) * 0.3;
           composeAt(inst, 0, 1.1 + Math.sin(t * 0.9) * 0.05, 0, yaw, 0, 0, 1.4);
+        },
+      };
+    },
+  },
+  {
+    id: 'gecko', label: 'gecko', section: 'shore', env: 'beach',
+    build(rand) {
+      const tint = new THREE.Color().setHSL(
+        0.09 + rand() * 0.04, 0.10 + rand() * 0.12, 0.30 + rand() * 0.08);
+      const parts = buildGecko(tint);
+      const state = { anim: 'bask', gait: 0, flat: 1, look: 0 };
+      return {
+        object: parts.group,
+        anims: [
+          { id: 'bask', label: 'bask' },
+          { id: 'skitter', label: 'skitter' },
+          { id: 'peek', label: 'peek back' },
+        ],
+        state,
+        tick(t, dt) {
+          const running = state.anim === 'skitter';
+          state.gait += dt * (running ? 30 : 0);
+          state.flat += ((state.anim === 'bask' ? 1 : running ? 0 : 0.55) - state.flat)
+            * Math.min(dt * 7, 1);
+          for (const l of parts.legs) {
+            l.hip.rotation.z = running ? Math.sin(state.gait + l.phase) * 0.62 : 0;
+            l.hip.rotation.x = -0.15 * state.flat
+              + (running ? Math.cos(state.gait + l.phase) * 0.16 : 0);
+          }
+          const whip = running ? Math.sin(state.gait * 0.5) : Math.sin(t * 0.6) * 0.15;
+          parts.tail[0].rotation.y = whip * 0.45;
+          parts.tail[1].rotation.y = whip * 0.55;
+          parts.tail[0].rotation.x = -0.05 * (1 - state.flat);
+          // peeking angles the whole animal back the way it came
+          state.look += ((state.anim === 'peek' ? 1 : 0) - state.look) * Math.min(dt * 4, 1);
+          parts.group.rotation.y = -state.look * 0.7;
+          parts.group.position.y = 0.012 + 0.006 * (1 - state.flat);
+        },
+      };
+    },
+  },
+
+  // ------------------------------------------------------------ forest
+  {
+    id: 'coconutcrab', label: 'coconut crab', section: 'forest', env: 'beach',
+    build(rand) {
+      const tint = new THREE.Color().setHSL(
+        0.70 + rand() * 0.06, 0.30 + rand() * 0.16, 0.30 + rand() * 0.08);
+      const parts = buildCoconutCrab(tint);
+      const g = new THREE.Group();
+      parts.group.position.y = parts.standY;
+      g.add(parts.group);
+      // the nut it works, lying exactly where the claws close on it
+      const { mesh: nut, r } = nutMesh(rand);
+      nut.position.set(0, r * 0.8, 0.3);
+      g.add(nut);
+      const state = { anim: 'patrol', gait: 0, bob: 0, hug: 0, spin: 0 };
+      return {
+        object: g,
+        anims: [
+          { id: 'patrol', label: 'patrol' },
+          { id: 'work', label: 'work a nut' },
+          { id: 'freeze', label: 'freeze' },
+          { id: 'idle', label: 'idle' },
+        ],
+        state,
+        tick(t, dt) {
+          const frozen = state.anim === 'freeze';
+          const live = frozen ? 0 : 1;
+          const working = state.anim === 'work';
+          const speed = state.anim === 'patrol' ? 0.45 : 0;
+          const stride = speed > 0.01 ? 1 : 0;
+          state.gait += dt * (4 + speed * 16) * stride * live;
+          state.bob = THREE.MathUtils.lerp(state.bob, stride * live, dt * 4);
+          for (const l of parts.legs) {
+            const amp = l.small ? 0.1 : 0.26;
+            l.hip.rotation.z = Math.sin(state.gait + l.phase) * amp * state.bob;
+          }
+          state.hug += ((working ? 1 : 0) - state.hug) * Math.min(dt * 2.4, 1);
+          const chew = working ? Math.sin(t * 2.6) * 0.5 + 0.5 : 0;
+          for (let i = 0; i < parts.claws.length; i++) {
+            const pv = parts.claws[i];
+            const sway = Math.sin(t * 0.8 + i * 2.3) * 0.08 * live;
+            pv.rotation.y = pv.userData.baseYaw - 0.52 * pv.userData.sign * state.hug
+              + sway * (1 - state.hug);
+            const raise = -0.18 + 0.26 * state.hug
+              + Math.sin(t * 0.9 + i * 1.7) * 0.05 * live * (1 - state.hug);
+            pv.rotation.x = THREE.MathUtils.lerp(pv.rotation.x, raise, Math.min(dt * 3, 1));
+            const gape = working ? -0.06 - chew * 0.3 * live
+              : -0.14 + Math.sin(t * 0.7 + i * 3.1) * 0.06 * live;
+            pv.userData.jaw.rotation.x = THREE.MathUtils.lerp(
+              pv.userData.jaw.rotation.x, gape, Math.min(dt * 3, 1));
+          }
+          for (let i = 0; i < parts.feelers.length; i++) {
+            parts.feelers[i].rotation.x = Math.sin(t * 2.3 + i * 1.9) * 0.22 * live;
+            parts.feelers[i].rotation.y = Math.sin(t * 1.7 + i * 3.4) * 0.3 * live;
+          }
+          // the nut turns under the claws, and is only there while it works
+          state.spin += (((working ? 1 : 0) * live * (0.5 + chew)) - state.spin)
+            * Math.min(dt * 2, 1);
+          nut.rotation.y += state.spin * 0.55 * dt;
+          nut.visible = state.hug > 0.02;
+          parts.group.position.y = parts.standY
+            + Math.abs(Math.sin(state.gait * 0.5)) * 0.012 * state.bob;
+          parts.group.rotation.z = Math.sin(state.gait * 0.5) * 0.035 * state.bob;
+          parts.group.rotation.x = THREE.MathUtils.lerp(
+            parts.group.rotation.x, state.hug * 0.14, Math.min(dt * 2, 1));
+        },
+      };
+    },
+  },
+
+  {
+    id: 'parrot', label: 'parrot', section: 'forest', env: 'beach',
+    build(rand) {
+      // the flock geometry, flown one at a time — same instanced card, same
+      // vertex-shader beat the canopy sees
+      const { geo, mat, flaps, flapAttr } = buildParrotFlock(1, rand);
+      const inst = new THREE.InstancedMesh(geo, mat, 1);
+      inst.frustumCulled = false;
+      const state = { anim: 'cross', flap: 1 };
+      return {
+        object: inst,
+        anims: [
+          { id: 'cross', label: 'crossing a gap' },
+          { id: 'glide', label: 'glide' },
+          { id: 'perch', label: 'perched' },
+        ],
+        state,
+        tick(t, dt) {
+          const want = state.anim === 'cross' ? 1 : state.anim === 'glide' ? 0.3 : 0;
+          state.flap += (want - state.flap) * Math.min(dt * 3, 1);
+          flaps[0] = state.flap;
+          flapAttr.needsUpdate = true;
+          // a slow turn through the studio so both liveries come round; a
+          // perched macaw sits chest-up, the long tail hanging behind
+          const perched = state.anim === 'perch';
+          const yaw = Math.sin(t * 0.3) * 0.8;
+          const roll = perched ? 0 : Math.sin(t * 0.3 + 1.4) * 0.26;
+          const pitch = perched ? -0.45 : Math.sin(t * 0.9) * 0.08;
+          _e.set(pitch, yaw, roll, 'YXZ');
+          _q.setFromEuler(_e);
+          _v.set(0, 1.25 + (perched ? 0 : Math.sin(t * 1.7) * 0.05), 0);
+          _s.setScalar(1);
+          _m.compose(_v, _q, _s);
+          inst.setMatrixAt(0, _m);
+          inst.instanceMatrix.needsUpdate = true;
         },
       };
     },
