@@ -32,6 +32,7 @@ import { buildCrabs } from './world/crabs.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
 import { buildTurtle } from './world/turtle.js';
+import { buildHatchlings } from './world/hatchlings.js';
 import { buildWeather } from './world/weather.js';
 import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
@@ -136,6 +137,10 @@ function buildWorldNow() {
   scene.add(sealife.group);
   const birds = buildBirds(player, audio);
   scene.add(birds.group);
+  // the nests the turtles leave behind, and the boils they become. Built
+  // before the turtles: each one hands her finished pit straight to it.
+  const hatchlings = buildHatchlings(footprints, birds, sky);
+  scene.add(hatchlings.group);
   // the seed decides how many turtles call this island home
   const turtles = (() => {
     const tr = mulberry32(subSeed('turtleCount'));
@@ -144,7 +149,7 @@ function buildWorldNow() {
     const g = new THREE.Group();
     g.name = 'turtles';
     for (let i = 0; i < n; i++) {
-      const tu = buildTurtle(player, footprints, i ? String(i) : '');
+      const tu = buildTurtle(player, footprints, hatchlings, i ? String(i) : '');
       g.add(tu.group);
       list.push(tu);
     }
@@ -163,7 +168,7 @@ function buildWorldNow() {
   return {
     terrain, maps, ocean, pond, horizon, palms, fig, forest, scatterG,
     campfire, fireflies, butterflies, coconuts, hammock, crabs, fish,
-    birds, turtles, reef, sealife, buildMs,
+    birds, turtles, hatchlings, reef, sealife, buildMs,
   };
 }
 
@@ -206,8 +211,8 @@ function rebuildWorld() {
       world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
       world.fireflies.group, world.butterflies.group, world.coconuts.group,
       world.hammock.group, world.crabs.group, world.fish.group,
-      world.birds.group, world.turtles.group, world.reef.group,
-      world.sealife.group,
+      world.birds.group, world.turtles.group, world.hatchlings.group,
+      world.reef.group, world.sealife.group,
     ]) {
       scene.remove(obj);
       disposeDeep(obj);
@@ -344,6 +349,7 @@ function stepFrame(dt, render = true) {
   boat.update(t);
   world.fish.update(t, dt);
   world.turtles.update(t, dt);
+  world.hatchlings.update(t, dt); // after the turtles: a pit closed this tick counts
   weather.update(t, dt);
   audio.update(t);
 
@@ -416,6 +422,7 @@ window.__beach = {
   scene, renderer, camera, player, uniforms, audio, footprints, sky, boat, weather,
   get birds() { return world.birds; },
   get turtles() { return world.turtles; },
+  get hatchlings() { return world.hatchlings; },
   get horizon() { return world.horizon; },
   get turtle() { return world.turtles.list[0]; },
   get crabs() { return world.crabs; },

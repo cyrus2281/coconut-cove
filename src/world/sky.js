@@ -29,7 +29,7 @@ const SUN_DIP = 0.50, MOON_DIP = 0.40;    // how deep the off-duty body rides
 // above: sunrise/sunset are where the sun's elevation crosses the horizon on
 // the way up and down, midnight is the middle of the moon's window.
 const SUNRISE_TOD = DAY_FRAC * Math.asin(HANDOVER / (SUN_PEAK + HANDOVER)) / Math.PI;
-const SUNSET_TOD = DAY_FRAC - SUNRISE_TOD;
+export const SUNSET_TOD = DAY_FRAC - SUNRISE_TOD;
 const MIDNIGHT_TOD = DAY_FRAC + (1 - DAY_FRAC) / 2;
 
 const sstep = (a, b, x) => {
@@ -360,6 +360,11 @@ export function buildSky(scene, renderer, camera) {
 
   // ---- the cycle ----
   let tod = START_TOD;
+  // Whole days elapsed since arrival. tod wraps, so anything that has to
+  // remember *which* day something happened on (a turtle nest waiting to
+  // hatch) reads dayTime() instead: day + tod, monotonic across every wrap,
+  // including the ones a hammock sleep or a debug warp skips over.
+  let day = 0;
   let waterMat = null, pondMat = null;
   let lastBakeT = -100, lastBakeElev = 999;
   const _sunDir = new THREE.Vector3(), _moonDir = new THREE.Vector3();
@@ -509,8 +514,16 @@ export function buildSky(scene, renderer, camera) {
   bakeEnv(angles(tod).sunElev);
   apply(0);
 
+  // advance the clock by a fraction of a day, carrying whole days into `day`
+  function advance(frac) {
+    const nt = tod + frac;
+    const whole = Math.floor(nt);
+    day += whole;
+    tod = nt - whole;
+  }
+
   function update(dt, t) {
-    tod = (tod + dt / DAY_CYCLE_SECONDS) % 1;
+    advance(dt / DAY_CYCLE_SECONDS);
     for (const c of clouds) {
       c.sprite.position.x += c.speed * dt;
       if (c.sprite.position.x > 2000) c.sprite.position.x = -2000;
@@ -527,7 +540,10 @@ export function buildSky(scene, renderer, camera) {
     setSubmerged,
     setTod(v) { tod = ((v % 1) + 1) % 1; },
     getTod: () => tod,
-    warp(s) { tod = (tod + s / DAY_CYCLE_SECONDS) % 1; },
+    warp(s) { advance(s / DAY_CYCLE_SECONDS); },
+    getDay: () => day,
+    // the monotonic clock: whole days plus the current hour, in days
+    dayTime: () => day + tod,
     // Where a sleep in the hammock lands, and how many seconds of clock it
     // takes to get there: doze off in daylight and you wake at midnight,
     // sleep through the dark and you wake with the sun on the horizon.

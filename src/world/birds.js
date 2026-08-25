@@ -3,6 +3,9 @@
 // glides down a curved approach on reaching legs, shuts its wings and potters
 // about — pivoting, walking, pecking — until the player strolls too close or
 // the rising tide licks its toes, at which point it flushes back into the sky.
+// A turtle nest going off pulls the whole flock in: mob() puts every soaring
+// gull into a tight wheel over the boil, dropping into low passes and hauling
+// back up out of them. All menace, no meal.
 // The gull asset owns the animation set; this file only decides which clip
 // each behaviour calls for.
 
@@ -15,6 +18,8 @@ import { buildGull, gullAssets } from '../creatures/gull.js';
 
 const WALK_SPEED = 0.30;   // m/s: an unhurried potter along the sand
 const TURN_RATE = 2.2;     // rad/s: how fast a standing gull pivots
+const PASS_S = 1.9;        // seconds a low pass over the nest takes
+const MOB_CRUISE = 11;     // m/s: the flight in from wherever the call found them
 
 export function buildBirds(player, audio) {
   const group = new THREE.Group();
@@ -50,6 +55,7 @@ export function buildBirds(player, audio) {
       walking: false,
       walkTo: new THREE.Vector2(),
       walkT: 1 + rand() * 3,
+      mobA: 0, mobR: 6, mobH: 9, mobSpin: 0.5, passT: 0, passK: -1, mobIn: 0,
     });
   }
 
@@ -83,12 +89,132 @@ export function buildBirds(player, audio) {
 
   const _v2 = new THREE.Vector2();
 
+  // where the flock is currently being pulled, and for how long
+  const mob = { on: false, x: 0, z: 0, left: 0 };
+
+  function mobbing(x, z, seconds) {
+    mob.on = true;
+    mob.x = x;
+    mob.z = z;
+    mob.left = Math.max(mob.left, seconds);
+  }
+
+  function joinMob(b) {
+    b.state = 'mob';
+    b.mobA = Math.atan2(b.pos.z - mob.z, b.pos.x - mob.x);
+    b.mobR = 5 + rand() * 7;
+    b.mobH = 7 + rand() * 9;
+    b.mobSpin = (0.34 + rand() * 0.3) * (rand() < 0.5 ? 1 : -1);
+    b.passT = 1.5 + rand() * 9;
+    b.passK = -1;
+    b.mobIn = 0;   // still out over the bay: it has to fly in first
+  }
+
+  // Back to the thermals, without the pop. A gull still low over the nest
+  // has to climb out first, on the same arc a flush flies, because the soar
+  // orbit lives at 24 m and up; one that never got there is already at
+  // cruising height and simply resumes its circle from where it is.
+  function leaveMob(b) {
+    if (b.pos.y - islandHeight(b.pos.x, b.pos.z) < 22) {
+      b.state = 'flush';
+      b.stateT = 4.5;
+      b.dur = 4.5;
+      b.from.copy(b.pos);
+      const away = Math.atan2(b.pos.z - mob.z, b.pos.x - mob.x);
+      b.target.set(
+        b.pos.x + Math.cos(away) * 30,
+        THREE.MathUtils.clamp(b.pos.y + 18, 26, 52),
+        b.pos.z + Math.sin(away) * 30
+      );
+      b.ctrl.set((b.from.x + b.target.x) / 2, b.from.y + 5, (b.from.z + b.target.z) / 2);
+      b.walking = false;
+      return;
+    }
+    b.state = 'soar';
+    b.a = Math.atan2(b.pos.z, b.pos.x);
+    b.r = THREE.MathUtils.clamp(Math.hypot(b.pos.x, b.pos.z), meanShore * 0.3, meanShore * 1.1);
+    b.h = Math.max(b.pos.y, 24);
+    b.stateT = 16 + rand() * 34;
+  }
+
   function update(t, dt) {
     const tide = uniforms.uTide.value;
+    if (mob.on) {
+      mob.left -= dt;
+      if (mob.left <= 0) mob.on = false;
+    }
     for (const b of gulls) {
       b.stateT -= dt;
 
-      if (b.state === 'soar') {
+      if (b.state === 'mob') {
+        // a tight wheel over the nest, broken by dives that pull up short
+        b.mobA += b.mobSpin * dt;
+        if (b.passK >= 0) {
+          b.passK += dt / PASS_S;
+          if (b.passK >= 1) { b.passK = -1; b.passT = 5 + rand() * 11; }
+        } else {
+          b.passT -= dt;
+          // no diving until it has actually got there
+          if (b.passT <= 0 && mob.on && b.mobIn >= 1) b.passK = 0;
+        }
+        // 0 at the top of the wheel, 1 at the bottom of the pass
+        const dip = b.passK >= 0 ? Math.sin(Math.PI * b.passK) : 0;
+        const ease = dip * dip * (3 - 2 * dip);
+        const r = b.mobR * (1 - 0.78 * ease);
+        const nx = mob.x + Math.cos(b.mobA) * r;
+        const nz = mob.z + Math.sin(b.mobA) * r;
+        const ny = Math.max(
+          islandHeight(mob.x, mob.z) + b.mobH * (1 - 0.87 * ease),
+          islandHeight(nx, nz) + 0.9
+        );
+        const dx = nx - b.pos.x, dy = ny - b.pos.y, dz = nz - b.pos.z;
+        if (!mob.on && b.mobIn < 1) {
+          leaveMob(b);  // it ended before it got there; peel off from here
+          b.group.position.copy(b.pos);
+          b.group.rotation.set(b.pitch, b.yaw, b.bank);
+          continue;
+        }
+        if (b.mobIn < 1) {
+          // The call can find a gull halfway round the bay. It flies in on a
+          // moving intercept with the wheel instead of appearing on it.
+          const d = Math.hypot(dx, dy, dz);
+          const step = MOB_CRUISE * dt;
+          if (d > step + 0.05) {
+            b.pos.x += (dx / d) * step;
+            b.pos.y += (dy / d) * step;
+            b.pos.z += (dz / d) * step;
+            if (dx * dx + dz * dz > 1e-8) b.yaw = Math.atan2(dx, dz);
+            b.bank += (0 - b.bank) * Math.min(dt * 2, 1);
+            b.pitch += ((dy > 0 ? 0.1 : -0.06) - b.pitch) * Math.min(dt * 2, 1);
+            b.play('fly');
+            b.update(dt, { rate: 1.15 });
+            b.group.position.copy(b.pos);
+            b.group.rotation.set(b.pitch, b.yaw, b.bank);
+            continue;
+          }
+          b.mobIn = 1;
+        }
+        if (dx * dx + dz * dz > 1e-8) b.yaw = Math.atan2(dx, dz);
+        b.pos.set(nx, ny, nz);
+        b.bank += ((0.34 * Math.sign(b.mobSpin) + ease * 0.3) - b.bank) * Math.min(dt * 3, 1);
+        // nose down into the pass, hauled back up out of it
+        const want = b.passK < 0 ? -0.02 : (b.passK < 0.5 ? -0.30 : 0.26);
+        b.pitch += (want - b.pitch) * Math.min(dt * 4, 1);
+        b.play(ease > 0.55 || b.passK > 0.5 ? 'flap' : 'glide');
+        b.update(dt, { rate: 1.25 });
+        b.cryT -= dt;
+        if (b.cryT <= 0) {
+          b.cryT = 5 + rand() * 9; // they get loud over a nest
+          if (audio) audio.gullCry(b.pos.x, b.pos.z);
+        }
+        if (!mob.on && b.passK < 0) leaveMob(b);
+      } else if (b.state === 'soar') {
+        if (mob.on) {
+          joinMob(b);
+          b.group.position.copy(b.pos);
+          b.group.rotation.set(b.pitch, b.yaw, b.bank);
+          continue;
+        }
         b.a += b.speed * dt;
         const x = Math.cos(b.a) * b.r;
         const z = Math.sin(b.a) * b.r;
@@ -243,5 +369,6 @@ export function buildBirds(player, audio) {
     }
   }
 
-  return { group, update, gulls };
+  // a turtle nest boiling: pull every soaring gull over it for `seconds`
+  return { group, update, gulls, mob: mobbing, mobbing: () => mob.on };
 }

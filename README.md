@@ -108,6 +108,17 @@ Everything is generated at startup from seeded noise — geometry, textures
   patrolling the shallows that scatter when you wade in; a green sea turtle
   that hauls out on random nights to dig a nest and slip away before dawn;
   a sloop forever rounding the island; drifting clouds.
+- **The boil** — every pit she closes is remembered. Two or three days
+  later, in the minutes around sunset, the sand over it slumps into a
+  dimple and the clutch comes up: 30 to 60 hatchlings breaking out in
+  pulses over a staggered minute, each wandering its own bearing down the
+  fall line to the surf, stitching tracks the size of your thumbnail, then
+  switching to the frenzy stroke at the waterline and swimming out until
+  the shelf drops away. Gulls hear it and come wheel over the nest,
+  dropping into low passes and hauling back up out of them; the menace is
+  real but every hatchling makes the water. It goes off whether or not you
+  ever saw the nest dug, and the whole clutch is one instanced draw call
+  that costs nothing at all on the days nothing is hatching.
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
@@ -156,9 +167,10 @@ Everything is generated at startup from seeded noise — geometry, textures
 Open <http://localhost:5173/components> for a debug gallery of every piece of
 the island in isolation, each on a lit stage:
 
-- **Animals** — gull, ghost crab, turtles, butterflies, all the reef fish,
+- **Animals** — gull, ghost crab, turtles (the nester, the open-water
+  cruiser and a hatchling out of the nest), butterflies, all the reef fish,
   the shark, the ray, the moon jelly and the moray, with their poses on
-  buttons (fly / fold / crawl / dig / burst…).
+  buttons (fly / fold / crawl / dig / erupt / scramble / burst…).
 - **Palms & trees** — a coconut palm, a single frond green or dead, and the
   grandmother fig with her rope swing. Wind is the pose: still air, breeze,
   gale, driven through the same `uWindAmp` the grove sways on.
@@ -203,12 +215,15 @@ __beach.view('overview')        // aerial | beach | waterline | shells | palm | 
 __beach.teleport(x, z, yaw, pitch)
 __beach.info()                  // { calls, tris, fps }
 __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.86 night
-__beach.warp(30)                // fast-forward the world clock (30s)
+__beach.warp(30)                // fast-forward the world clock (30s; a day is 720s)
 __beach.tide()                  // { level, rising }
 __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now
+__beach.turtle.nest()           // where her nest is and which dusk it goes off
+__beach.turtle.hatch()          // bring the clutch up now (digs a nest if she has none)
+__beach.hatchlings.report()     // every nest on the island, and the live boil
 __beach.stampLine()             // lay a test track of footprints into the surge zone
 __beach.pondside()              // stand on the lagoon bank
 __beach.figview()               // face the grandmother fig

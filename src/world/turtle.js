@@ -4,6 +4,10 @@
 // body pit with alternating rear-flipper flicks of sand, rests, and slips
 // back into the surf before dawn. She leaves wide flipper-track pairs that
 // the tide erases by morning. Walk up too close and she freezes.
+//
+// Every pit she finishes is handed to the hatchery (hatchlings.js), which
+// remembers the spot and the day, and lets the clutch go at dusk two or three
+// days later whether or not anyone came back to look.
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
@@ -29,7 +33,7 @@ function buildFlickParticles() {
   return { pts, pos, vel, life, N };
 }
 
-export function buildTurtle(player, footprints, tag = '') {
+export function buildTurtle(player, footprints, hatchery, tag = '') {
   // each turtle gets her own stream: separate nesting beaches, separate
   // moods about whether tonight is the night
   const rand = mulberry32(subSeed('turtle' + tag));
@@ -51,6 +55,7 @@ export function buildTurtle(player, footprints, tag = '') {
     side: 0,
     heading: 0,
     nest: new THREE.Vector3(),
+    nestRec: null,        // the hatchery's record of the pit she last closed
     pos: new THREE.Vector3(),
     wasNight: false,
     frozen: false,
@@ -230,7 +235,12 @@ export function buildTurtle(player, footprints, tag = '') {
         parts.frontL.rotation.z = 0.1;
         parts.frontR.rotation.z = 0.1;
       }
-      if (T.stateT > 46) { T.state = 'rest'; T.stateT = 0; }
+      if (T.stateT > 46) {
+        T.state = 'rest';
+        T.stateT = 0;
+        // pit closed: the hatchery takes it from here
+        if (hatchery) T.nestRec = hatchery.record(T.nest.x, T.nest.y, T.nest.z, T.az);
+      }
     } else if (T.state === 'rest') {
       // stillness, a slow head lift now and then
       const lift = Math.max(Math.sin(T.stateT * 0.5), 0) * 0.05;
@@ -280,11 +290,54 @@ export function buildTurtle(player, footprints, tag = '') {
     g.quaternion.slerp(_q, Math.min(dt * 4, 1));
   }
 
+  // debug: bring a clutch up right now. If she has an unhatched pit waiting,
+  // that one goes off; otherwise a fresh nest is dug on paper and erupts.
+  function hatch() {
+    if (!hatchery) return 'no hatchery on this island';
+    let rec = T.nestRec;
+    if (!rec || rec.hatched) {
+      if (T.state === 'idle' && !pickNestSite()) return 'no nesting beach found';
+      T.nest.y = islandHeight(T.nest.x, T.nest.z);
+      rec = hatchery.record(T.nest.x, T.nest.y, T.nest.z, T.az);
+      T.nestRec = rec;
+    }
+    hatchery.hatchNow(rec);
+    return hatchery.report();
+  }
+
+  // debug: what this turtle's nest is doing, and when it goes off
+  function nest() {
+    if (!T.nestRec) {
+      return {
+        dug: false,
+        turtle: T.state,
+        note: 'no nest yet · __beach.turtle.visit() to send her up the beach',
+      };
+    }
+    const r = T.nestRec;
+    const all = hatchery ? hatchery.report() : null;
+    return {
+      dug: true,
+      at: [+r.x.toFixed(1), +r.z.toFixed(1)],
+      dugOnDay: +r.dug.toFixed(2),
+      hatchOnDay: +r.hatchOn.toFixed(2),
+      today: all ? all.today : null,
+      daysLeft: r.hatched ? 0 : +(r.hatchOn - (all ? all.today : 0)).toFixed(2),
+      hatched: r.hatched,
+      boiling: all ? all.boiling : false,
+      clutch: all ? all.clutch : 0,
+      outSoFar: all ? all.outSoFar : 0,
+      lastClutch: all ? all.lastClutch : 0,
+    };
+  }
+
   return {
     group: root,
     update,
     visit: () => beginVisit(),
     state: () => T.state,
+    hatch,
+    nest,
     T,
   };
 }
