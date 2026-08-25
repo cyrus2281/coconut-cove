@@ -161,25 +161,32 @@ function tailGeometry(seg) {
 // One leg, laid out along +x: the humerus goes out and back, the elbow
 // stands above the shoulder (that is what makes a lizard a lizard), the
 // forearm drops to the rock, and the foot spreads five toes flat.
-function legGeometry(front) {
+//
+// The hip places the far side by spinning it half a turn, and a half turn
+// is a rotation, not a mirror: a shared geometry ends up with one elbow
+// kinked aft and the other kinked forward, an arm bending backwards. So
+// each limb is built with its own chirality `f`, which flips every
+// fore-aft offset (and the toe fan) so both sides come out true mirrors.
+function legGeometry(front, side) {
   const reach = front ? 0.030 : 0.034;
+  const f = (front ? 1 : -1) * side;
   const parts = [
-    tube(0, 0, 0, reach * 0.62, 0.009, front ? -0.004 : 0.004, 0.0052, 0.0042, 6),
+    tube(0, 0, 0, reach * 0.62, 0.009, -0.004 * f, 0.0052, 0.0042, 6),
     new THREE.SphereGeometry(0.0044, 6, 5)
-      .translate(reach * 0.62, 0.009, front ? -0.004 : 0.004),
-    tube(reach * 0.62, 0.009, front ? -0.004 : 0.004,
-      reach, -0.006, front ? 0.006 : -0.006, 0.0038, 0.0028, 6),
+      .translate(reach * 0.62, 0.009, -0.004 * f),
+    tube(reach * 0.62, 0.009, -0.004 * f,
+      reach, -0.006, 0.006 * f, 0.0038, 0.0028, 6),
   ];
   // the foot: a flat pad and five splayed toes, pressed to the rock
   const pad = new THREE.SphereGeometry(0.0058, 7, 6);
   pad.scale(1, 0.36, 1);
-  pad.translate(reach + 0.004, -0.0088, front ? 0.007 : -0.007);
+  pad.translate(reach + 0.004, -0.0088, 0.007 * f);
   parts.push(pad);
   for (let t = 0; t < 5; t++) {
-    const a = (front ? 0.55 : -0.55) + (t - 2) * (front ? 0.42 : -0.42);
+    const a = f * (0.55 + (t - 2) * 0.42);
     parts.push(tube(
-      reach + 0.004, -0.0092, front ? 0.007 : -0.007,
-      reach + 0.004 + Math.cos(a) * 0.011, -0.0096, (front ? 0.007 : -0.007) + Math.sin(a) * 0.011,
+      reach + 0.004, -0.0092, 0.007 * f,
+      reach + 0.004 + Math.cos(a) * 0.011, -0.0096, 0.007 * f + Math.sin(a) * 0.011,
       0.0016, 0.0007, 4
     ));
   }
@@ -231,9 +238,9 @@ export function buildGecko(tint = new THREE.Color(0x8a7d6b)) {
   group.add(tailRoot);
   const tail = [tailRoot, tailTip];
 
-  // four legs on shoulder pivots, splayed out sideways
+  // four legs on shoulder pivots, splayed out sideways, each side wearing
+  // its own mirror of the limb (see legGeometry)
   const legs = [];
-  const frontGeo = legGeometry(true), rearGeo = legGeometry(false);
   const mount = [
     { z: -0.002, front: true, fan: 0.5 },
     { z: -0.050, front: false, fan: -0.5 },
@@ -243,7 +250,7 @@ export function buildGecko(tint = new THREE.Color(0x8a7d6b)) {
       const hip = new THREE.Group();
       hip.position.set(0.017 * side, -0.001, m.z);
       hip.rotation.y = (side > 0 ? 0 : Math.PI) + m.fan * side;
-      const leg = new THREE.Mesh(m.front ? frontGeo : rearGeo, limbMat);
+      const leg = new THREE.Mesh(legGeometry(m.front, side), limbMat);
       leg.castShadow = true;
       hip.add(leg);
       group.add(hip);
