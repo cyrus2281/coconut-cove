@@ -154,6 +154,27 @@
     }
     #touchui.swimming #diveBtn { display: block; }
     #diveBtn.pressed { background: rgba(255, 255, 255, 0.38); }
+    /* riding the rope swing: LET GO takes over jump's slot, and the other
+       thumbs have nothing to do until you're back on your feet */
+    #letGoBtn {
+      position: absolute;
+      right: calc(28px + env(safe-area-inset-right));
+      bottom: calc(40px + env(safe-area-inset-bottom));
+      width: 88px; height: 88px; border-radius: 50%;
+      font-size: 13px; letter-spacing: 0.1em;
+      font-family: ui-monospace, Menlo, monospace;
+      color: #fff; border: 2px solid rgba(255, 235, 200, 0.6);
+      background: rgba(35, 25, 12, 0.38);
+      backdrop-filter: blur(4px);
+      pointer-events: auto; touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      display: none;
+    }
+    #touchui.swinging #letGoBtn { display: block; }
+    #letGoBtn.pressed { background: rgba(255, 235, 200, 0.45); }
+    #touchui.swinging #jumpBtn,
+    #touchui.swinging #diveBtn,
+    #touchui.swinging #runBtn { display: none; }
     /* sprint toggle: tap to latch, tap to walk again */
     #runBtn {
       position: absolute;
@@ -221,6 +242,32 @@
     }
     #fade.on { opacity: 1; }
 
+    /* Contextual prompt pills: "E  lie back", "B  build a sandcastle". A
+       keycap hint under a mouse; once the thumb controls are up they become
+       real tap (and press-and-hold) targets, so they get a proper 46px
+       height and sit clear above the joystick, JUMP, DIVE and RUN. */
+    .promptRow {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 10px; z-index: 6; pointer-events: none;
+    }
+    .promptPill {
+      font-family: ui-monospace, Menlo, monospace; font-size: 13px;
+      color: rgba(255, 255, 255, 0.85); background: rgba(10, 25, 35, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px;
+      padding: 7px 16px; letter-spacing: 0.08em; white-space: nowrap;
+      backdrop-filter: blur(4px); cursor: pointer;
+      /* a narrow phone must never let a prompt bleed off both edges */
+      max-width: calc(100vw - 28px); overflow: hidden; text-overflow: ellipsis;
+      opacity: 0; transition: opacity 0.3s; pointer-events: none;
+      -webkit-user-select: none; user-select: none;
+      /* a long press on a button must not raise the iOS text callout */
+      -webkit-touch-callout: none; touch-action: none;
+    }
+    body.touch-ui .promptPill {
+      font-size: 15px; padding: 0 24px; min-height: 46px;
+      display: flex; align-items: center;
+    }
+
     /* floating messages (swim hint, boundary current) */
     .covePill {
       position: fixed; left: 50%; top: 15%; transform: translateX(-50%);
@@ -266,9 +313,10 @@
       <span><b>W A S D</b>walk · swim</span>
       <span><b>mouse</b>look</span>
       <span><b>shift</b>run</span>
-      <span><b>space</b>jump · float</span>
+      <span><b>space</b>jump · float · let go</span>
       <span><b>C</b>dive</span>
-      <span><b>E</b>hammock · sleep</span>
+      <span><b>E</b>hammock · rope swing</span>
+      <span><b>B</b>hold to build a sandcastle</span>
       <span><b>R</b>new island</span>
       <span><b>M</b>sound</span>
     </div>
@@ -301,6 +349,7 @@
     <div id="joy"><div id="knob"></div></div>
     <button id="diveBtn">DIVE</button>
     <button id="jumpBtn">JUMP</button>
+    <button id="letGoBtn">LET GO</button>
     <button id="runBtn">RUN</button>
   </div>
 

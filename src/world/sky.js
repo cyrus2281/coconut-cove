@@ -596,6 +596,15 @@ export function buildSky(scene, renderer, camera) {
     // the clock as one running number, days.hours — what per-night schedules
     // count with (a sleep through to sunrise crosses a day, and says so)
     dayTime: () => dayN + tod,
+    // The TRUE sun, whichever body happens to be lighting the world:
+    // uniforms.uSunDir hands over to the moon around dusk, so anything that
+    // cares where the sun actually is (the dolphin pod, which only shows up
+    // in the golden-hour bands and holds station in the glitter lane) has to
+    // ask the clock instead of the light.
+    sunNow() {
+      const a = angles(tod);
+      return { az: a.az, elev: a.sunElev, tod };
+    },
     warp(s) {
       tod += s / DAY_CYCLE_SECONDS;
       const whole = Math.floor(tod);
