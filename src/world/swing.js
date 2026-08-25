@@ -18,7 +18,7 @@ import { islandHeight } from './island.js';
 import { barkTexture } from '../core/textures.js';
 import { MeshData, windify } from './palms.js';
 import { GRAVITY, EYE } from '../player.js';
-import { hintRow } from '../hints.js';
+import { promptRow, onTouchUI } from '../promptpill.js';
 
 // ---- the rig ----
 const ROPE_R = 0.016;    // rope thickness
@@ -214,9 +214,9 @@ export function rideSwing(rig, player, camera) {
   let loadK = 0;      // eased 0→1 weight in the seat, so the rope doesn't pop
   let letGoWas = false;
 
-  const row = hintRow('swingHint');
-  const mainPill = row.pill(() => tryToggle());
-  const offPill = row.pill(() => { if (riding && canStepOff()) stepOff(); });
+  const row = promptRow('swingHint');
+  const mainPill = row.pill({ tap: () => tryToggle() });
+  const offPill = row.pill({ tap: () => { if (riding && canStepOff()) stepOff(); } });
 
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD',
     'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -316,7 +316,8 @@ export function rideSwing(rig, player, camera) {
   }
 
   function update(t, dt) {
-    const touch = row.frame();
+    const touch = onTouchUI();
+    row.lift(touch);
     const lean = riding ? leanInput() : 0;
 
     motion.step(dt, { t, lean, ridden: riding });
@@ -364,7 +365,7 @@ export function rideSwing(rig, player, camera) {
   }
 
   return {
-    update, tryToggle, board, stepOff, dispose: row.dispose,
+    update, tryToggle, board, stepOff, dispose: row.remove,
     riding: () => riding,
     motion, rig, // the live pendulum and its hardware, for the console
   };

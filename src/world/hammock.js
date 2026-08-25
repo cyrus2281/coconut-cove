@@ -11,7 +11,7 @@ import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import { islandHeight } from './island.js';
 import { hammockTexture, barkTexture } from '../core/textures.js';
-import { hintRow } from '../hints.js';
+import { promptRow, onTouchUI } from '../promptpill.js';
 
 const EYE_LYING = 0.5; // camera above the cloth's low point
 
@@ -125,9 +125,9 @@ export function buildHammock(player, trees, camera, onSleep) {
   // Two slots side by side: the main one carries the action E performs
   // (lie back, then sleep), and once you're lying down a touchscreen gets a
   // second one to sit back up (a keyboard just presses a movement key).
-  const row = hintRow('hammockHint');
-  const mainPill = row.pill(() => tryToggle());
-  const upPill = row.pill(() => { if (resting && !sleeping) dismount(); });
+  const row = promptRow('hammockHint');
+  const mainPill = row.pill({ tap: () => tryToggle() });
+  const upPill = row.pill({ tap: () => { if (resting && !sleeping) dismount(); } });
 
   // ---- state ----
   let resting = false;
@@ -184,7 +184,8 @@ export function buildHammock(player, trees, camera, onSleep) {
     const ang = Math.sin(t * 0.62) * amp + Math.sin(t * 1.7) * amp * 0.2;
     swing.rotation.x = ang; // about the anchor line, thanks to YXZ order
 
-    const touch = row.frame();
+    const touch = onTouchUI();
+    row.lift(touch);
 
     if (resting) {
       restT += dt;
@@ -219,8 +220,12 @@ export function buildHammock(player, trees, camera, onSleep) {
     upPill.hide();
   }
 
+  function dispose() {
+    row.remove();
+  }
+
   return {
-    group, update, tryToggle, trySleep, dispose: row.dispose, mid, sited: true,
+    group, update, tryToggle, trySleep, dispose, mid, sited: true,
     resting: () => resting,
     sleeping: () => sleeping,
   };

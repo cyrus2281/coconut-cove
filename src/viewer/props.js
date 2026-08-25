@@ -23,6 +23,9 @@ import { hammockRig } from '../world/hammock.js';
 import { buildCampfire } from '../world/campfire.js';
 import { buildBoat } from '../world/boat.js';
 import { buildFootprints } from '../world/footprints.js';
+import {
+  castleRecipe, castleGeometry, castleMaterial, castleDamp,
+} from '../world/sandcastle.js';
 import { pondGeometry, pondMaterial } from '../world/pond.js';
 import {
   reefGeometry, reefMaterial, clamAssets, clamRig,
@@ -456,6 +459,64 @@ export const PROPS = [
     mesh.receiveShadow = true;
     return mesh;
   }),
+
+  {
+    id: 'sandcastle', label: 'sandcastle', section: 'beach', env: 'beach',
+    // the sand maps are painted once and shared by every castle, so they
+    // must survive unloading this entry
+    shared: true,
+    build(rand) {
+      // the same recipe-plus-(grow, decay) generator the beach runs, with
+      // the studio floor standing in for the sand it would be packed on
+      const rc = castleRecipe(rand);
+      const mat = castleMaterial();
+      const mesh = new THREE.Mesh(castleGeometry(rc, { ground: FLAT }), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      const RUIN = 15, GAP = 2.5; // four soakings, then a beat of bare sand
+      // the ruin runs on accumulated dt, not the wall clock, so the speed
+      // slider drives it and a settled pose stays settled
+      const state = { anim: 'fresh', key: -1, age: 0 };
+      const shape = (decay) => {
+        const key = Math.round(decay * 40); // same visible notch the beach uses
+        if (key === state.key) return;
+        state.key = key;
+        mesh.geometry.dispose();
+        mesh.geometry = castleGeometry(rc, { decay, ground: FLAT });
+      };
+
+      return {
+        object: mesh,
+        anims: [
+          { id: 'fresh', label: 'fresh' },
+          { id: 'tide', label: 'tide coming in' },
+          { id: 'lump', label: 'a lump' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim === 'tide') {
+            state.age = (state.age + dt) % (RUIN + GAP);
+            const u = state.age;
+            // each soaking slumps it a stage and then holds, the way a wave
+            // does out there, so you can read one stage before the next
+            const q = Math.min(u / RUIN, 1) * 4;
+            const st = Math.min(Math.floor(q), 3);
+            shape(u >= RUIN ? 1 : (st + Math.min((q - st) / 0.4, 1)) / 4);
+            castleDamp(mat, 1);
+          } else if (state.anim === 'lump') {
+            state.age = 0;
+            shape(0.62);
+            castleDamp(mat, 0.8);
+          } else {
+            state.age = 0;
+            shape(0);
+            castleDamp(mat, 0.35);
+          }
+        },
+      };
+    },
+  },
 
   // ------------------------------------------------------------ camp
   stillEntry('cairn', 'walker cairn', 'camp', 'beach', (rand) => {
