@@ -65,14 +65,18 @@ function curve(pts) {
 // every value is a fraction of the total length; t runs 0 at the rostrum tip
 // to 1 at the fluke notch. The short beak, the melon swelling behind it and
 // the laterally-flattened tail stock are all in here.
-const halfH = curve([[0, 0.004], [0.02, 0.014], [0.05, 0.021], [0.08, 0.028],
-  [0.12, 0.052], [0.18, 0.076], [0.26, 0.093], [0.35, 0.100], [0.45, 0.096],
-  [0.55, 0.085], [0.65, 0.070], [0.75, 0.053], [0.85, 0.035], [0.92, 0.023],
-  [0.97, 0.013], [1, 0.007]]);
-const halfW = curve([[0, 0.0035], [0.02, 0.012], [0.05, 0.017], [0.08, 0.022],
-  [0.12, 0.043], [0.18, 0.062], [0.26, 0.078], [0.35, 0.083], [0.45, 0.078],
-  [0.55, 0.066], [0.65, 0.052], [0.75, 0.036], [0.85, 0.021], [0.92, 0.012],
-  [0.97, 0.006], [1, 0.0035]]);
+// The tail stock carries the whole animal's thrust and is built like it: at
+// the fluke insertion this is ~20 cm deep and ~11 cm wide on a 2.8 m animal,
+// which is life size. It used to taper away to a 4 cm needle, and a dolphin
+// with a rat's tail reads wrong at any distance.
+const halfH = curve([[0, 0.005], [0.02, 0.015], [0.05, 0.022], [0.08, 0.029],
+  [0.12, 0.053], [0.18, 0.077], [0.26, 0.094], [0.35, 0.100], [0.45, 0.097],
+  [0.55, 0.087], [0.65, 0.074], [0.75, 0.060], [0.84, 0.045], [0.90, 0.035],
+  [0.95, 0.023], [0.98, 0.013], [1, 0.004]]);
+const halfW = curve([[0, 0.004], [0.02, 0.013], [0.05, 0.018], [0.08, 0.023],
+  [0.12, 0.044], [0.18, 0.063], [0.26, 0.078], [0.35, 0.083], [0.45, 0.079],
+  [0.55, 0.068], [0.65, 0.055], [0.75, 0.041], [0.84, 0.028], [0.90, 0.020],
+  [0.95, 0.013], [0.98, 0.007], [1, 0.003]]);
 // the rest camber: the beak hangs a little below the body's axis, the back
 // carries a shallow rise through the dorsal
 const camb = curve([[0, -0.011], [0.06, -0.013], [0.12, -0.004], [0.3, 0.004],
@@ -382,7 +386,15 @@ function foilGeometry(spec, mirror) {
   const pos = [], uv = [], idx = [];
   for (let i = 0; i <= SP; i++) {
     const sf = i / SP, y = ymax * sf;
-    const le = cLe(y), te = cTe(y), th = Math.max(0, cTh(y)), of = cOf(y);
+    const le = cLe(y), of = cOf(y);
+    const th = Math.max(0, cTh(y));
+    // A trailing edge that crosses forward of the leading edge does not make a
+    // narrow blade, it makes an inside-out one: the chord goes negative, the
+    // foil runs backwards and the surface folds through itself with its
+    // normals flipped, which reads as a twisted sliver hanging off the tip.
+    // The station tables are hand written, so hold the chord open here rather
+    // than trusting them.
+    const te = Math.max(cTe(y), le + 1e-4);
     for (let k = 0; k < ring; k++) {
       const kk = k <= CH ? k : ring - k, c = kk / CH, sg = k <= CH ? 1 : -1;
       const x = le + (te - le) * c, z = sg * th * foil(c) + of;
@@ -421,19 +433,30 @@ const FOILS = [
     stations: [{ y: 0, le: 0, te: 0.145, th: 0.016 }, { y: 0.022, le: 0.010, te: 0.135, th: 0.014 },
       { y: 0.048, le: 0.026, te: 0.120, th: 0.011 }, { y: 0.074, le: 0.048, te: 0.104, th: 0.008 },
       { y: 0.100, le: 0.078, te: 0.094, th: 0.005 }, { y: 0.122, le: 0.098, te: 0.100, th: 0 }] },
-  // pectorals, hung off the lower flank and swept back
+  // Pectorals, hung off the lower flank and swept back. About 35 cm of span
+  // on a 2.8 m animal with a 16 cm root chord, which is life size; the chord
+  // shrinks the whole way out to a trailing tip, and it has to — see the
+  // chord guard in foilGeometry for what a table that lets the trailing edge
+  // cross the leading edge does to the loft.
   { name: 'pectoral', t: 0.215, ay: -0.46, az: 0.84, pair: true, roll: 100, yaw: -12,
     uPos: 0.40, uNeg: 0.09,
-    stations: [{ y: 0, le: 0, te: 0.075, th: 0.010 }, { y: 0.035, le: 0.010, te: 0.066, th: 0.008 },
-      { y: 0.070, le: 0.024, te: 0.056, th: 0.006 }, { y: 0.105, le: 0.042, te: 0.050, th: 0.004 },
-      { y: 0.135, le: 0.062, te: 0.052, th: 0.002 }, { y: 0.150, le: 0.078, te: 0.062, th: 0 }] },
-  // the fluke: two horizontal blades off the tail stock, the notch between
-  // them falling out of the way each one rakes forward from its root
-  { name: 'fluke', t: 0.955, ay: 0, az: 0, pair: true, roll: 90, spanSeg: 16,
+    stations: [{ y: 0, le: 0, te: 0.058, th: 0.010 }, { y: 0.032, le: 0.007, te: 0.055, th: 0.0085 },
+      { y: 0.064, le: 0.018, te: 0.050, th: 0.0065 }, { y: 0.092, le: 0.032, te: 0.052, th: 0.0045 },
+      { y: 0.113, le: 0.046, te: 0.058, th: 0.0025 }, { y: 0.125, le: 0.058, te: 0.066, th: 0 }] },
+  // The fluke: two horizontal blades off the tail stock, the notch between
+  // them falling out of the way each one rakes forward from its root.
+  //
+  // It inserts at 90% of the length, which is where a real one does, and that
+  // matters for more than proportion: rooted further aft (this was 0.955) the
+  // hull's own closing taper ran on PAST the blades and left a thin spike
+  // sitting in the fluke notch, which no cetacean has. At 0.90 the blades
+  // trail a few centimetres beyond the hull's tip instead, so the body ends
+  // where the flukes take over.
+  { name: 'fluke', t: 0.90, ay: 0, az: 0, pair: true, roll: 90, spanSeg: 16,
     uPos: 0.34, uNeg: 0.07,
-    stations: [{ y: 0, le: 0, te: 0.085, th: 0.014 }, { y: 0.028, le: 0.008, te: 0.078, th: 0.012 },
-      { y: 0.056, le: 0.022, te: 0.066, th: 0.009 }, { y: 0.084, le: 0.042, te: 0.052, th: 0.006 },
-      { y: 0.104, le: 0.064, te: 0.042, th: 0.003 }, { y: 0.116, le: 0.082, te: 0.046, th: 0 }] },
+    stations: [{ y: 0, le: 0, te: 0.115, th: 0.017 }, { y: 0.032, le: 0.008, te: 0.108, th: 0.015 },
+      { y: 0.064, le: 0.020, te: 0.098, th: 0.012 }, { y: 0.092, le: 0.038, te: 0.086, th: 0.008 },
+      { y: 0.113, le: 0.060, te: 0.078, th: 0.004 }, { y: 0.125, le: 0.078, te: 0.086, th: 0 }] },
 ];
 
 // -------------------------------------------------------------------- the rig

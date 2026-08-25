@@ -183,7 +183,7 @@ export const AUDIO_TRACKS = [
   track({
     id: 'aud-chuff', label: 'dolphin chuff', layer: 'fx',
     blurb: 'the blowhole of a dolphin clearing the surface: the low pop of the flap, then the exhale falling away. It carries a long way over flat water, so the pod is audible from the beach they are porpoising off.',
-    spec: 'sine pop 205 to 115 Hz · noise exhale · bandpass sweep 1.5 kHz to 420 Hz · 250 to 340 ms',
+    spec: 'sine click 215 to 112 Hz · noise at 2.4x through highpass 650 Hz · lowpass sweep 9 kHz to 2.6 kHz · 340 to 440 ms',
     anims: [
       { id: 'close', label: 'just off the bar' },
       { id: 'lane', label: 'out on the lane' },
