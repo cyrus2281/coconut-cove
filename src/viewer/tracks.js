@@ -171,14 +171,19 @@ export const AUDIO_TRACKS = [
   }),
   track({
     id: 'aud-thunder', label: 'thunder', layer: 'fx',
-    blurb: 'a strike from the cell overhead. Distant bolts arrive seconds late as pure rumble; close ones lead with the tearing crack.',
-    spec: 'looped noise · lowpass 260 falling to 45 Hz · 2 to 3.5 s decay · close: highpass 900 Hz crack',
+    blurb: 'the thunder off a bolt, held back for as long as the sound takes to get here: distance over 343 m/s. Never one bang, because the channel is kilometres long: the near end cracks first, the rest keeps landing behind it in duller and duller claps, and a low bed rolls on under the lot. A strike in the shallows leads with the crack; one two kilometres out is nothing but roll, arriving six seconds late. Out on the island the delay and the bearing come off where the bolt actually landed.',
+    spec: 'crack: highpass 0.7 to 2.2 kHz · thump: sine 70 down to 26 Hz · then 3 to 6 claps, each lowpass ×0.45 on the last · roll: looped noise, lowpass 220 down to 42 Hz over 3.4 to 8.6 s, wobbled by two LFOs · panned to the strike',
     anims: [
-      { id: 'close', label: 'right overhead' },
-      { id: 'far', label: 'out at sea' },
+      { id: 'close', label: 'in the shallows' },
+      { id: 'far', label: 'two km out' },
     ],
     apply(s) { s.stand(ZONES[0].az, 1); s.storm(1); s.wind(3.1); s.rain(0.6); },
-    shot(audio, s) { audio.thunder(s.pose === 'far' ? 2.6 : 0.5, 1); },
+    shot(audio, s) {
+      // the same arithmetic the bolt does: 170 m of shallows, or 2 km of sea
+      const d = s.pose === 'far' ? 2000 : 170;
+      const q = s.ahead(d);
+      audio.thunder(d / 343, 1.25 / (1 + d / 900), q);
+    },
   }),
   track({
     id: 'aud-bubble', label: 'bubble', layer: 'fx',

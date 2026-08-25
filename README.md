@@ -99,9 +99,26 @@ Everything is generated at startup from seeded noise — geometry, textures
   surf glowing electric blue-green and trace the retreating swash line on
   the sand; shooting stars streak the dome; a masthead light rounds the
   horizon.
-- **Weather** — every couple of days a squall builds: the sky goes leaden,
-  the sea grays and chops up, rain streaks lash the camera, the whole island
-  soaks dark and then dries back out. Palms thrash, audio pours.
+- **Weather** — eight skies roll on a seeded forecast: clear trade-wind days
+  most of all, but also fresh blows, gray lids, sea mists, drizzle, squalls,
+  thunderstorms and sunshowers trailing a rainbow. When a squall builds the
+  sky goes leaden, the sea grays and chops up, rain streaks lash the camera,
+  and the whole island soaks dark and then dries back out. Palms thrash,
+  audio pours.
+- **Lightning** — thunderstorms throw forked bolts into the sea offshore:
+  a jittered channel folded out of midpoint displacement, two to four
+  branches peeling off its lower reaches, drawn as a screen-facing emissive
+  ribbon (bright core, soft halo) with glow billboards at the impact, and
+  restruck two or three times inside a fifth of a second. Each stroke lights
+  the sky and the island **from the bolt's own bearing**, and the thunder
+  arrives late at 343 m/s. It is never one bang, because the channel is
+  kilometres long: the near end tears first, the rest keeps landing behind
+  it in duller and duller claps, and a low bed rolls on underneath for five
+  to nine seconds. A strike in the shallows cracks almost on the flash; one
+  two kilometres out is nothing but rumble, six seconds late, dimmed by the
+  rain haze the whole way. Rarely, and never while you are standing up
+  there, a bolt goes for the summit cairn instead: a skyline moment from
+  down on the sand.
 - **Life & air** — gulls that soar, glide down, land, hop about and flush
   (crying off indignantly) when you walk up; ghost crabs that scuttle
   sideways, dodge surges and stitch tiny wave-washed tracks; fish schools
@@ -111,7 +128,8 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
-  are, rain overhead. No audio files.
+  are, rain overhead, thunder rolling in from whichever bearing the bolt
+  struck on. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
   fig with a rope swing, a shipwreck's ribs cresting a dune, and a walker's
@@ -175,12 +193,16 @@ the island in isolation, each on a lit stage:
   rain), the volcano with its smoke column and night-lit crater (five
   kilometres out, and big enough to look it), a sister island, and the
   sloop.
+- **Weather** — all eight skies over one scoop of sand and a ring of sea,
+  settled or rolling in. The thunderstorm strikes real forked bolts into its
+  four-metre sea, drawn by the island's own channel generator.
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
-  underwater wash) and five one-shots (fire crackle, gull cry, coconut thock,
-  splash, bubble), each with a live spectrum, a level meter, and the filter,
-  swell and gain numbers read straight off the running node graph. Here the
+  underwater wash) and six one-shots (fire crackle, gull cry, coconut thock,
+  splash, thunder, bubble), each with a live spectrum, a level meter, and
+  the filter, swell and gain numbers read straight off the running node
+  graph. Here the
   poses are **where you hear it from**: at the waterline or up the dune, under
   the crown or a few steps off, blazing or dying down, drizzle or downpour.
   The layer soloed is the island's own, stood on island #2281 with a stub
@@ -206,6 +228,10 @@ __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.
 __beach.warp(30)                // fast-forward the world clock (30s)
 __beach.tide()                  // { level, rising }
 __beach.rain()                  // summon a squall (rain(false) clears it)
+__beach.weather.set('thunder')  // roll any of the eight skies in now
+__beach.bolt()                  // strike now: bolt(az) aims it out to sea on a
+                                // bearing, bolt('cairn') sends it at the summit
+__beach.weather.bolts()         // { live, where, dist, delay, flash, restrikes }
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now

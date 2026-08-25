@@ -18,6 +18,7 @@ import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { rainbowTexture } from '../core/textures.js';
 import { WEATHER_IDS, pickNext, pickArrival, transitionOdds } from './forecast.js';
+import { buildLightning } from './lightning.js';
 
 // spell is how long the sky holds, in day-cycles: a sunny stretch settles in
 // for most of a day, a sunshower is minutes. rain above 1 only packs the
@@ -74,17 +75,22 @@ export function buildWeather(camera, audio) {
   bow.scale.set(2600, 1300, 1);
   bow.visible = false;
 
+  // the bolts themselves: their own module, drawing forked channels out over
+  // the sea (and now and then onto the summit cairn)
+  const bolts = buildLightning(camera, audio);
+
   const group = new THREE.Group();
   group.name = 'weather';
   group.add(lines);
   group.add(bow);
+  group.add(bolts.group);
 
   const W = {
     id: 'sunny',
     spellT: 600,
     cloud: 0, rain: 0, fog: 0, wind: 1, bowK: 0,
     groundWet: 0,
-    flash: 0, strikeIn: 8, reFlash: 0,
+    strikeIn: 8,
     fallPhase: 0,
   };
 
@@ -116,7 +122,7 @@ export function buildWeather(camera, audio) {
     W.groundWet = look.rain > 0
       ? Math.min(look.rain, 1) * (0.6 + 0.4 * r())
       : (W.id === 'mist' ? 0.3 : 0);
-    W.flash = 0;
+    bolts.clear();
     uniforms.uFlash.value = 0;
     push();
   }
@@ -144,24 +150,17 @@ export function buildWeather(camera, audio) {
     else W.groundWet *= Math.exp(-dt / 120);
 
     // ---- lightning: strikes land seconds apart while the cell is overhead ----
+    // the bolt owns the flash now: it picks its own site, flickers through
+    // its restrikes and hands back the envelope the sky lights from
     if (look.lightning && W.cloud > 0.65) {
       W.strikeIn -= dt;
       if (W.strikeIn <= 0) {
         W.strikeIn = 4 + Math.random() * 11;
-        W.flash = 0.75 + Math.random() * 0.45;
-        // about half the strikes flare a second time a beat later
-        W.reFlash = Math.random() < 0.5 ? 0.09 + Math.random() * 0.13 : 0;
-        // the thunder arrives late from however far off the bolt landed
-        const delay = 0.4 + Math.random() * 2.6;
-        if (audio) audio.thunder(delay, 1 / (0.7 + delay * 0.5));
+        bolts.strike();
       }
     }
-    if (W.reFlash > 0) {
-      W.reFlash -= dt;
-      if (W.reFlash <= 0) W.flash = Math.max(W.flash, 0.9 + Math.random() * 0.3);
-    }
-    W.flash *= Math.exp(-dt * 7);
-    uniforms.uFlash.value = W.flash > 0.004 ? W.flash : 0;
+    bolts.update(dt);
+    uniforms.uFlash.value = bolts.flash > 0.004 ? bolts.flash : 0;
 
     push();
     if (audio) audio.setRain(Math.min(W.rain, 1));
@@ -217,6 +216,7 @@ export function buildWeather(camera, audio) {
   // anything (nobody books a holiday into a thunderstorm), but any of the
   // eight can be waiting, already settled in
   function reseed() {
+    bolts.reseed();
     const r = mulberry32(subSeed('weather'));
     setWeather(pickArrival(r()), r);
     W.spellT *= 0.35 + 0.65 * r(); // arrive mid-spell, not at its first minute
@@ -225,6 +225,7 @@ export function buildWeather(camera, audio) {
 
   // hard reset to a clear sky (the curated default island's arrival state)
   function clearNow() {
+    bolts.reseed(); // this island's strikes start from the top too
     setWeather('sunny');
     snap(Math.random);
     if (audio) audio.setRain(0);
@@ -232,9 +233,16 @@ export function buildWeather(camera, audio) {
 
   return {
     group,
+    // the strike light parks in the scene rather than in `group` — see
+    // lightning.js for why it must never blink out of the light count
+    flashLight: bolts.lamp,
     update,
     reseed,
     clearNow,
+    // debug: put a bolt in the sky right now (an azimuth aims it out to
+    // sea; 'cairn' sends it at the summit)
+    bolt: (aim) => bolts.strike(aim),
+    bolts: () => bolts.state(),
     // debug: call the next sky now; it rolls in the way the real one would
     set: (id) => setWeather(id),
     weathers: () => WEATHER_IDS.slice(),
