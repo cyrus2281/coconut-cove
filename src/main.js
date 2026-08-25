@@ -228,7 +228,7 @@ world = buildWorldNow();
 const boat = buildBoat();
 scene.add(boat.group);
 
-const weather = buildWeather(camera, audio);
+const weather = buildWeather(camera, audio, sky); // sky: the bow hangs opposite the sun
 scene.add(weather.group);
 applySeedMood(); // the seed picks the arrival hour + sky
 
@@ -499,6 +499,9 @@ window.__beach = {
     return { center: [+L.x.toFixed(1), +L.z.toFixed(1)], level: +L.level.toFixed(2) };
   },
   rain: (on = true) => weather.rain(on),
+  // hang a rainbow now: rainbow(2) asks for the secondary bow too. Answers
+  // with what the sky allows (a sun above 42° has no room for one).
+  rainbow: (order = 1) => weather.rainbow(order),
   // float at the surface over the nth coral garden, looking down at it
   snorkel(n = 0) {
     const cl = world.reef.clusters[n % world.reef.clusters.length];

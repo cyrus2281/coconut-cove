@@ -2,19 +2,22 @@
 // sand, a single palm, a ring of sea, a few grass tufts — living under each
 // sky the island can roll. Every entry drives the same shared uniforms the
 // world's weather director does, so the palm bends, the sea roughens and the
-// sand soaks through the real shader paths; the rain, clouds, mist banks,
-// lightning and the rainbow are scaled-down local props (the world versions
-// wrap the camera and would swallow the studio whole).
+// sand soaks through the real shader paths; the rain, clouds, mist banks and
+// lightning are scaled-down local props, and the rainbow is the world's own
+// dome shrunk to stand over the islet instead of over the island.
 //
-// Two poses everywhere: `settled` is the weather in full swing, `rolling in`
-// resets to a calm sky and lets the front arrive the way it does out there.
+// Two poses on each of the eight skies: `settled` is the weather in full
+// swing, `rolling in` resets to a calm sky and lets the front arrive the way
+// it does out there. The ninth entry is the clearing sky, which is a story
+// rather than a weather and runs on its own loop.
 
 import * as THREE from 'three';
 import { uniforms } from '../core/env.js';
-import { cloudTexture, rainbowTexture, sandTextures } from '../core/textures.js';
+import { cloudTexture, sandTextures } from '../core/textures.js';
 import { MeshData, buildPalm, palmMaterials } from '../world/palms.js';
 import { grassTuft, grassMaterial } from '../world/scatter.js';
 import { WEATHER_LOOKS } from '../world/weather.js';
+import { buildBow } from '../world/rainbow.js';
 
 const R_ISLE = 2.5;   // sand crest radius
 const R_SEA = 4.6;    // the ring of sea around it
@@ -25,6 +28,15 @@ const SAND_DRY = new THREE.Color(1, 1, 1);
 const SAND_WET = new THREE.Color(0.55, 0.53, 0.5);
 const SEA_FAIR = new THREE.Color(0x2f8fa3);
 const SEA_GRAY = new THREE.Color(0x5c6d72);
+
+// The studio key light stands in for the sun, but it hangs at 50°, which is
+// too high for a bow to clear the horizon. So the rainbow gets its own sun:
+// the same bearing, dropped to a late-afternoon 16°, and the dome is aimed at
+// the point opposite it — behind the islet from where the camera starts.
+const BOW_SUN = new THREE.Vector3(0.62, 0.28, 0.85).normalize();
+const BOW_ANTI = BOW_SUN.clone().multiplyScalar(-1);
+const BOW_TINT = new THREE.Color(1.0, 0.93, 0.82);
+const R_BOW = 12; // clear of the islet, inside the studio camera's orbit
 
 const sstep = (a, b, x) => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
@@ -186,21 +198,13 @@ function buildEffects(rand) {
   bolt.position.set(0.4, 4.4, 0.2);
   fx.add(bolt);
 
-  // the rainbow, arched behind the islet
-  const bowMat = new THREE.SpriteMaterial({
-    map: rainbowTexture(),
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const bow = new THREE.Sprite(bowMat);
-  bow.position.set(-2.0, 1.15, -2.0);
-  bow.scale.set(7.5, 3.75, 1);
-  bow.visible = false;
-  fx.add(bow);
+  // the rainbow: the island's own dome, a dozen meters across instead of
+  // twelve kilometres. Same angles, same colors, arched behind the islet.
+  const bow = buildBow({ radius: R_BOW, seg: 96, rings: 28 });
+  bow.aim(BOW_ANTI);
+  fx.add(bow.mesh);
 
-  return { fx, puffs, mists, rain, rainGeo, rainMat, rainSeed, rainPos, bolt, bowMat, bow };
+  return { fx, puffs, mists, rain, rainGeo, rainMat, rainSeed, rainPos, bolt, bow };
 }
 
 function weatherEntry(id, label) {
@@ -314,8 +318,109 @@ function weatherEntry(id, label) {
           }
 
           // the rainbow only stands once the shower is properly lit
-          eff.bowMat.opacity = 0.62 * ch.bow;
-          eff.bow.visible = eff.bowMat.opacity > 0.02;
+          eff.bow.set({ k: ch.bow, second: 0, tint: BOW_TINT });
+        },
+      };
+    },
+  };
+}
+
+// The one sky that is not a weather: the minute after the rain, when the sun
+// gets under the shower and the bow comes up. `the shower passes` runs the
+// whole story on a loop the way the island runs it, at a quarter of the
+// island's patience; `double bow` holds the rarer version still, so the
+// secondary (red innermost, four times fainter) and the darker sky between
+// the two bows can be read side by side.
+const PASS = 44; // seconds for one turn of the story
+
+function clearingEntry() {
+  return {
+    id: 'wx-clearing', label: 'clearing sky', section: 'weather', env: 'beach',
+    build(rand) {
+      const islet = buildIslet(rand);
+      const eff = buildEffects(rand);
+      const root = new THREE.Group();
+      root.add(islet.group);
+      root.add(eff.fx);
+
+      const state = { anim: 'clearing' };
+      const ch = { wet: 0, fall: 0 };
+      let loop = 0, lastPose = null;
+
+      return {
+        object: root,
+        focus: islet.group,
+        floor: false,
+        anims: [
+          { id: 'clearing', label: 'the shower passes' },
+          { id: 'double', label: 'double bow' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== lastPose) {
+            lastPose = state.anim;
+            loop = 0;
+            ch.wet = state.anim === 'double' ? 0.6 : 0;
+          }
+          const held = state.anim === 'double';
+          loop = (loop + dt) % PASS;
+
+          // one pass of a shower: it arrives already falling, thins out, and
+          // the bow comes up behind it as the sun gets under the cloud
+          const rain = held ? 0 : 0.9 * (1 - sstep(6, 17, loop)) * sstep(-1, 1.5, loop);
+          const cloud = held ? 0.1 : 0.85 * (1 - sstep(8, 22, loop)) + 0.08;
+          const bowK = held ? 1
+            : sstep(15, 25, loop) * (1 - sstep(36, 44, loop));
+          // held poses keep their soaked ground; the loop dries out on its own
+          const wetT = held ? 0.6 : Math.min(rain, 1) * 0.85;
+          ch.wet += (wetT - ch.wet) * Math.min(dt * (wetT > ch.wet ? 0.5 : 0.045), 1);
+
+          uniforms.uWindAmp.value = 1.1;
+          uniforms.uStorm.value = cloud;
+          uniforms.uRain.value = rain;
+          uniforms.uRainWet.value = ch.wet;
+          uniforms.uFogW.value = 0;
+          uniforms.uFlash.value = 0;
+
+          islet.sandMat.color.lerpColors(SAND_DRY, SAND_WET, ch.wet * 0.75);
+          islet.seaMat.color.lerpColors(SEA_FAIR, SEA_GRAY, Math.min(cloud * 0.7, 1));
+          islet.seaMat.roughness = 0.16 + 0.3 * rain;
+
+          for (const p of eff.puffs) {
+            p.sprite.position.x += p.drift * dt;
+            if (p.sprite.position.x > 2.6) p.sprite.position.x = -2.6;
+            p.sprite.material.opacity = p.baseO * (0.14 + 0.86 * Math.min(cloud * 1.7, 1));
+            p.sprite.material.color.setScalar(1.55 - 1.25 * cloud);
+          }
+
+          if (rain > 0.03) {
+            eff.rain.visible = true;
+            eff.rainMat.opacity = 0.42 * rain;
+            const drops = Math.min(RAIN_N, Math.round(RAIN_N * rain / 1.2));
+            eff.rainGeo.setDrawRange(0, drops * 2);
+            ch.fall += 10 * (0.7 + 0.3 * rain) * dt;
+            for (let i = 0; i < drops; i++) {
+              const fy = (eff.rainSeed[i * 3 + 1] - ch.fall) % RAIN_H;
+              const y = (fy < 0 ? fy + RAIN_H : fy) + 0.15;
+              const j = i * 6;
+              eff.rainPos[j] = eff.rainSeed[i * 3];
+              eff.rainPos[j + 1] = y + 0.3;
+              eff.rainPos[j + 2] = eff.rainSeed[i * 3 + 2];
+              eff.rainPos[j + 3] = eff.rainSeed[i * 3] + 0.02;
+              eff.rainPos[j + 4] = y;
+              eff.rainPos[j + 5] = eff.rainSeed[i * 3 + 2];
+            }
+            eff.rainGeo.attributes.position.needsUpdate = true;
+          } else if (eff.rain.visible) {
+            eff.rain.visible = false;
+          }
+
+          // out there the drying ground takes the bow with it, so it does here
+          eff.bow.set({
+            k: bowK * (0.35 + 0.65 * sstep(0.05, 0.3, ch.wet)),
+            second: held ? 1 : 0,
+            tint: BOW_TINT,
+          });
         },
       };
     },
@@ -331,4 +436,5 @@ export const WEATHER_EXHIBITS = [
   weatherEntry('squall', 'squall'),
   weatherEntry('thunder', 'thunderstorm'),
   weatherEntry('sunshower', 'sunshower'),
+  clearingEntry(),
 ];

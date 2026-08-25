@@ -1,9 +1,11 @@
 // The weather director. The island used to know two skies; now it rolls
 // eight — clear trade-wind days above all, but also fresh blows, gray lids,
-// sea mists, drizzle, the old squall, proper thunderstorms and the occasional
-// sunshower trailing a rainbow. Each weather is a set of channel targets the
-// director eases into over half a minute or so; which sky comes next is
-// rolled by forecast.js, where the weather that just ended bends the odds.
+// sea mists, drizzle, the old squall, proper thunderstorms and the sunshower
+// that rains with the sun still on it. Each weather is a set of channel
+// targets the director eases into over half a minute or so; which sky comes
+// next is rolled by forecast.js, where the weather that just ended bends the
+// odds. Rainbows are not a weather: rainbow.js watches these same channels
+// and hangs one whenever the rain and the sun line up to allow it.
 //
 // Channels → shared uniforms: cloud drives uStorm (dim light, gray sea,
 // hazy air — every old squall consumer keeps working), rain drives uRain
@@ -16,7 +18,7 @@ import * as THREE from 'three';
 import { uniforms, DAY_CYCLE_SECONDS } from '../core/env.js';
 import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
-import { rainbowTexture } from '../core/textures.js';
+import { buildRainbow } from './rainbow.js';
 import { WEATHER_IDS, pickNext, pickArrival, transitionOdds } from './forecast.js';
 
 // spell is how long the sky holds, in day-cycles: a sunny stretch settles in
@@ -38,7 +40,7 @@ const CYL_R = 15;    // rain cylinder radius around the camera
 const CYL_H = 13;    // and height
 const FALL_SPEED = 15;
 
-export function buildWeather(camera, audio) {
+export function buildWeather(camera, audio, sky) {
   // rain as line segments: cheap, and exactly how rain reads in motion
   const positions = new Float32Array(RAIN_COUNT * 2 * 3);
   const seeds = new Float32Array(RAIN_COUNT * 3);
@@ -60,29 +62,19 @@ export function buildWeather(camera, audio) {
   lines.frustumCulled = false;
   lines.renderOrder = 3;
 
-  // the sunshower's rainbow: one huge soft sprite hung at the anti-solar
-  // point, far enough out that the island sits under it
-  const bowMat = new THREE.SpriteMaterial({
-    map: rainbowTexture(),
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending, // a rainbow is added light, never shade
-    fog: false,
-  });
-  const bow = new THREE.Sprite(bowMat);
-  bow.scale.set(2600, 1300, 1);
-  bow.visible = false;
+  // the bow itself lives in rainbow.js: a dome of sky that knows its own
+  // angles, watching for the moment a shower pulls off the island
+  const bow = buildRainbow(camera, sky);
 
   const group = new THREE.Group();
   group.name = 'weather';
   group.add(lines);
-  group.add(bow);
+  group.add(bow.mesh);
 
   const W = {
     id: 'sunny',
     spellT: 600,
-    cloud: 0, rain: 0, fog: 0, wind: 1, bowK: 0,
+    cloud: 0, rain: 0, fog: 0, wind: 1,
     groundWet: 0,
     flash: 0, strikeIn: 8, reFlash: 0,
     fallPhase: 0,
@@ -112,12 +104,14 @@ export function buildWeather(camera, audio) {
     W.rain = look.rain;
     W.fog = look.fog;
     W.wind = look.wind;
-    W.bowK = look.rainbow ? 1 : 0;
     W.groundWet = look.rain > 0
       ? Math.min(look.rain, 1) * (0.6 + 0.4 * r())
       : (W.id === 'mist' ? 0.3 : 0);
     W.flash = 0;
     uniforms.uFlash.value = 0;
+    // a sunshower is already wearing its bow when you walk in on it, and
+    // every arrival re-rolls the island's own stream of bows
+    bow.arrive(!!look.rainbow);
     push();
   }
 
@@ -136,7 +130,6 @@ export function buildWeather(camera, audio) {
     W.rain += (look.rain - W.rain) * Math.min(dt * 0.05, 1);
     W.fog += (look.fog - W.fog) * Math.min(dt * 0.03, 1);
     W.wind += (Math.max(look.wind * gust, 0.05) - W.wind) * Math.min(dt * 0.06, 1);
-    W.bowK += ((look.rainbow ? 1 : 0) - W.bowK) * Math.min(dt * 0.05, 1);
 
     // ground soaks fast under rain, dries out over ~2 minutes afterwards
     const soak = Math.min(W.rain, 1);
@@ -166,20 +159,11 @@ export function buildWeather(camera, audio) {
     push();
     if (audio) audio.setRain(Math.min(W.rain, 1));
 
-    // ---- the rainbow rides opposite whichever body lights the sky ----
-    if (W.bowK > 0.01) {
-      const sd = uniforms.uSunDir.value;
-      const az = Math.atan2(-sd.z, -sd.x);
-      bow.position.set(
-        camera.position.x + Math.cos(az) * 2400,
-        camera.position.y + 250,
-        camera.position.z + Math.sin(az) * 2400
-      );
-      bowMat.opacity = 0.62 * W.bowK * (1 - uniforms.uNightF.value) * (1 - W.cloud);
-      bow.visible = bowMat.opacity > 0.01;
-    } else if (bow.visible) {
-      bow.visible = false;
-    }
+    // ---- the bow: up when a shower clears into low sun, and only then ----
+    bow.update(dt, {
+      rain: W.rain, cloud: W.cloud, fog: W.fog, wet: W.groundWet,
+      shower: !!look.rainbow,
+    });
 
     // ---- rain streaks around the camera ----
     const rainK = Math.min(W.rain, 1);
@@ -248,6 +232,14 @@ export function buildWeather(camera, audio) {
     rain(on = true) {
       return setWeather(on ? 'squall' : 'sunny');
     },
+    // debug: hang a bow now (2 for a double). The sun still has to be low
+    // enough to put one above the horizon, and the ground is soaked to match.
+    rainbow(order = 1) {
+      W.groundWet = Math.max(W.groundWet, 0.55);
+      uniforms.uRainWet.value = W.groundWet;
+      return bow.force(order);
+    },
+    bowState: () => bow.state(),
     state: () => ({
       weather: W.id,
       cloud: +W.cloud.toFixed(2),
@@ -255,6 +247,7 @@ export function buildWeather(camera, audio) {
       fog: +W.fog.toFixed(2),
       wind: +W.wind.toFixed(2),
       wet: +W.groundWet.toFixed(2),
+      bow: bow.state().bow,
       spellLeft: Math.round(W.spellT),
     }),
   };

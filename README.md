@@ -102,6 +102,15 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Weather** — every couple of days a squall builds: the sky goes leaden,
   the sea grays and chops up, rain streaks lash the camera, the whole island
   soaks dark and then dries back out. Palms thrash, audio pours.
+- **Rainbows** — when a shower pulls off the island and the sun gets under it,
+  a bow rises opposite the sun, holds a minute or two and leaves with the
+  drying ground. Not a decal: a shader that measures every pixel's angle from
+  the anti-solar point, so the primary lands at 42° with red on the outside,
+  and about one in four hangs the secondary at 51° with its colors reversed
+  and Alexander's band, the strip of sky no light comes back from, dimmed
+  between the two. The circle rides as far below the horizon as the sun rides
+  above it, so bows are a morning and afternoon thing and never happen at
+  noon. A low sun bows red, haze eats it, and terrain cuts it.
 - **Life & air** — gulls that soar, glide down, land, hop about and flush
   (crying off indignantly) when you walk up; ghost crabs that scuttle
   sideways, dodge surges and stitch tiny wave-washed tracks; fish schools
@@ -175,6 +184,10 @@ the island in isolation, each on a lit stage:
   rain), the volcano with its smoke column and night-lit crater (five
   kilometres out, and big enough to look it), a sister island, and the
   sloop.
+- **Weather** — one islet living under each of the eight skies, settled or
+  with the front rolling in, plus a **clearing sky**: the shower passes on a
+  loop and the bow comes up behind it, with a `double bow` pose that holds
+  the secondary and Alexander's band still to be read.
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
@@ -206,6 +219,8 @@ __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.
 __beach.warp(30)                // fast-forward the world clock (30s)
 __beach.tide()                  // { level, rising }
 __beach.rain()                  // summon a squall (rain(false) clears it)
+__beach.rainbow(2)              // hang a bow now (2 asks for the secondary)
+__beach.weather.bowState()      // { bow, secondary, sunElevDeg, possible, ... }
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now

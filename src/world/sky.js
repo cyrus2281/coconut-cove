@@ -521,6 +521,10 @@ export function buildSky(scene, renderer, camera) {
 
   return {
     sun,
+    // The true sun, live. uSunDir hands its slot to the moon after dark, so
+    // anything that needs the real one (rainbow.js needs the point exactly
+    // opposite it) has to ask here.
+    sunDir: _sunDir,
     update,
     attachWater(mat) { waterMat = mat; },
     attachPond(mat) { pondMat = mat; },
