@@ -13,8 +13,10 @@ import { ZONES } from '../world/swash.js';
 // Every track carries the same shape as a creature or prop entry (id, label,
 // section, anims) plus three of its own: `layer` is what solo() listens to,
 // `apply` dresses the stub world for the chosen pose, and `shot` fires a
-// one-shot. A track with no `shot` is a bed and gets a play/stop toggle.
-const track = (o) => ({ section: 'audio', kind: 'audio', anims: [], ...o });
+// one-shot. A track with no `shot` is a bed and gets a play/stop toggle;
+// `track()` builds a bed, `oneShot()` the same thing filed under shots.
+const track = (o) => ({ section: 'beds', kind: 'audio', anims: [], ...o });
+const oneShot = (o) => track({ section: 'shots', ...o });
 
 const POSE_RAIN = [
   { id: 'drizzle', label: 'drizzle' },
@@ -123,14 +125,14 @@ export const AUDIO_TRACKS = [
   }),
 
   // ---------------------------------------------------------- the one-shots
-  track({
+  oneShot({
     id: 'aud-crackle', label: 'fire crackle', layer: 'fx',
     blurb: 'the pops the campfire throws, rescheduled one at a time rather than looped. Denser and louder the harder the fire burns.',
     spec: 'noise burst · highpass 1.8 to 4.4 kHz · 30 to 80 ms decay · next pop in 50 to 350 ms',
     anims: POSE_FIRE,
     apply(s, pose) { s.stand(ZONES[0].az, 3); s.fire(2, pose === 'dying' ? 0.3 : 1); },
   }),
-  track({
+  oneShot({
     id: 'aud-gull', label: 'gull cry', layer: 'fx',
     blurb: 'a two syllable kee-yah, each syllable sliding downward. Cried from wherever the gull actually is, so it pans and thins with distance.',
     spec: 'two sawtooth syllables · 1380 to 920 Hz then 1260 to 800 Hz · bandpass Q 2.4',
@@ -144,7 +146,7 @@ export const AUDIO_TRACKS = [
       audio.gullCry(q.x, q.z);
     },
   }),
-  track({
+  oneShot({
     id: 'aud-chitter', label: 'bat chitter', layer: 'fx',
     blurb: 'one bat in the dusk crowd talking on the wing: a fast run of tiny down-slurred squeaks, very quiet and gone in a blink.',
     spec: 'four to six triangle squeaks · 5.4 to 7.3 kHz sliding down · 26 ms each',
@@ -158,7 +160,7 @@ export const AUDIO_TRACKS = [
       audio.chitter(q.x, q.z);
     },
   }),
-  track({
+  oneShot({
     id: 'aud-parrot', label: 'parrot squawk', layer: 'fx',
     blurb: 'the rasping call that comes down out of the kapok crowns. One to three syllables, each tearing downward, with a hard tremolo buzzing through the tone. You hear these long before you see a parrot, and usually instead of.',
     spec: 'sawtooth 910 to 460 Hz · square-wave rasp 58 to 98 Hz on the gain · bandpass sweep 2000 to 1050 Hz · breath transient per syllable',
@@ -172,7 +174,7 @@ export const AUDIO_TRACKS = [
       audio.parrotSquawk(q.x, q.z);
     },
   }),
-  track({
+  oneShot({
     id: 'aud-thock', label: 'coconut thock', layer: 'fx',
     blurb: 'the hollow knock of a booted coconut. Goes silent past thirty metres.',
     spec: 'sine 210 to 70 Hz · 110 ms exponential decay',
@@ -186,7 +188,7 @@ export const AUDIO_TRACKS = [
       audio.thock(q.x, q.z);
     },
   }),
-  track({
+  oneShot({
     id: 'aud-splash', label: 'splash', layer: 'fx',
     blurb: 'a body meeting the water: a burst of noise sweeping down as it closes over.',
     spec: 'noise burst · bandpass sweep 1400 to 320 Hz · 300 to 550 ms decay',
@@ -197,7 +199,7 @@ export const AUDIO_TRACKS = [
     apply(s) { s.stand(ZONES[0].az, 0); },
     shot(audio, s) { audio.splash(s.pose === 'dive' ? 1 : 0.25); },
   }),
-  track({
+  oneShot({
     id: 'aud-thunder', label: 'thunder', layer: 'fx',
     blurb: 'the thunder off a bolt, held back for as long as the sound takes to get here: distance over 343 m/s. Never one bang, because the channel is kilometres long: the near end cracks first, the rest keeps landing behind it in duller and duller claps, and a low bed rolls on under the lot. A strike in the shallows leads with the crack; one two kilometres out is nothing but roll, arriving six seconds late. Out on the island the delay and the bearing come off where the bolt actually landed.',
     spec: 'crack: highpass 0.7 to 2.2 kHz · thump: sine 70 down to 26 Hz · then 3 to 6 claps, each lowpass ×0.45 on the last · roll: looped noise, lowpass 220 down to 42 Hz over 3.4 to 8.6 s, wobbled by two LFOs · panned to the strike',
@@ -213,7 +215,7 @@ export const AUDIO_TRACKS = [
       audio.thunder(d / 343, 1.25 / (1 + d / 900), q);
     },
   }),
-  track({
+  oneShot({
     id: 'aud-chuff', label: 'dolphin chuff', layer: 'fx',
     blurb: 'the blowhole of a dolphin clearing the surface: the low pop of the flap, then the exhale falling away. It carries a long way over flat water, so the pod is audible from the beach they are porpoising off.',
     spec: 'sine click 215 to 112 Hz · noise at 2.4x through highpass 650 Hz · lowpass sweep 9 kHz to 2.6 kHz · 340 to 440 ms',
@@ -227,7 +229,7 @@ export const AUDIO_TRACKS = [
       audio.chuff(q.x, q.z, 1);
     },
   }),
-  track({
+  oneShot({
     id: 'aud-bubble', label: 'bubble', layer: 'fx',
     blurb: 'one exhaled bubble wobbling up past your mask.',
     spec: 'sine blip curling up about an octave · 100 ms',

@@ -1212,7 +1212,7 @@ export function buildAtlas(player, deps) {
     userSelect: 'none', webkitUserSelect: 'none', touchAction: 'none',
   });
   const setHint = () => {
-    hint.textContent = onTouchUI && onTouchUI() ? 'fold the chart away' : 'tab · fold the chart away';
+    hint.textContent = onTouchUI && onTouchUI() ? 'fold the map away' : 'tab · fold the map away';
   };
   hint.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); close(); }, { passive: false });
   hint.addEventListener('click', (e) => { e.stopPropagation(); close(); });
@@ -1251,7 +1251,7 @@ export function buildAtlas(player, deps) {
       chart, seed: s, size: px, aged: 0.34, typeScale: tk,
       footer: fix
         ? 'surveyed from the summit'
-        : 'no fix yet · stand on the summit and the chart will place you',
+        : 'no fix yet · stand on the summit and the map will place you',
     });
     baseKey = key;
     lastPaintMs = Math.round(performance.now() - t0);

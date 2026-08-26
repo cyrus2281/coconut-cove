@@ -42,11 +42,11 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `W` / `S` | on the swing: lean forward / back to pump the arc up |
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
-| `Tab` / `I` | unfold the island chart, a hand-drawn parchment map of this island (same as the 🗺 button bottom-right; `Tab`, `I` or `esc` folds it away) |
+| `Tab` | unfold the island map, a hand-drawn parchment survey of this island (same as the map button bottom-right; `Tab` or `esc` folds it away) |
 | `P` | **postcard**: compose the view into a framed PNG and download it (same as the 📷 button top-right) |
 | `M` | toggle ocean sound |
 | `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The 🗺 button bottom-right unfolds the island chart (tap the dim, or the pill, to fold it away); the 📷 button top-right takes a postcard |
+| touch | 📱 on-screen joystick + JUMP, drag the world to look (auto-enables on first touch). The stick is a throttle, not a switch: its reach off centre is your gait, from a stroll near the middle to a flat sprint with the knob against the rim (the ring lights up when it gets there). Contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The map button bottom-right unfolds the island map (tap the dim, or the pill, to fold it away); the 📷 button top-right takes a postcard |
 
 ## What's inside
 
@@ -288,7 +288,7 @@ Everything is generated at startup from seeded noise — geometry, textures
   blowhole chuff carrying in from the lane. Now and then the pod cuts the
   corner to meet the sloop, rides the pressure wave off her bow for half a
   lap and peels away. The whole pod is one draw call.
-- **Flying fish** — sprint (`Shift`) along the surface over deep water and a
+- **Flying fish** — sprint (`Shift`, or the stick at the rim) along the surface over deep water and a
   handful of them erupt ahead of you: a leap out of the swell, wing-fins
   snapping open, a flat glide of 10-20 m about a metre over the water, the odd
   tail-tap on a crest to buy another few metres, then a nose-down splash back
@@ -310,7 +310,7 @@ Everything is generated at startup from seeded noise — geometry, textures
   off to the side without disturbing the island you're standing on. `Enter`
   (or a tap) sails you there — and the facts are waiting on the sand. The
   same island always receives the same bottles.
-- **The island chart** — `Tab` (or `I`, or the 🗺 button) unfolds a
+- **The island map** — `Tab` (or the map button) unfolds a
   hand-drawn parchment atlas of the island you are standing on, painted on a
   `<canvas>` from the very data the world was grown from. The coastline *is*
   `shoreRadius()`, laid down as a confident ink line with a hatched surf
@@ -330,14 +330,14 @@ Everything is generated at startup from seeded noise — geometry, textures
   colony's cliff notch, the robber crab's den and the gecko's boulder. The
   dolphin pod (it works whatever bearing the sun is on), the gulls and the
   nesting turtle (she picks her beach on the night) are wanderers, so they
-  are not on the chart. Then a compass rose, a scale bar in round metres, a
+  are not on the map. Then a compass rose, a scale bar in round metres, a
   banner reading `island #2281`, fold creases, paper fibre, age blotches and
   a stained rim. Both the cartouche and the rose are dropped into whichever
   corner has the least coast under them, so nothing important is ever
-  covered. **"You are here"** is earned: a chart is a survey and a survey is
+  covered. **"You are here"** is earned: a map is a survey and a survey is
   taken from the high ground, so the red fix (with your heading) only starts
   appearing once you have stood on the summit — until then the sheet reads
-  *no fix yet · stand on the summit and the chart will place you*, and a new
+  *no fix yet · stand on the summit and the map will place you*, and a new
   island means a new climb. The renderer is a plain `drawAtlas(canvas, opts)`
   with `aged` (0..1) and `torn` style knobs, ready for a future treasure map
   to reuse the same hand (`__beach.atlasSheet({ aged: 1, torn: true })`).
@@ -362,59 +362,80 @@ Everything is generated at startup from seeded noise — geometry, textures
 ## Component viewer
 
 Open <http://localhost:5173/components> for a debug gallery of every piece of
-the island in isolation, each on a lit stage:
+the island in isolation, each on a lit stage. Ninety-three entries, filed by
+where they live rather than by when they were written:
 
-- **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
-  moving house, the last one staged between the shell it is leaving and the
-  one it is moving into), turtles (the nester, the open-water cruiser and a
-  hatchling out of the nest), butterflies, the dusk bat (hawking, or bursting
-  from its roost), all the reef fish, the shark, the dolphin, the ray, the
-  flying fish (wings stowed / snapping open / locked flat for the glide), the
-  moon jelly and the moray, with their poses on buttons
+- **Creatures** — by habitat. The **shore**: gull, ghost crab, hermit crab
+  (amble / tuck in / moving house, the last one staged between the shell it is
+  leaving and the one it is moving into), the gecko on its boulder, and both
+  ends of the turtle's night — the nester (crawl / dig / rest) and a hatchling
+  out of the nest. **Forest & interior**: the parrot flying the same instanced
+  card the canopy sees, the coconut crab (patrolling, working a nut, frozen
+  still), butterflies, and the dusk bat hawking or bursting from its roost.
+  **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
+  **The reef**: all eight reef fish and the moray in its den. **Open water**:
+  the shark, the dolphin, the green turtle and the flying fish (wings stowed /
+  snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
-- **Forest** — the coconut crab (patrolling, working a nut, frozen still)
-  and a parrot flying the same instanced card the canopy sees, crossing,
-  gliding or folded on a perch.
-- **Palms & trees** — a coconut palm, a single frond green or dead, and the
-  grandmother fig with her rope swing. Wind is the pose: still air, breeze,
-  gale, driven through the same `uWindAmp` the grove sways on (the empty
-  swing answers to it too). The fig has a fourth pose, **swinging**: the same
-  pendulum the island rides, pumped by an invisible rider, so you can watch
-  the weighted seat trace its arc.
-- **Undergrowth** — dune grass, pond reeds, seaweed wrack.
-- **Beach** — a kickable coconut (at rest, rolling, afloat), a message in a
-  bottle (stranded, afloat, note open — carrying a real note from a real
-  seed), the four shell species, a starfish, a drift of pebbles, driftwood,
-  a shore boulder, and a sandcastle (fresh, with the tide coming in, or
-  slumped to a lump) whose ruin plays out on the pose button.
-- **Camp** — the walker's cairn, the wrecked hull dug out of its dune, the
-  campfire (blazing / squall / after the rain), the hammock slung between
-  two palms, and footprint decals for a walker, a crab and a turtle.
-- **Coral garden** — brain, staghorn in both morphs, table coral, sea fan,
-  barrel sponge, anemone, urchin, sea star, seagrass, reef boulder, and a
-  giant clam that slams shut on cue.
-- **Water & horizon** — the freshwater pond in its own basin (calm or in the
-  rain), the volcano with its smoke column and night-lit crater (five
-  kilometres out, and big enough to look it) under a clear sky, in a squall,
-  or on a restless night, where it brings its own dark and works the vent the
-  way the island's rare eventful nights do; a sister island, and the sloop.
+- **Flora** — **palms** (a coconut palm, a single frond green or dead),
+  **canopy** (the grandmother fig with her rope swing, kapok, tropical
+  almond), **understory** (banana clump, tree fern, big-leaf shrub) and
+  **ground cover** (dune grass, pond reeds). Wind is the pose: still air,
+  breeze, gale, driven through the same `uWindAmp` the grove sways on (the
+  empty swing answers to it too). The fig has a fourth pose, **swinging**: the
+  same pendulum the island rides, pumped by an invisible rider, so you can
+  watch the weighted seat trace its arc.
+- **Beach** — **on the sand**: a kickable coconut (at rest, rolling, afloat),
+  a message in a bottle (stranded, afloat, note open — carrying a real note
+  from a real seed), a sandcastle whose ruin plays out on the pose button, and
+  footprint decals for a walker, a crab and a turtle. **Drift line**: the four
+  shell species, a starfish, a drift of pebbles, driftwood, a shore boulder
+  and the seaweed wrack the last high tide left. **Castaway camp**: the
+  campfire (blazing / squall / after the rain), the hammock slung between two
+  palms, the walker's cairn and the wrecked hull dug out of its dune.
+- **Coral garden** — **corals**: brain, staghorn in both morphs, table coral,
+  sea fan, barrel sponge. **Sea floor**: anemone, urchin, sea star, seagrass,
+  reef boulder, and a giant clam that slams shut on cue.
+- **Landscape** — the freshwater pond in its own basin (calm or in the rain);
+  and out on the **horizon** the volcano with its smoke column and night-lit
+  crater (five kilometres out, and big enough to look it) under a clear sky,
+  in a squall, or on a restless night, where it brings its own dark and works
+  the vent the way the island's rare eventful nights do; a sister island, and
+  the sloop.
 - **Weather** — all eight skies over one scoop of sand and a ring of sea,
   settled or rolling in. The thunderstorm strikes real forked bolts into its
   four-metre sea, drawn by the island's own channel generator, and a ninth
   entry, **clearing sky**, runs the shower passing on a loop with the bow
   coming up behind it (plus a `double bow` pose that holds the secondary and
   Alexander's band still to be read).
-- **Audio** — the one section with nothing to look at: every track the island
-  synthesizes, on its own. Nine looping beds (both surf beaches, the shore
-  lap, wind, palm rustle, the two halves of the rain, the campfire and the
-  underwater wash) and nine one-shots (fire crackle, gull cry, bat chitter,
-  parrot squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each
-  with a live spectrum, a level meter, and the filter, swell and gain numbers
-  read straight off the running node graph. Here the
-  poses are **where you hear it from**: at the waterline or up the dune, under
-  the crown or a few steps off, blazing or dying down, drizzle or downpour.
-  The layer soloed is the island's own, stood on island #2281 with a stub
-  listener, so a track sounds exactly as it does out there.
+- **Audio** — the one group with nothing to look at: every track the island
+  synthesizes, on its own. Nine **ambience beds** (both surf beaches, the
+  shore lap, wind, palm rustle, the two halves of the rain, the campfire and
+  the underwater wash) and nine **one-shots** (fire crackle, gull cry, bat
+  chitter, parrot squawk, coconut thock, splash, thunder, dolphin chuff,
+  bubble), each with a live spectrum, a level meter, and the filter, swell and
+  gain numbers read straight off the running node graph. Here the poses are
+  **where you hear it from**: at the waterline or up the dune, under the crown
+  or a few steps off, blazing or dying down, drizzle or downpour. The layer
+  soloed is the island's own, stood on island #2281 with a stub listener, so a
+  track sounds exactly as it does out there.
+
+**Finding things.** The search box at the top of the rail filters all 93
+entries as you type, over labels, ids, habitats and aliases: `bird` finds the
+gull and the parrot, `crab` the three crabs, `coral` the whole garden, `tree`
+the palms and the giants, and `btrfly` still lands on the butterfly. Poses are
+searchable too, so `glide` turns up everything that does. Groups collapse (and
+stay collapsed) so a long rail stays walkable.
+
+**Keyboard.** `/` focuses search, `↑`/`↓` step through the list, `↵` loads the
+highlighted hit, `esc` clears. `1`…`9` pick a pose, `r` rerolls, `t`/`w`/`g`
+toggle turntable, wireframe and grid, `n` flips to night, and `?` shows the
+sheet.
+
+**Links.** Whatever you are looking at is in the URL — `#gull`, or
+`#gull:3fa9c1b2` once a reroll has moved off the default seed — so a reload
+comes back to it and a specimen worth arguing about can be pasted to someone
+else. The seed is also printed under the triangle count.
 
 Every entry is built by the island's own code, so what you judge here is
 what grows out there; the props that hunt for a site (fig, campfire, pond)
@@ -422,7 +443,8 @@ bring a patch of real terrain with them, and **reroll** regrows the island
 under them. Plus beach and underwater lighting, night mode, turntable,
 wireframe, and live triangle/fps stats. (`window.__viewer` offers
 `load(id)`, `pose(id)` and `orbit(azimuth, polar, dist)` for scripted
-screenshots, plus `play()`, `stop()` and `track()` for the audio section.)
+screenshots, `items()` and `search(q)` for the rail's own view of the
+catalog, plus `play()`, `stop()` and `track()` for the audio group.)
 
 ## Debug console
 
@@ -481,11 +503,11 @@ __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
 __beach.flyingfish()            // put a school of flying fish up right now
 __beach.flyingfish('boat')      // ...off the sloop's bow instead
-__beach.atlas()                 // unfold the island chart (atlas(false) folds it away);
-                                // answers with what the chart claims, landmark by
+__beach.atlas()                 // unfold the island map (atlas(false) folds it away);
+                                // answers with what the map claims, landmark by
                                 // landmark, in world coordinates — walk to one and check
 __beach.atlasSheet({aged: 1, torn: true})  // paint a one-off sheet with the treasure-map
                                 // knobs and hand back the canvas
-__beach.snap()                  // grab the frame to window.__cap (the unfolded chart
+__beach.snap()                  // grab the frame to window.__cap (the unfolded map
                                 // is composited in, so it catches the atlas too)
 ```

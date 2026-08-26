@@ -12,15 +12,33 @@ import { uniforms } from './core/env.js';
 
 export const EYE = 1.66;
 const EYE_SURF = 0.42;  // eye height above the waterline while surface swimming
-const WALK = 4.3, RUN = 7.6;
+const AMBLE = 1.5, WALK = 4.3, RUN = 7.6;
 export const GRAVITY = 22;
 const JUMP = 6.8;
 const HARD_LAND = 8.5;  // land faster than this and the arrival shows
 const MAX_WADE_DEPTH = 1.25; // walking deeper than this pushes you back
 const SWIM_ON = 1.12;   // water this deep floats you off your feet
 const SWIM_OFF = 0.95;  // wading back in: feet find the ground again
-const SWIM = 2.7, SWIM_FAST = 4.7;
+const PADDLE = 1.3, SWIM = 2.7, SWIM_FAST = 4.7;
 export const SWIM_MAX = 72; // how far past the shoreline the cove lets you swim
+
+// The on-screen stick is a throttle, not a switch: how far the knob sits off
+// centre picks the gait, so an amble, a walk, a jog and a flat sprint are all
+// one thumb's worth of travel and no second button is needed. The last sliver
+// of the ring reads as full deflection, because a thumb jammed into the edge
+// should always sprint even when it lands a pixel short. Keys can't do this
+// (they are on or off), so they keep shift.
+const STICK_DEAD = 0.14, STICK_FULL = 0.94;
+// Where the joystick's ring lights up (touchui.js). Not STICK_FULL: that
+// plateau is only the outer few pixels of travel, so a ring keyed to it would
+// hardly ever come on. This is where the gait reads as a run, ~85% of top
+// speed, which is what the tell is for.
+export const STICK_RUN = 0.8;
+function stickPace(reach, slow, fast) {
+  if (reach <= STICK_DEAD) return 0;
+  const u = Math.min((reach - STICK_DEAD) / (STICK_FULL - STICK_DEAD), 1);
+  return slow + (fast - slow) * u;
+}
 
 // JS mirror of the two dominant Gerstner swells in water.js (W0 + W1) — just
 // enough for the camera to ride the waves while surface swimming. W2/W3 are
@@ -118,12 +136,12 @@ export class Player {
     });
 
     // touch: dragging on the world looks around; movement comes from the
-    // on-screen joystick (touchui.js), which writes touchMove/touchJump
+    // on-screen joystick (touchui.js), which writes touchMove/touchJump. The
+    // stick's length is the pace, so there is no sprint button to read
     this.touchMove = new THREE.Vector2();
     this.touchJump = false;
     this.touchDive = false;
     this.touchLetGo = false; // the LET GO thumb, up while you ride the swing
-    this.touchRun = false; // latched by the on-screen RUN toggle
     const looks = new Map();
     dom.addEventListener('touchstart', (e) => {
       for (const t of e.changedTouches) {
@@ -214,18 +232,22 @@ export class Player {
   _updateSwim(dt, t, ground) {
     const k = this.keys;
     this.swimTime += dt;
-    let fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    let strafe = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    fwd += -this.touchMove.y;
-    strafe += this.touchMove.x;
+    const keyF = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const keyS = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    let fwd = keyF - this.touchMove.y;
+    let strafe = keyS + this.touchMove.x;
+    let reach = Math.min(this.touchMove.length(), 1);
+    let keyed = keyF || keyS;
     let kick = 0;
     if (this.enabled) {
       if (k.has('Space') || this.touchJump) kick += 1;
       if (k.has('KeyC') || k.has('ControlLeft') || this.touchDive) kick -= 1;
-    } else { fwd = 0; strafe = 0; }
+    } else { fwd = 0; strafe = 0; reach = 0; keyed = 0; }
 
-    const fast = k.has('ShiftLeft') || k.has('ShiftRight') || this.touchRun;
-    const spd = fast ? SWIM_FAST : SWIM;
+    // a lazy paddle out to a hard crawl, all in the stick's travel
+    const fast = k.has('ShiftLeft') || k.has('ShiftRight');
+    const spd = Math.max(keyed ? (fast ? SWIM_FAST : SWIM) : 0,
+      stickPace(reach, PADDLE, SWIM_FAST));
 
     // forward follows your gaze once your eyes are under (that's the dive);
     // from the surface an emphatic look-down also takes you under
@@ -238,7 +260,9 @@ export class Player {
       sp * fwd,
       -cy * cp * fwd - sy * strafe
     );
-    if (dir.lengthSq() > 1) dir.normalize();
+    // the pace above already carries the speed, so the stick's reach must not
+    // scale it a second time: this is a heading, nothing more
+    if (dir.lengthSq() > 1e-8) dir.normalize();
 
     const floatY = this.surfaceY + EYE_SURF;
     let tx = dir.x * spd;
@@ -307,18 +331,24 @@ export class Player {
   // ----------------------------------------------------------------- walking
   _updateWalk(dt, t, ground, still) {
     const k = this.keys;
-    let fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    let strafe = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    fwd += -this.touchMove.y;
-    strafe += this.touchMove.x;
-    if (!this.enabled) { fwd = 0; strafe = 0; }
+    const keyF = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const keyS = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    let fwd = keyF - this.touchMove.y;
+    let strafe = keyS + this.touchMove.x;
+    let reach = Math.min(this.touchMove.length(), 1);
+    let keyed = keyF || keyS;
+    if (!this.enabled) { fwd = 0; strafe = 0; reach = 0; keyed = 0; }
 
-    const running = k.has('ShiftLeft') || k.has('ShiftRight') || this.touchRun;
-    const target = running ? RUN : WALK;
+    // whichever input asks for more wins, so resting a thumb on the stick can
+    // never drag a keyboard sprint down to a stroll
+    const running = k.has('ShiftLeft') || k.has('ShiftRight');
+    const target = Math.max(keyed ? (running ? RUN : WALK) : 0,
+      stickPace(reach, AMBLE, RUN));
 
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const dir = new THREE.Vector3(-sy * fwd + cy * strafe, 0, -cy * fwd - sy * strafe);
-    if (dir.lengthSq() > 1) dir.normalize();
+    // a heading only: `target` above is the whole of the speed
+    if (dir.lengthSq() > 1e-8) dir.normalize();
 
     // the mountains are real: climbing slows past ~20° and stalls past ~50°.
     // Only the uphill component is taxed — downhill and contouring stay at

@@ -8,7 +8,7 @@
 // each pill's visibility are set here, since those are data, not style.
 //
 // Rows sit at a fixed height and lift clear of the thumb controls while they
-// are up: the touch offsets clear the RUN toggle and the DIVE button, not
+// are up: the touch offsets clear the DIVE button, the tallest of them, not
 // just the joystick, and a second row stacks above the first. Pointer events
 // only turn on while a pill is visible, so an invisible one can never
 // swallow a tap meant for the world.

@@ -4,6 +4,11 @@
 // from registry.js, everything else from props.js — a few props (the fig,
 // the campfire, the pond) bring a patch of their own ground with them.
 //
+// The rail is a search box over a tree of habitats; catalog.js owns both, and
+// this file only draws what it hands over. What you are looking at lives in
+// the URL hash (#gull, or #gull:seed once you have rerolled), so a specimen
+// survives a reload and can be pasted to someone else.
+//
 // The audio section is the odd one out: those entries have nothing to render,
 // so they swap the stage for a panel and hand off to tracks.js.
 
@@ -12,7 +17,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { uniforms } from '../core/env.js';
 import { mulberry32 } from '../core/rng.js';
 import { uwPatch } from '../world/underwater.js';
-import { REGISTRY } from './registry.js';
+import { ITEMS, TREE, BY_ID, search } from './catalog.js';
 import { audioStudio } from './tracks.js';
 
 const canvas = document.getElementById('stage');
@@ -101,6 +106,8 @@ function updateFloors() {
   seaFloor.visible = !state.ownGround && state.env === 'water';
 }
 
+const DEFAULT_VIEWER_SEED = 2281;
+
 const state = {
   env: 'beach',
   ownGround: false,
@@ -108,7 +115,7 @@ const state = {
   entry: null,
   view: null,     // { object, anims, state, tick, dispose?: fn | disposable[] }
   animId: null,
-  seed: 2281,
+  seed: DEFAULT_VIEWER_SEED,
   turntable: false,
   wireframe: false,
   speed: 1,
@@ -135,7 +142,7 @@ function applyEnv() {
   document.querySelectorAll('#envRow [data-env]').forEach((b) => {
     b.classList.toggle('on', b.dataset.env === state.env);
   });
-  document.getElementById('nightBtn').classList.toggle('on', state.night);
+  nightBtn.classList.toggle('on', state.night);
 }
 
 // A pose can declare it needs night (the volcano's restless night only reads
@@ -256,6 +263,39 @@ function setWireframe(on) {
   });
 }
 
+// ---- deep links ----
+// #gull, or #gull:1f3a9c2b when a reroll has moved off the default seed. A
+// link is the only way to hand someone the exact specimen you are looking at,
+// and it survives the reload you do fifty times while tuning an asset.
+function writeHash() {
+  if (!state.entry) return;
+  const seed = state.seed === DEFAULT_VIEWER_SEED ? '' : ':' + state.seed.toString(16);
+  history.replaceState(null, '', '#' + state.entry.id + seed);
+}
+
+function readHash() {
+  const raw = decodeURIComponent(location.hash.replace(/^#/, ''));
+  if (!raw) return null;
+  const [id, seed] = raw.split(':');
+  const item = BY_ID.get(id);
+  if (!item) return null;
+  const n = seed ? parseInt(seed, 16) : NaN;
+  return { entry: item.entry, seed: Number.isFinite(n) ? n >>> 0 : null };
+}
+
+// replaceState never fires hashchange, so anything arriving here came from
+// outside: a pasted link, the back button, someone editing the bar. The seed
+// counts as part of the address — the same entry on another seed is a
+// different specimen, and reloading it is the whole point of sharing one.
+window.addEventListener('hashchange', () => {
+  const want = readHash();
+  if (!want) return;
+  const seed = want.seed ?? DEFAULT_VIEWER_SEED;
+  if (want.entry === state.entry && seed === state.seed) return;
+  state.seed = seed;
+  loadCreature(want.entry);
+});
+
 function loadCreature(entry, { reseed = false } = {}) {
   // wireframe is a per-material flag: clear it off shared materials first
   for (const m of state.touchedMats) m.wireframe = false;
@@ -279,7 +319,7 @@ function loadCreature(entry, { reseed = false } = {}) {
   if (entry.kind === 'audio') {
     state.animId = audioStudio.enter(entry);
     renderAnimButtons();
-    renderList();
+    syncRail();
     return;
   }
 
@@ -318,29 +358,206 @@ function loadCreature(entry, { reseed = false } = {}) {
   fitStudio(frameObject(view.focus ?? view.object));
 
   renderAnimButtons();
-  renderList();
+  syncRail();
   updateStatsSoon = 0.1;
 }
 
-// ---- UI ----
+// after a load: the rail redraws, the URL catches up, and the newly active
+// button is scrolled into view (it may be off-screen after a jump from search
+// or a deep link). A specimen inside a shut group opens it — a rail that
+// can't show you where you are is worse than one you have to re-shut.
+function syncRail() {
+  shut.delete(BY_ID.get(state.entry.id).group.id);
+  saveShut();
+  renderList();
+  writeHash();
+  revealInRail(rail.buttons.get(state.entry.id));
+}
+
+// ---- the rail ----
+// Two modes on the same element. Empty search: the catalog tree, groups you
+// can shut so a long list stays walkable. Anything typed: a flat ranked list,
+// each hit wearing the group and section it came from, because "urchin" is
+// only useful if you can see it lives on the sea floor.
+
+const railEl = document.getElementById('rail');
 const listEl = document.getElementById('list');
+const searchEl = document.getElementById('search');
+const countEl = document.getElementById('count');
+
+const SHUT_KEY = 'beach.viewer.shutGroups';
+const shut = new Set(readShut());
+function readShut() {
+  try { return JSON.parse(localStorage.getItem(SHUT_KEY)) ?? []; } catch { return []; }
+}
+function saveShut() {
+  try { localStorage.setItem(SHUT_KEY, JSON.stringify([...shut])); } catch { /* private mode */ }
+}
+
+const rail = {
+  query: '',
+  hits: ITEMS.map((item) => ({ item, score: 0 })),  // what search() returned
+  cursor: 0,        // the keyboard cursor, an index into `hits`
+  buttons: new Map(), // entry id -> button, for the ones currently drawn
+};
+
+// the query's terms, marked up inside a label so you can see why it matched
+function highlight(text, terms) {
+  if (!terms.length) return document.createTextNode(text);
+  const frag = document.createDocumentFragment();
+  const low = text.toLowerCase();
+  const spans = [];
+  for (const t of terms) {
+    for (let i = low.indexOf(t); i >= 0; i = low.indexOf(t, i + 1)) spans.push([i, i + t.length]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  let at = 0;
+  for (const [from, to] of spans) {
+    if (from < at) continue;
+    if (from > at) frag.appendChild(document.createTextNode(text.slice(at, from)));
+    const mark = document.createElement('mark');
+    mark.textContent = text.slice(from, to);
+    frag.appendChild(mark);
+    at = to;
+  }
+  if (at < text.length) frag.appendChild(document.createTextNode(text.slice(at)));
+  return frag;
+}
+
+function entryButton(item, { terms = [], where = null } = {}) {
+  const b = document.createElement('button');
+  b.className = 'creature' + (state.entry === item.entry ? ' active' : '');
+  b.appendChild(highlight(item.entry.label, terms));
+  if (where) {
+    const w = document.createElement('span');
+    w.className = 'where';
+    w.textContent = where;
+    b.appendChild(w);
+  }
+  b.addEventListener('click', () => {
+    rail.cursor = rail.hits.findIndex((h) => h.item === item);
+    loadCreature(item.entry);
+  });
+  rail.buttons.set(item.entry.id, b);
+  return b;
+}
+
 function renderList() {
   listEl.innerHTML = '';
-  let section = null;
-  for (const entry of REGISTRY) {
-    if (entry.section !== section) {
-      section = entry.section;
-      const h = document.createElement('div');
-      h.className = 'section';
-      h.textContent = section;
-      listEl.appendChild(h);
+  rail.buttons.clear();
+  const terms = rail.query.toLowerCase().split(/\s+/).filter(Boolean);
+  railEl.classList.toggle('filtering', !!terms.length);
+
+  if (terms.length) {
+    countEl.textContent = rail.hits.length
+      ? `${rail.hits.length} of ${ITEMS.length}`
+      : '';
+    if (!rail.hits.length) {
+      const p = document.createElement('div');
+      p.className = 'empty';
+      p.textContent = `nothing matches “${rail.query}”`;
+      listEl.appendChild(p);
+      return;
     }
-    const b = document.createElement('button');
-    b.className = 'creature' + (state.entry === entry ? ' active' : '');
-    b.textContent = entry.label;
-    b.addEventListener('click', () => loadCreature(entry));
-    listEl.appendChild(b);
+    for (const { item } of rail.hits) {
+      listEl.appendChild(entryButton(item, {
+        terms, where: item.sectionLabel ?? item.group.label,
+      }));
+    }
+    markCursor();
+    return;
   }
+
+  countEl.textContent = `${ITEMS.length} components`;
+  for (const group of TREE) {
+    const h = document.createElement('button');
+    h.className = 'group' + (shut.has(group.id) ? ' shut' : '');
+    h.innerHTML = '<span class="caret">▾</span>';
+    h.appendChild(document.createTextNode(group.label));
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = group.count;
+    h.appendChild(n);
+    h.addEventListener('click', () => {
+      shut.has(group.id) ? shut.delete(group.id) : shut.add(group.id);
+      saveShut();
+      renderList();
+    });
+    listEl.appendChild(h);
+    if (shut.has(group.id)) continue;
+    for (const section of group.sections) {
+      // a group with one unnamed section (weather) needs no sub-header
+      if (section.label) {
+        const sh = document.createElement('div');
+        sh.className = 'section';
+        sh.textContent = section.label;
+        listEl.appendChild(sh);
+      }
+      for (const item of section.items) listEl.appendChild(entryButton(item));
+    }
+  }
+  markCursor();
+}
+
+// Scroll a rail button into view, but only if it isn't already: nudging a
+// list that doesn't need it drags the group header off the top. Measured a
+// frame late, because the first load runs before the flex rail has a height
+// and every button would read as below the fold.
+let revealPending = null;
+function revealInRail(button) {
+  if (!button) return;
+  const first = !revealPending;
+  revealPending = button;
+  if (!first) return;
+  requestAnimationFrame(() => {
+    const target = revealPending;
+    revealPending = null;
+    if (!target.isConnected) return;
+    const b = target.getBoundingClientRect(), l = listEl.getBoundingClientRect();
+    if (b.top < l.top) listEl.scrollTop -= l.top - b.top + 4;
+    else if (b.bottom > l.bottom) listEl.scrollTop += b.bottom - l.bottom + 4;
+  });
+}
+
+// The cursor only shows while searching; out in the tree the loaded specimen
+// is the cursor, so there is never a second highlight to explain.
+function markCursor() {
+  for (const b of rail.buttons.values()) b.classList.remove('cursor');
+  if (!rail.query) return;
+  const hit = rail.hits[rail.cursor];
+  const b = hit && rail.buttons.get(hit.item.entry.id);
+  if (b && state.entry !== hit.item.entry) b.classList.add('cursor');
+  revealInRail(b);
+}
+
+function runSearch(query) {
+  rail.query = query;
+  rail.hits = search(query);
+  // keep the cursor on the loaded entry when it survives the filter
+  const at = rail.hits.findIndex((h) => h.item.entry === state.entry);
+  rail.cursor = at >= 0 ? at : 0;
+  renderList();
+}
+
+searchEl.addEventListener('input', () => runSearch(searchEl.value));
+document.getElementById('searchClear').addEventListener('click', () => {
+  searchEl.value = '';
+  runSearch('');
+  searchEl.focus();
+});
+
+// ↑/↓ walk the list from anywhere; while searching they move the cursor and
+// Enter commits, so you can type, glance, and step without leaving the box.
+function stepCursor(delta) {
+  if (!rail.hits.length) return;
+  if (rail.query) {
+    rail.cursor = (rail.cursor + delta + rail.hits.length) % rail.hits.length;
+    markCursor();
+    return;
+  }
+  const at = rail.hits.findIndex((h) => h.item.entry === state.entry);
+  const next = rail.hits[(at + delta + rail.hits.length) % rail.hits.length];
+  loadCreature(next.item.entry);
 }
 
 const animRow = document.getElementById('animRow');
@@ -372,7 +589,8 @@ document.querySelectorAll('#envRow [data-env]').forEach((b) => {
     applyEnv();
   });
 });
-document.getElementById('nightBtn').addEventListener('click', () => {
+const nightBtn = document.getElementById('nightBtn');
+nightBtn.addEventListener('click', () => {
   state.night = !state.night;
   applyEnv();
 });
@@ -393,7 +611,8 @@ gridBtn.addEventListener('click', () => {
   grid.visible = !grid.visible;
   gridBtn.classList.toggle('on', grid.visible);
 });
-document.getElementById('rerollBtn').addEventListener('click', () => {
+const rerollBtn = document.getElementById('rerollBtn');
+rerollBtn.addEventListener('click', () => {
   if (state.entry) loadCreature(state.entry, { reseed: true });
 });
 const speedEl = document.getElementById('speed');
@@ -403,6 +622,62 @@ speedEl.addEventListener('input', () => {
   speedVal.textContent = state.speed.toFixed(2).replace(/0$/, '') + 'x';
 });
 
+// ---- keyboard ----
+// The viewer is a thing you flick through, so the whole rail is reachable
+// without the mouse: / to search, arrows to step, digits for poses, and the
+// same letters the buttons carry for the studio toggles.
+const keysEl = document.getElementById('keys');
+const keysBtn = document.getElementById('keysBtn');
+function toggleKeys(on = !keysEl.classList.contains('on')) {
+  keysEl.classList.toggle('on', on);
+  keysBtn.classList.toggle('on', on);
+}
+keysBtn.addEventListener('click', () => toggleKeys());
+keysEl.addEventListener('click', () => toggleKeys(false));
+
+window.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const typing = e.target === searchEl;
+  // the speed and volume sliders answer to arrows and digits themselves; only
+  // the search box shares its keys with the rail
+  if (!typing && (e.target.tagName === 'INPUT' || e.target.isContentEditable)) return;
+
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    stepCursor(e.key === 'ArrowDown' ? 1 : -1);
+    return;
+  }
+  if (typing) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const hit = rail.hits[rail.cursor];
+      if (hit) loadCreature(hit.item.entry);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      if (searchEl.value) { searchEl.value = ''; runSearch(''); } else searchEl.blur();
+    }
+    return;
+  }
+  if (e.key === 'Escape') { toggleKeys(false); return; }
+  if (e.key === '/') { e.preventDefault(); searchEl.focus(); searchEl.select(); return; }
+  if (e.key === '?') { toggleKeys(); return; }
+
+  // a digit picks the nth pose off the chip row
+  if (e.key >= '1' && e.key <= '9') {
+    const anims = state.entry?.kind === 'audio' ? state.entry.anims : state.view?.anims;
+    const a = anims?.[+e.key - 1];
+    if (a) {
+      state.animId = a.id;
+      if (state.entry.kind === 'audio') audioStudio.setPose(a.id);
+      else { state.view.state.anim = a.id; applyPoseEnv(); }
+      renderAnimButtons();
+    }
+    return;
+  }
+  const hit = { t: turnBtn, w: wireBtn, g: gridBtn, r: rerollBtn, n: nightBtn }[e.key];
+  if (hit) hit.click();
+});
+
 // ---- stats ----
 const statsEl = document.getElementById('stats');
 let fpsEMA = 60;
@@ -410,7 +685,8 @@ let updateStatsSoon = 0;
 function updateStats() {
   const info = renderer.info.render;
   statsEl.innerHTML = `${Math.round(fpsEMA)} fps · ${info.calls} calls<br/>`
-    + `${info.triangles.toLocaleString()} triangles`;
+    + `${info.triangles.toLocaleString()} triangles<br/>`
+    + `<span class="dim">seed ${state.seed.toString(16)}</span>`;
 }
 
 // ---- frame loop ----
@@ -443,8 +719,10 @@ window.addEventListener('resize', () => {
 });
 
 // ---- go ----
-renderList();
-loadCreature(REGISTRY[0]);
+const opening = readHash();
+if (opening?.seed != null) state.seed = opening.seed;
+runSearch('');
+loadCreature(opening?.entry ?? ITEMS[0].entry);
 
 // debug hooks for tooling/screenshots: pick a creature by id, set a pose,
 // orbit the camera by angles
@@ -457,10 +735,16 @@ window.__viewer = {
     return renderer.domElement.toDataURL('image/jpeg', q);
   },
   load(id) {
-    const entry = REGISTRY.find((e) => e.id === id);
+    const entry = BY_ID.get(id)?.entry;
     if (entry) loadCreature(entry);
     return entry ? entry.label : 'unknown id';
   },
+  // the flat rail order, and the search behind the box, for scripted sweeps
+  items: () => ITEMS.map((it) => ({
+    id: it.entry.id, label: it.entry.label,
+    group: it.group.label, section: it.sectionLabel,
+  })),
+  search: (q) => search(q).map((h) => h.item.entry.id),
   pose(id, settle = true) {
     if (state.entry && state.entry.kind === 'audio') {
       state.animId = id;
