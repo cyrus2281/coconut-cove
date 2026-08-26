@@ -455,8 +455,8 @@ canvas.addEventListener('touchstart', () => {
   if (player.enabled && !touchUI.active) touchUI.show();
 }, { passive: true });
 window.addEventListener('keydown', (e) => {
-  // tab is the chart's key, never the browser's focus ring — including
-  // while the guide or the chart itself is up
+  // tab is the map's key, never the browser's focus ring — including
+  // while the guide or the map itself is up
   if (e.code === 'Tab') e.preventDefault();
   if (guideOpen) {
     // reading the guide: no key reaches the island (auto-repeat included,
@@ -465,14 +465,14 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyH' || e.code === 'Escape') closeGuide();
     return;
   }
-  // the chart is unfolded: it owns the keyboard until it folds away again
+  // the map is unfolded: it owns the keyboard until it folds away again
   if (atlasUI.isOpen()) {
     player.keys.clear();
-    if (e.code === 'Tab' || e.code === 'KeyI' || e.code === 'Escape') atlasUI.close();
+    if (e.code === 'Tab' || e.code === 'Escape') atlasUI.close();
     return;
   }
   if (e.repeat) return; // holding a key is one press, not a stream of them
-  if (e.code === 'Tab' || e.code === 'KeyI') {
+  if (e.code === 'Tab') {
     openAtlas();
   } else if (e.code === 'KeyH') {
     openGuide();

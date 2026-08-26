@@ -198,7 +198,7 @@
     #jumpBtn {
       position: absolute;
       right: calc(28px + env(safe-area-inset-right));
-      /* clear of the chart / sound buttons in the HUD below (top edge 46px) */
+      /* clear of the map / sound buttons in the HUD below (top edge 46px) */
       bottom: calc(56px + env(safe-area-inset-bottom));
       width: 88px; height: 88px; border-radius: 50%;
       font-size: 15px; letter-spacing: 0.12em;
@@ -338,7 +338,9 @@
       -webkit-touch-callout: none; touch-action: none;
     }
     body.touch-ui .promptPill {
-      font-size: 15px; padding: 0 24px; min-height: 46px;
+      /* a real tap target, but the 15px it used to wear read as shouting;
+         44px is still the smallest comfortable thumb target */
+      font-size: 14px; padding: 0 22px; min-height: 44px;
       display: flex; align-items: center;
     }
 
@@ -496,7 +498,7 @@
   </div>
 
   <div id="hud">
-    <button id="chart" class="hidden" title="unfold the island chart (tab)" aria-label="island chart">
+    <button id="chart" class="hidden" title="unfold the island map (tab)" aria-label="island map">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
         <path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/>
@@ -540,19 +542,19 @@
           <dt><b>enter</b></dt><dd>sail to a note's island</dd>
           <dt><b>B</b></dt><dd>hold to build a sandcastle</dd>
           <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
-          <dt><b>tab</b></dt><dd>unfold the island chart (<b>I</b> too)</dd>
+          <dt><b>tab</b></dt><dd>unfold the island map</dd>
           <dt><b>P</b></dt><dd>postcard PNG of the view (the <svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg> button)</dd>
           <dt><b>M</b></dt><dd>toggle world sounds</dd>
           <dt><b>H</b></dt><dd>this guide (the ? button)</dd>
         </dl>
 
         <dl class="guideList tcOnly">
-          <dt><b>joystick</b></dt><dd>move · swim · pump the swing</dd>
+          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9.4"/><circle cx="13.6" cy="13.2" r="3.9" fill="currentColor" stroke="none"/></svg></b></dt><dd>move · swim · pump the swing</dd>
           <dt><b>drag</b></dt><dd>look · underwater, swim where you look</dd>
           <dt><b>RUN</b></dt><dd>latch a sprint on · off</dd>
           <dt><b>JUMP</b></dt><dd>jump · FLOAT up in the water</dd>
           <dt><b><span class="gl">⟳</span></b></dt><dd>new island (top left)</dd>
-          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/><path d="M9 4.2v13.2M15 6.6v13.2"/></svg></b></dt><dd>the island chart (bottom right)</dd>
+          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/><path d="M9 4.2v13.2M15 6.6v13.2"/></svg></b></dt><dd>the island map (bottom right)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg></b></dt><dd>postcard PNG of the view (top right)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.6 6.8a8 8 0 0 1 0 10.4"/></svg></b></dt><dd>toggle world sounds (bottom right)</dd>
         </dl>
