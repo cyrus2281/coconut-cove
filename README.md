@@ -139,6 +139,17 @@ Everything is generated at startup from seeded noise — geometry, textures
   patrolling the shallows that scatter when you wade in; a green sea turtle
   that hauls out on random nights to dig a nest and slip away before dawn;
   a sloop forever rounding the island; drifting clouds.
+- **The boil** — every pit she closes is remembered. Two or three days
+  later, in the minutes around sunset, the sand over it slumps into a
+  dimple and the clutch comes up: 30 to 60 hatchlings breaking out in
+  pulses over a staggered minute, each wandering its own bearing down the
+  fall line to the surf, stitching tracks the size of your thumbnail, then
+  switching to the frenzy stroke at the waterline and swimming out until
+  the shelf drops away. Gulls hear it and come wheel over the nest,
+  dropping into low passes and hauling back up out of them; the menace is
+  real but every hatchling makes the water. It goes off whether or not you
+  ever saw the nest dug, and the whole clutch is one instanced draw call
+  that costs nothing at all on the days nothing is hatching.
 - **The shy ones** — three animals that would rather you hadn't noticed them.
   A blue-violet **coconut crab** the size of a dinner plate dens in the
   closed canopy nearest the palm grove, patrolling on stilt legs and turning
@@ -269,10 +280,12 @@ the island in isolation, each on a lit stage:
 
 - **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
   moving house, the last one staged between the shell it is leaving and the
-  one it is moving into), turtles, butterflies, all the reef fish, the
-  shark, the dolphin, the ray, the flying fish (wings stowed / snapping open
-  / locked flat for the glide), the moon jelly and the moray, with their
-  poses on buttons (fly / fold / crawl / dig / burst / breach / bow ride…).
+  one it is moving into), turtles (the nester, the open-water cruiser and a
+  hatchling out of the nest), butterflies, all the reef fish, the shark, the
+  dolphin, the ray, the flying fish (wings stowed / snapping open / locked
+  flat for the glide), the moon jelly and the moray, with their poses on
+  buttons (fly / fold / crawl / dig / erupt / scramble / burst / breach /
+  bow ride…).
 - **Forest** — the coconut crab (patrolling, working a nut, frozen still)
   and a parrot flying the same instanced card the canopy sees, crossing,
   gliding or folded on a perch.
@@ -331,7 +344,7 @@ __beach.view('overview')        // aerial | beach | waterline | shells | palm | 
 __beach.teleport(x, z, yaw, pitch)
 __beach.info()                  // { calls, tris, fps }
 __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.86 night
-__beach.warp(30)                // fast-forward the world clock (30s)
+__beach.warp(30)                // fast-forward the world clock (30s; a day is 720s)
 __beach.tide()                  // { level, rising }
 __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.weather.set('thunder')  // roll any of the eight skies in now
@@ -347,6 +360,10 @@ __beach.volcano.state()         // tonight's volcano: restless? which night is n
 __beach.volcano.rumble()        // make tonight restless + pulse now (rumble lands ~15s later)
 __beach.volcano.calm()          // settle the mountain back down for tonight
 __beach.turtle.visit()          // invite the sea turtle ashore right now
+__beach.nestview()              // go and watch: her while she is ashore, the nest otherwise
+__beach.turtle.nest()           // where her nest is and which dusk it goes off
+__beach.turtle.hatch()          // bring the clutch up now (digs a nest if she has none)
+__beach.hatchlings.report()     // every nest on the island, and the live boil
 __beach.dolphins.visit()        // summon the dolphin pod ('escort' sends it after the sloop)
 __beach.podview()               // stand on the beach the pod is working, looking out
 __beach.hermit.find()           // stand over a hermit crab on the drift line

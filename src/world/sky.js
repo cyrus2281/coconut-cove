@@ -396,12 +396,13 @@ export function buildSky(scene, renderer, camera) {
   }
 
   // ---- the cycle ----
-  // tod is the hour within the day; dayN counts the days the clock has run
-  // through since the page opened. Nothing in the sky cares which day it is,
-  // but a night has to be nameable for anything scheduled per night (the
-  // volcano's restless nights) to land on the same one every time.
   let tod = START_TOD;
-  let dayN = 0;
+  // Whole days elapsed since arrival. tod wraps, so anything that has to
+  // remember *which* day something happened on (a turtle nest waiting to
+  // hatch, the volcano's calendar of restless nights) reads dayTime()
+  // instead: day + tod, monotonic across every wrap, including the ones a
+  // hammock sleep or a debug warp skips over.
+  let day = 0;
   let waterMat = null, pondMat = null;
   let lastBakeT = -100, lastBakeElev = 999;
   const _sunDir = new THREE.Vector3(), _moonDir = new THREE.Vector3();
@@ -580,9 +581,16 @@ export function buildSky(scene, renderer, camera) {
   bakeEnv(angles(tod).sunElev);
   apply(0);
 
+  // advance the clock by a fraction of a day, carrying whole days into `day`
+  function advance(frac) {
+    const nt = tod + frac;
+    const whole = Math.floor(nt);
+    day += whole;
+    tod = nt - whole;
+  }
+
   function update(dt, t) {
-    tod += dt / DAY_CYCLE_SECONDS;
-    if (tod >= 1) { const whole = Math.floor(tod); dayN += whole; tod -= whole; }
+    advance(dt / DAY_CYCLE_SECONDS);
     for (const c of clouds) {
       c.sprite.position.x += c.speed * dt;
       if (c.sprite.position.x > 2000) c.sprite.position.x = -2000;
@@ -599,9 +607,6 @@ export function buildSky(scene, renderer, camera) {
     setSubmerged,
     setTod(v) { tod = ((v % 1) + 1) % 1; },
     getTod: () => tod,
-    // the clock as one running number, days.hours — what per-night schedules
-    // count with (a sleep through to sunrise crosses a day, and says so)
-    dayTime: () => dayN + tod,
     // The TRUE sun, whichever body happens to be lighting the world:
     // uniforms.uSunDir hands over to the moon around dusk, so anything that
     // cares where the sun actually is (the dolphin pod, which only shows up
@@ -611,12 +616,12 @@ export function buildSky(scene, renderer, camera) {
       const a = angles(tod);
       return { az: a.az, elev: a.sunElev, tod };
     },
-    warp(s) {
-      tod += s / DAY_CYCLE_SECONDS;
-      const whole = Math.floor(tod);
-      dayN += whole;
-      tod -= whole;
-    },
+    // advance(), not a bare modulo: whole days have to reach `day`, or a warp
+    // past midnight silently loses one and dayTime() stops being monotonic
+    warp(s) { advance(s / DAY_CYCLE_SECONDS); },
+    getDay: () => day,
+    // the monotonic clock: whole days plus the current hour, in days
+    dayTime: () => day + tod,
     // Where a sleep in the hammock lands, and how many seconds of clock it
     // takes to get there: doze off in daylight and you wake at midnight,
     // sleep through the dark and you wake with the sun on the horizon.
