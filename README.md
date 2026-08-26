@@ -34,12 +34,13 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `Shift` | run · swim faster |
 | `Space` | jump · float up · let go of the rope swing |
 | `C` | sink down / dive |
-| `E` | lie back in the hammock, again to sleep · sit on the fig's rope swing (any move key gets you up) |
+| `E` | read a stranded message bottle · lie back in the hammock, again to sleep · sit on the fig's rope swing (any move key gets you up) |
+| `Enter` | with a note open: sail to the island that wrote it |
 | `W` / `S` | on the swing: lean forward / back to pump the arc up |
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `M` | toggle ocean sound |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
 
 ## What's inside
 
@@ -101,9 +102,26 @@ Everything is generated at startup from seeded noise — geometry, textures
   surf glowing electric blue-green and trace the retreating swash line on
   the sand; shooting stars streak the dome; a masthead light rounds the
   horizon.
-- **Weather** — every couple of days a squall builds: the sky goes leaden,
-  the sea grays and chops up, rain streaks lash the camera, the whole island
-  soaks dark and then dries back out. Palms thrash, audio pours.
+- **Weather** — eight skies roll on a seeded forecast: clear trade-wind days
+  most of all, but also fresh blows, gray lids, sea mists, drizzle, squalls,
+  thunderstorms and sunshowers trailing a rainbow. When a squall builds the
+  sky goes leaden, the sea grays and chops up, rain streaks lash the camera,
+  and the whole island soaks dark and then dries back out. Palms thrash,
+  audio pours.
+- **Lightning** — thunderstorms throw forked bolts into the sea offshore:
+  a jittered channel folded out of midpoint displacement, two to four
+  branches peeling off its lower reaches, drawn as a screen-facing emissive
+  ribbon (bright core, soft halo) with glow billboards at the impact, and
+  restruck two or three times inside a fifth of a second. Each stroke lights
+  the sky and the island **from the bolt's own bearing**, and the thunder
+  arrives late at 343 m/s. It is never one bang, because the channel is
+  kilometres long: the near end tears first, the rest keeps landing behind
+  it in duller and duller claps, and a low bed rolls on underneath for five
+  to nine seconds. A strike in the shallows cracks almost on the flash; one
+  two kilometres out is nothing but rumble, six seconds late, dimmed by the
+  rain haze the whole way. Rarely, and never while you are standing up
+  there, a bolt goes for the summit cairn instead: a skyline moment from
+  down on the sand.
 - **The volcano's restless nights** — five kilometres out a stratovolcano
   stands smoking on the horizon, its crater backlighting the base of its own
   column after dark. Roughly one night in five to eight it wakes up: the
@@ -147,8 +165,9 @@ Everything is generated at startup from seeded noise — geometry, textures
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
   are, parrots rasping out of the kapok canopy, a dolphin's blowhole chuff
-  from out on the lane, rain overhead, and the volcano's sub-100 Hz rumble
-  arriving from five kilometres off. No audio files.
+  from out on the lane, rain overhead, thunder rolling in from whichever
+  bearing the bolt struck on, and the volcano's sub-100 Hz rumble arriving
+  from five kilometres off. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
   fig with a rideable rope swing, a shipwreck's ribs cresting a dune, and a
@@ -216,8 +235,28 @@ Everything is generated at startup from seeded noise — geometry, textures
   blowhole chuff carrying in from the lane. Now and then the pod cuts the
   corner to meet the sloop, rides the pressure wave off her bow for half a
   lap and peels away. The whole pod is one draw call.
+- **Flying fish** — sprint (`Shift`) along the surface over deep water and a
+  handful of them erupt ahead of you: a leap out of the swell, wing-fins
+  snapping open, a flat glide of 10-20 m about a metre over the water, the odd
+  tail-tap on a crest to buy another few metres, then a nose-down splash back
+  in. Every arc is closed-form and measured against the Gerstner surface, so
+  the school rides the swell exactly. Then a 45-second silence, because the
+  point is that it surprises you. One school, one draw call, none at all
+  between bursts. Now and then a school flushes off the sloop's bow as well,
+  with nobody out there to watch it: the sloop rounds the island hull-down at
+  780 m, well past the swim limit, so that one is the world carrying on
+  without you (`__beach.flyingfish('boat')` if you want to go and look).
 - **The edge of the cove** — you can snorkel the whole reef, but past it a
   firm current turns you back ("you can't swim any further").
+- **Messages in bottles** — every few in-game days a corked glass bottle
+  bobs in on the swell, strands on the drift line of a sandy beach and
+  glints until you find it. `E` unrolls the note: a weathered, canvas-painted
+  page written by *another island* — a real seed, and every line on it is a
+  true fact of that island's geography (its mountains, ponds, cliffs, cay,
+  even the hour you'd arrive), computed by growing the foreign seed's shape
+  off to the side without disturbing the island you're standing on. `Enter`
+  (or a tap) sails you there — and the facts are waiting on the sand. The
+  same island always receives the same bottles.
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
   zones, cay bearing, lagoon, big fig, landmarks, palms, scatter and fauna
   homes. Same seed, same island, every time — and the ⟳ / `R` button pins
@@ -231,7 +270,8 @@ the island in isolation, each on a lit stage:
 - **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
   moving house, the last one staged between the shell it is leaving and the
   one it is moving into), turtles, butterflies, all the reef fish, the
-  shark, the dolphin, the ray, the moon jelly and the moray, with their
+  shark, the dolphin, the ray, the flying fish (wings stowed / snapping open
+  / locked flat for the glide), the moon jelly and the moray, with their
   poses on buttons (fly / fold / crawl / dig / burst / breach / bow ride…).
 - **Forest** — the coconut crab (patrolling, working a nut, frozen still)
   and a parrot flying the same instanced card the canopy sees, crossing,
@@ -243,10 +283,11 @@ the island in isolation, each on a lit stage:
   pendulum the island rides, pumped by an invisible rider, so you can watch
   the weighted seat trace its arc.
 - **Undergrowth** — dune grass, pond reeds, seaweed wrack.
-- **Beach** — a kickable coconut (at rest, rolling, afloat), the four shell
-  species, a starfish, a drift of pebbles, driftwood, a shore boulder, and a
-  sandcastle (fresh, with the tide coming in, or slumped to a lump) whose
-  ruin plays out on the pose button.
+- **Beach** — a kickable coconut (at rest, rolling, afloat), a message in a
+  bottle (stranded, afloat, note open — carrying a real note from a real
+  seed), the four shell species, a starfish, a drift of pebbles, driftwood,
+  a shore boulder, and a sandcastle (fresh, with the tide coming in, or
+  slumped to a lump) whose ruin plays out on the pose button.
 - **Camp** — the walker's cairn, the wrecked hull dug out of its dune, the
   campfire (blazing / squall / after the rain), the hammock slung between
   two palms, and footprint decals for a walker, a crab and a turtle.
@@ -258,13 +299,16 @@ the island in isolation, each on a lit stage:
   kilometres out, and big enough to look it) under a clear sky, in a squall,
   or on a restless night, where it brings its own dark and works the vent the
   way the island's rare eventful nights do; a sister island, and the sloop.
+- **Weather** — all eight skies over one scoop of sand and a ring of sea,
+  settled or rolling in. The thunderstorm strikes real forked bolts into its
+  four-metre sea, drawn by the island's own channel generator.
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
   underwater wash) and eight one-shots (fire crackle, gull cry, parrot
   squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each with
-  a live spectrum, a level meter, and the filter,
-  swell and gain numbers read straight off the running node graph. Here the
+  a live spectrum, a level meter, and the filter, swell and gain numbers
+  read straight off the running node graph. Here the
   poses are **where you hear it from**: at the waterline or up the dune, under
   the crown or a few steps off, blazing or dying down, drizzle or downpour.
   The layer soloed is the island's own, stood on island #2281 with a stub
@@ -290,7 +334,14 @@ __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.
 __beach.warp(30)                // fast-forward the world clock (30s)
 __beach.tide()                  // { level, rising }
 __beach.rain()                  // summon a squall (rain(false) clears it)
+__beach.weather.set('thunder')  // roll any of the eight skies in now
+__beach.bolt()                  // strike now: bolt(az) aims it out to sea on a
+                                // bearing, bolt('cairn') sends it at the summit
+__beach.weather.bolts()         // { live, where, dist, delay, flash, restrikes }
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
+__beach.bottle()                // strand the next message bottle now (bottle(4521) for a specific sender)
+__beach.note(4521)              // the exact lines island #4521 writes in its notes
+__beach.islandFacts(4521)       // any island's true geography, without leaving this one
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.volcano.state()         // tonight's volcano: restless? which night is next?
 __beach.volcano.rumble()        // make tonight restless + pulse now (rumble lands ~15s later)
@@ -314,4 +365,6 @@ __beach.parrotroost()           // stand under the parrots and send them across
 __beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
+__beach.flyingfish()            // put a school of flying fish up right now
+__beach.flyingfish('boat')      // ...off the sloop's bow instead
 ```

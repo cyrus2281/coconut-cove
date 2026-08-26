@@ -9,8 +9,8 @@ import {
 import { mulberry32 } from './core/rng.js';
 import {
   buildTerrain, bakeMaps, islandHeight, shoreRadius, reseedIsland, lagoonInfo,
-  summitPos, peaks, primaryGap, beachAz, coastInfo, biomeAt, shoreRange,
-  trailInfo, trailQuery,
+  lagoonsInfo, summitPos, peaks, primaryGap, beachAz, coastInfo, biomeAt,
+  shoreRange, trailInfo, trailQuery, cayCenter,
 } from './world/island.js';
 import { buildPond } from './world/pond.js';
 import { buildFig } from './world/fig.js';
@@ -19,6 +19,7 @@ import { buildCampfire } from './world/campfire.js';
 import { buildFireflies } from './world/fireflies.js';
 import { buildButterflies } from './world/butterflies.js';
 import { buildCoconuts } from './world/coconuts.js';
+import { buildBottles, islandFacts, composeNote } from './world/bottles.js';
 import { buildHammock } from './world/hammock.js';
 import { rideSwing } from './world/swing.js';
 import { reseedSwash } from './world/swash.js';
@@ -37,6 +38,7 @@ import { buildGeckos } from './world/gecko.js';
 import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
+import { buildFlyingFish } from './world/flyingfish.js';
 import { buildDolphins } from './world/dolphins.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildWeather } from './world/weather.js';
@@ -139,6 +141,8 @@ function buildWorldNow() {
   scene.add(butterflies.group);
   const coconuts = buildCoconuts(player, palms.trees, audio);
   scene.add(coconuts.group);
+  const bottles = buildBottles(player);
+  scene.add(bottles.group);
   const hammock = buildHammock(player, palms.trees, camera, () => sleepFx.sleep());
   scene.add(hammock.group);
   const crabs = buildCrabs(player, footprints);
@@ -154,6 +158,8 @@ function buildWorldNow() {
   scene.add(hermits.group);
   const fish = buildFish(player);
   scene.add(fish.group);
+  const flyingfish = buildFlyingFish(player, audio);
+  scene.add(flyingfish.group);
   const reef = buildReef();
   scene.add(reef.group);
   const sealife = buildSealife(player, reef);
@@ -189,9 +195,9 @@ function buildWorldNow() {
   console.info(`[cove] island #${getSeed()} grown in ${buildMs}ms`);
   return {
     terrain, maps, ocean, pond, horizon, palms, fig, swing, forest, scatterG,
-    campfire, fireflies, butterflies, coconuts, hammock, crabs, coconutCrab,
-    parrots, gecko, hermits, fish, birds, turtles, reef, sealife, dolphins,
-    buildMs,
+    campfire, fireflies, butterflies, coconuts, bottles, hammock, crabs,
+    coconutCrab, parrots, gecko, hermits, fish, flyingfish, birds, turtles,
+    reef, sealife, dolphins, buildMs,
   };
 }
 
@@ -238,9 +244,9 @@ function rebuildWorld() {
       world.terrain, world.ocean.group, world.pond.group, world.horizon.group,
       world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
       world.fireflies.group, world.butterflies.group, world.coconuts.group,
-      world.hammock.group, world.crabs.group, world.coconutCrab.group,
-      world.parrots.group, world.gecko.group, world.hermits.group,
-      world.fish.group,
+      world.bottles.group, world.hammock.group, world.crabs.group,
+      world.coconutCrab.group, world.parrots.group, world.gecko.group,
+      world.hermits.group, world.fish.group, world.flyingfish.group,
       world.birds.group, world.turtles.group, world.reef.group,
       world.sealife.group, world.dolphins.group,
     ]) {
@@ -250,6 +256,7 @@ function rebuildWorld() {
     world.maps.heightTex.dispose();
     world.maps.biomeTex.dispose();
     if (world.hammock.dispose) world.hammock.dispose(); // DOM hint + listeners
+    world.bottles.dispose(); // note overlay + prompt pill + key listener
     world.swing.dispose();
     if (player.resting) player.resting = false;
     footprints.clear();
@@ -267,6 +274,10 @@ scene.add(boat.group);
 
 const weather = buildWeather(camera, audio);
 scene.add(weather.group);
+// the lightning flash light sits in the scene, not in the weather group: that
+// group blinks off when your head goes under, and a light coming and going
+// would recompile every material in the world
+scene.add(weather.flashLight);
 // the volcano's own director: which nights it goes restless, the flare
 // pulses on those nights, the rumble each one sends across the water, and
 // the ash that reddens the following dusk
@@ -333,8 +344,10 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyR' && player.enabled) {
     regenerateIsland();
   } else if (e.code === 'KeyE') {
-    // whichever you're standing at: the hammock answers first, and says so
-    if (!(world.hammock.tryToggle && world.hammock.tryToggle())) {
+    // whichever you're standing at: a stranded bottle outranks the hammock
+    // (you can only be next to both for a step or two), then the swing
+    if (!world.bottles.tryInteract()
+      && !(world.hammock.tryToggle && world.hammock.tryToggle())) {
       world.swing.tryToggle && world.swing.tryToggle();
     }
   }
@@ -387,6 +400,7 @@ function stepFrame(dt, render = true) {
   world.fireflies.update(t, dt);
   world.butterflies.update(t, dt);
   world.coconuts.update(t, dt);
+  world.bottles.update(t, dt);
   world.coconutCrab.update(t, dt); // after the nuts: it turns one where it lies
   world.parrots.update(t, dt);
   world.gecko.update(t, dt);
@@ -397,6 +411,7 @@ function stepFrame(dt, render = true) {
   boat.update(t);
   world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.fish.update(t, dt);
+  world.flyingfish.update(t, dt);
   world.turtles.update(t, dt);
   weather.update(t, dt);
   audio.update(t);
@@ -485,6 +500,7 @@ window.__beach = {
   get gecko() { return world.gecko; },
   get hermits() { return world.hermits; },
   get fish() { return world.fish; },
+  get flyers() { return world.flyingfish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
   get dolphins() { return world.dolphins; },
@@ -493,6 +509,7 @@ window.__beach = {
   get fireflies() { return world.fireflies; },
   get butterflies() { return world.butterflies; },
   get coconuts() { return world.coconuts; },
+  get bottles() { return world.bottles; },
   get hammock() { return world.hammock; },
   get ropeSwing() { return world.swing; }, // the live ride (swing() boards it)
   sandcastles,
@@ -540,6 +557,8 @@ window.__beach = {
     rising: Math.sin(uniforms.uTideAng.value) < 0,
   }),
   lagoon: () => lagoonInfo(),
+  lagoons: () => lagoonsInfo(),
+  cay: () => cayCenter(),
   // stand by one of the campfires: 'beach' or 'summit'
   campview(where = 'beach', bearing = 0.8, dist = 3.2) {
     const f = world.campfire.fire(where);
@@ -629,6 +648,15 @@ window.__beach = {
     return { center: [+L.x.toFixed(1), +L.z.toFixed(1)], level: +L.level.toFixed(2) };
   },
   rain: (on = true) => weather.rain(on),
+  // put a bolt in the sky right now: pass an azimuth (rad) to aim it out to
+  // sea on a bearing you can see, 'cairn' to send it at the summit, or nothing
+  // and let it roll its own site
+  bolt: (aim) => weather.bolt(aim),
+  // strand the next scheduled message bottle right now (bottle(1234) for a
+  // note from a specific island), and read any island's true facts
+  bottle: (seed) => world.bottles.strandNow(seed),
+  islandFacts: (seed) => islandFacts(seed === undefined ? getSeed() : seed),
+  note: (seed) => composeNote(seed), // the exact lines island #seed writes
   // float at the surface over the nth coral garden, looking down at it
   snorkel(n = 0) {
     const cl = world.reef.clusters[n % world.reef.clusters.length];
@@ -659,6 +687,10 @@ window.__beach = {
     player.pitch = -0.12;
     return { cluster: [+cl.x.toFixed(1), +cl.z.toFixed(1)], depth: +(-cl.h).toFixed(1) };
   },
+  // put a school of flying fish up right now ('boat' flushes one off the
+  // sloop's bow instead). __beach.flyers.ready() reports what the trigger
+  // itself can see: armed, airborne, seconds of cooldown left.
+  flyingfish(where) { return world.flyingfish.force(where); },
   snap() { window.__snapReq = true; }, // grab the next rendered frame to window.__cap
   // world-invariant audits: audit() for this island, auditMany([seeds]) to
   // sweep several (regrows each, then restores the current island)

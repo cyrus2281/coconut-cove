@@ -19,6 +19,7 @@ import { buildFig } from '../world/fig.js';
 import { swingMotion } from '../world/swing.js';
 import { buildForestPlant } from '../world/forest.js';
 import { nutMesh } from '../world/coconuts.js';
+import { bottleMesh, paintNote } from '../world/bottles.js';
 import { hammockRig } from '../world/hammock.js';
 import { buildCampfire } from '../world/campfire.js';
 import { buildBoat } from '../world/boat.js';
@@ -370,6 +371,53 @@ export const PROPS = [
             mesh.rotation.x = Math.sin(t * 1.1 + 1) * 0.12;
           } else {
             mesh.position.y = r * 0.8;
+          }
+        },
+      };
+    },
+  },
+
+  {
+    id: 'bottle', label: 'message in a bottle', section: 'beach', env: 'beach',
+    build(rand) {
+      const group = new THREE.Group();
+      const { group: bottle, R } = bottleMesh(rand);
+      bottle.rotation.order = 'YXZ';
+      group.add(bottle);
+      // the note it carries is a REAL island's: the same painted canvas the
+      // beach overlay shows, from a seed this specimen rolled for itself
+      const sender = 1 + Math.floor(rand() * 99999);
+      const tex = new THREE.CanvasTexture(paintNote(sender));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const paper = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.36, 0.475),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+      );
+      paper.position.set(0.33, 0.27, -0.14);
+      paper.rotation.y = 1.2; // face the studio's default camera bearing
+      paper.visible = false;
+      group.add(paper);
+      const state = { anim: 'stranded' };
+      return {
+        object: group,
+        anims: [
+          { id: 'stranded', label: 'stranded' },
+          { id: 'afloat', label: 'afloat' },
+          { id: 'open', label: 'note open' },
+        ],
+        state,
+        tick(t, dt) {
+          paper.visible = state.anim === 'open';
+          if (state.anim === 'afloat') {
+            // lying on the swell, nosing around like the real arrivals do
+            bottle.position.y = R * 0.6 + Math.sin(t * 1.3) * 0.03;
+            bottle.rotation.y += dt * 0.25;
+            bottle.rotation.x = Math.sin(t * 1.3 + 1) * 0.16;
+            bottle.rotation.z = Math.PI / 2 * 0.9;
+          } else {
+            bottle.position.y = R;
+            bottle.rotation.x = 0;
+            bottle.rotation.z = Math.PI / 2 * 0.985;
           }
         },
       };
