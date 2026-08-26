@@ -34,12 +34,13 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `Shift` | run · swim faster |
 | `Space` | jump · float up · let go of the rope swing |
 | `C` | sink down / dive |
-| `E` | lie back in the hammock, again to sleep · sit on the fig's rope swing (any move key gets you up) |
+| `E` | read a stranded message bottle · lie back in the hammock, again to sleep · sit on the fig's rope swing (any move key gets you up) |
+| `Enter` | with a note open: sail to the island that wrote it |
 | `W` / `S` | on the swing: lean forward / back to pump the arc up |
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `M` | toggle ocean sound |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
 
 ## What's inside
 
@@ -212,6 +213,15 @@ Everything is generated at startup from seeded noise — geometry, textures
   lap and peels away. The whole pod is one draw call.
 - **The edge of the cove** — you can snorkel the whole reef, but past it a
   firm current turns you back ("you can't swim any further").
+- **Messages in bottles** — every few in-game days a corked glass bottle
+  bobs in on the swell, strands on the drift line of a sandy beach and
+  glints until you find it. `E` unrolls the note: a weathered, canvas-painted
+  page written by *another island* — a real seed, and every line on it is a
+  true fact of that island's geography (its mountains, ponds, cliffs, cay,
+  even the hour you'd arrive), computed by growing the foreign seed's shape
+  off to the side without disturbing the island you're standing on. `Enter`
+  (or a tap) sails you there — and the facts are waiting on the sand. The
+  same island always receives the same bottles.
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
   zones, cay bearing, lagoon, big fig, landmarks, palms, scatter and fauna
   homes. Same seed, same island, every time — and the ⟳ / `R` button pins
@@ -238,10 +248,11 @@ the island in isolation, each on a lit stage:
   pendulum the island rides, pumped by an invisible rider, so you can watch
   the weighted seat trace its arc.
 - **Undergrowth** — dune grass, pond reeds, seaweed wrack.
-- **Beach** — a kickable coconut (at rest, rolling, afloat), the four shell
-  species, a starfish, a drift of pebbles, driftwood, a shore boulder, and a
-  sandcastle (fresh, with the tide coming in, or slumped to a lump) whose
-  ruin plays out on the pose button.
+- **Beach** — a kickable coconut (at rest, rolling, afloat), a message in a
+  bottle (stranded, afloat, note open — carrying a real note from a real
+  seed), the four shell species, a starfish, a drift of pebbles, driftwood,
+  a shore boulder, and a sandcastle (fresh, with the tide coming in, or
+  slumped to a lump) whose ruin plays out on the pose button.
 - **Camp** — the walker's cairn, the wrecked hull dug out of its dune, the
   campfire (blazing / squall / after the rain), the hammock slung between
   two palms, and footprint decals for a walker, a crab and a turtle.
@@ -285,6 +296,9 @@ __beach.warp(30)                // fast-forward the world clock (30s)
 __beach.tide()                  // { level, rising }
 __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
+__beach.bottle()                // strand the next message bottle now (bottle(4521) for a specific sender)
+__beach.note(4521)              // the exact lines island #4521 writes in its notes
+__beach.islandFacts(4521)       // any island's true geography, without leaving this one
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now
 __beach.bats()                  // force the bat colony's roost-burst right now
