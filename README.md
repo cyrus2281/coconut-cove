@@ -142,13 +142,16 @@ Everything is generated at startup from seeded noise — geometry, textures
   restruck two or three times inside a fifth of a second. Each stroke lights
   the sky and the island **from the bolt's own bearing**, and the thunder
   arrives late at 343 m/s. It is never one bang, because the channel is
-  kilometres long: the near end tears first, the rest keeps landing behind
-  it in duller and duller claps, and a low bed rolls on underneath for five
-  to nine seconds. A strike in the shallows cracks almost on the flash; one
-  two kilometres out is nothing but rumble, six seconds late, dimmed by the
-  rain haze the whole way. Rarely, and never while you are standing up
-  there, a bolt goes for the summit cairn instead: a skyline moment from
-  down on the sand.
+  kilometres long: the near end tears first as a shock front with the branch
+  discharges sizzling around it, the rest keeps landing behind it in duller
+  and duller sub-claps, and a random-walk rumble sags on underneath for five
+  to eleven seconds, sinking toward 60 Hz. Two things carry the distance: an
+  air lowpass, because the atmosphere eats treble far faster than bass, and a
+  convolved sky that smears the whole strike off cloud and terrain. A strike
+  in the shallows cracks almost on the flash; one two kilometres out is
+  nothing but rumble, six seconds late, dimmed by the rain haze the whole
+  way. Rarely, and never while you are standing up there, a bolt goes for the
+  summit cairn instead: a skyline moment from down on the sand.
 - **Rainbows** — when a shower pulls off the island and the sun gets under it,
   a bow rises opposite the sun, holds a minute or two and leaves with the
   drying ground. Not a decal: a shader that measures every pixel's angle from

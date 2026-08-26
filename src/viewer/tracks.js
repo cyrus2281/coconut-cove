@@ -201,8 +201,8 @@ export const AUDIO_TRACKS = [
   }),
   oneShot({
     id: 'aud-thunder', label: 'thunder', layer: 'fx',
-    blurb: 'the thunder off a bolt, held back for as long as the sound takes to get here: distance over 343 m/s. Never one bang, because the channel is kilometres long: the near end cracks first, the rest keeps landing behind it in duller and duller claps, and a low bed rolls on under the lot. A strike in the shallows leads with the crack; one two kilometres out is nothing but roll, arriving six seconds late. Out on the island the delay and the bearing come off where the bolt actually landed.',
-    spec: 'crack: highpass 0.7 to 2.2 kHz · thump: sine 70 down to 26 Hz · then 3 to 6 claps, each lowpass ×0.45 on the last · roll: looped noise, lowpass 220 down to 42 Hz over 3.4 to 8.6 s, wobbled by two LFOs · panned to the strike',
+    blurb: 'the thunder off a bolt, held back for as long as the sound takes to get here: distance over 343 m/s. Never one bang, because the channel is kilometres long: the near end tears first as a shock front with the branch discharges sizzling around it, the rest keeps landing behind it in duller sub-claps, and a rumble walks on underneath, sinking toward 60 Hz. Distance is carried by two things: an air lowpass, since the atmosphere eats treble far faster than bass, and a convolved sky smearing the strike off cloud and terrain. A strike in the shallows leads with the crack; one two kilometres out is nothing but roll, arriving six seconds late. Out on the island the delay and the bearing come off where the bolt actually landed.',
+    spec: 'front: white noise, bandpass 4.7 down to 0.7 kHz · 5 to 20 branch sparks, bandpass 1.1 to 7.2 kHz, 4 to 32 ms apiece · boom: brown noise, lowpass 720 down to 90 Hz over a 44 to 70 Hz peak · 4 to 8 sub-claps stepping down and apart · tail: brown noise on a random-walk envelope, lowpass to 62 Hz over 4.5 to 11 s · all of it through a 4.5 s convolved sky, an air lowpass set by distance, and a tanh ceiling · panned to the strike',
     anims: [
       { id: 'close', label: 'in the shallows' },
       { id: 'far', label: 'two km out' },
