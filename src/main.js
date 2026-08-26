@@ -308,6 +308,45 @@ function regenerateIsland() {
 }
 regenBtn.addEventListener('click', regenerateIsland);
 
+// The ? button (or H) opens the full controls guide. Only four bindings ride
+// on the title screen; the rest live in here. While it's up it hands the
+// mouse back and parks the player, the way an open message note does, so
+// nothing wanders off the beach while you read.
+const helpBtn = document.getElementById('help');
+const guideEl = document.getElementById('guide');
+const guideCloseBtn = document.getElementById('guideClose');
+let guideOpen = false;
+let guideWasEnabled = false; // the title screen hasn't enabled the player yet
+let guideHadLock = false;
+
+function openGuide() {
+  // eyes shut in the hammock, or a note already open: not now
+  if (guideOpen || sleepFx.sleeping() || world.bottles.noteOpen) return;
+  guideOpen = true;
+  guideEl.classList.add('show');
+  helpBtn.blur(); // else the next Space (jump) re-clicks it
+  guideHadLock = document.pointerLockElement != null;
+  if (guideHadLock && document.exitPointerLock) document.exitPointerLock();
+  guideWasEnabled = player.enabled;
+  player.enabled = false;
+  player.keys.clear(); // a key held as it opened must not keep you moving
+}
+
+function closeGuide() {
+  if (!guideOpen) return;
+  guideOpen = false;
+  guideEl.classList.remove('show');
+  guideCloseBtn.blur();
+  player.keys.clear();
+  player.enabled = guideWasEnabled;
+  if (guideHadLock && !touchUI.active) player.requestLock();
+}
+
+helpBtn.addEventListener('click', () => openGuide());
+guideCloseBtn.addEventListener('click', () => closeGuide());
+// a click on the dim around the card folds it away too (a tap, on a phone)
+guideEl.addEventListener('click', (e) => { if (e.target === guideEl) closeGuide(); });
+
 function enterWorld(withTouch = false) {
   overlay.classList.add('hidden');
   regenBtn.classList.remove('hidden');
@@ -330,8 +369,17 @@ canvas.addEventListener('touchstart', () => {
   if (player.enabled && !touchUI.active) touchUI.show();
 }, { passive: true });
 window.addEventListener('keydown', (e) => {
+  if (guideOpen) {
+    // reading the guide: no key reaches the island (auto-repeat included,
+    // so a key held down through the whole read still moves nothing)
+    player.keys.clear();
+    if (e.code === 'KeyH' || e.code === 'Escape') closeGuide();
+    return;
+  }
   if (e.repeat) return; // holding a key is one press, not a stream of them
-  if (e.code === 'KeyM') {
+  if (e.code === 'KeyH') {
+    openGuide();
+  } else if (e.code === 'KeyM') {
     audio.setMuted(!audio.muted);
     muteBtn.classList.toggle('muted', audio.muted);
   } else if (e.code === 'KeyR' && player.enabled) {
