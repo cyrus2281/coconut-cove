@@ -41,13 +41,20 @@ export function writeSeedParam(s) {
   window.history.replaceState(null, '', url);
 }
 
-// FNV/xxhash-flavored mix of the master seed and a domain name
-export function subSeed(name) {
-  let h = (master ^ 0x9e3779b9) >>> 0;
+// FNV/xxhash-flavored mix of a seed and a domain name. subSeedOf() takes the
+// seed explicitly so tooling can derive ANOTHER island's streams (message
+// bottles peek at the islands their notes come from) without touching the
+// live master; subSeed() is the everyday form bound to it.
+export function subSeedOf(seed, name) {
+  let h = ((seed >>> 0) ^ 0x9e3779b9) >>> 0;
   for (let i = 0; i < name.length; i++) {
     h = Math.imul(h ^ name.charCodeAt(i), 2246822519) >>> 0;
     h = ((h << 13) | (h >>> 19)) >>> 0;
   }
   h = Math.imul(h ^ (h >>> 16), 2654435761) >>> 0;
   return (h ^ (h >>> 13)) >>> 0;
+}
+
+export function subSeed(name) {
+  return subSeedOf(master, name);
 }
