@@ -41,10 +41,11 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `W` / `S` | on the swing: lean forward / back to pump the arc up |
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
+| `Tab` / `I` | unfold the island chart, a hand-drawn parchment map of this island (same as the 🗺 button bottom-right; `Tab`, `I` or `esc` folds it away) |
 | `P` | **postcard**: compose the view into a framed PNG and download it (same as the 📷 button top-right) |
 | `M` | toggle ocean sound |
 | `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The 📷 button top-right takes a postcard |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The 🗺 button bottom-right unfolds the island chart (tap the dim, or the pill, to fold it away); the 📷 button top-right takes a postcard |
 
 ## What's inside
 
@@ -287,6 +288,37 @@ Everything is generated at startup from seeded noise — geometry, textures
   off to the side without disturbing the island you're standing on. `Enter`
   (or a tap) sails you there — and the facts are waiting on the sand. The
   same island always receives the same bottles.
+- **The island chart** — `Tab` (or `I`, or the 🗺 button) unfolds a
+  hand-drawn parchment atlas of the island you are standing on, painted on a
+  `<canvas>` from the very data the world was grown from. The coastline *is*
+  `shoreRadius()`, laid down as a confident ink line with a hatched surf
+  fringe outside the sand and the standard comb of hachures inside the sea
+  cliffs. The contour lines are marching squares run over the height map
+  baked at startup (one every 5 m, an index line every 25 m, thinning out
+  where the ground gets too steep to carry them). The muted watercolour
+  washes — sand, forest, rock, open meadow, and a paler turquoise over the
+  shelf than over the drop-off — are the same biome mask the ground shader
+  blends by, so the map and the island can never disagree. The footpath is
+  the real trail polyline as a dotted ink path; the fig, the two camps, the
+  cairn, the wreck's ribs, the reef, the ponds, the cay, the clifftop
+  lookout and the trailhead each get a tiny ink glyph on their true world
+  position, and anything that would be drawn on top of something else steps
+  aside and keeps a hairline back to where it really is. Animals appear only
+  where the seed actually fixes a home: the parrots' kapok roost, the bat
+  colony's cliff notch, the robber crab's den and the gecko's boulder. The
+  dolphin pod (it works whatever bearing the sun is on), the gulls and the
+  nesting turtle (she picks her beach on the night) are wanderers, so they
+  are not on the chart. Then a compass rose, a scale bar in round metres, a
+  banner reading `island #2281`, fold creases, paper fibre, age blotches and
+  a stained rim. Both the cartouche and the rose are dropped into whichever
+  corner has the least coast under them, so nothing important is ever
+  covered. **"You are here"** is earned: a chart is a survey and a survey is
+  taken from the high ground, so the red fix (with your heading) only starts
+  appearing once you have stood on the summit — until then the sheet reads
+  *no fix yet · stand on the summit and the chart will place you*, and a new
+  island means a new climb. The renderer is a plain `drawAtlas(canvas, opts)`
+  with `aged` (0..1) and `torn` style knobs, ready for a future treasure map
+  to reuse the same hand (`__beach.atlasSheet({ aged: 1, torn: true })`).
 - **Postcards** — `P` (or the 📷 button) turns whatever you are looking at
   into a real postcard. The frame is re-rendered off the clock at up to 2.5x
   and resolved back down, so the picture comes out cleaner than the screen it
@@ -424,4 +456,11 @@ __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
 __beach.flyingfish()            // put a school of flying fish up right now
 __beach.flyingfish('boat')      // ...off the sloop's bow instead
+__beach.atlas()                 // unfold the island chart (atlas(false) folds it away);
+                                // answers with what the chart claims, landmark by
+                                // landmark, in world coordinates — walk to one and check
+__beach.atlasSheet({aged: 1, torn: true})  // paint a one-off sheet with the treasure-map
+                                // knobs and hand back the canvas
+__beach.snap()                  // grab the frame to window.__cap (the unfolded chart
+                                // is composited in, so it catches the atlas too)
 ```

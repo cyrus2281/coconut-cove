@@ -1030,6 +1030,11 @@ export function biomeAt(x, z, pre) {
 // One pass of islandHeight feeds two textures: the half-float heightmap the
 // water shader samples for depth, and an RGBA biome mask (R sand, G trail,
 // B rock, A forest) the ground shader blends by. Both cover ±hmapHalf().
+//
+// The CPU-side arrays ride along in the result: the parchment atlas traces
+// its contours and biome washes straight out of them, so opening the chart
+// never re-bakes a million height samples. `biome` is the very array the
+// biome texture holds, so only `heights` costs anything to keep around.
 export function bakeMaps(size = 1024) {
   const HH = S.HMAP_HALF;
   const hs = new Float32Array(size * size);
@@ -1077,7 +1082,7 @@ export function bakeMaps(size = 1024) {
   biomeTex.generateMipmaps = false;
   biomeTex.needsUpdate = true;
 
-  return { heightTex, biomeTex, half: HH };
+  return { heightTex, biomeTex, half: HH, size, heights: hs, biome: bdata };
 }
 
 // ------------------------------------------------------------------ terrain mesh

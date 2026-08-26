@@ -12,6 +12,7 @@ import {
   lagoonsInfo, summitPos, peaks, primaryGap, beachAz, coastInfo, biomeAt,
   shoreRange, trailInfo, trailQuery, cayCenter,
 } from './world/island.js';
+import { surveyIsland, drawAtlas, buildAtlas } from './world/atlas.js';
 import { buildPond } from './world/pond.js';
 import { buildFig } from './world/fig.js';
 import { buildForest } from './world/forest.js';
@@ -275,6 +276,8 @@ function rebuildWorld() {
   world = buildWorldNow();
   applySeedMood();
   updateSeedTag();
+  summitReached = false; // a new island, a new climb
+  atlasUI.invalidate();
 }
 
 world = buildWorldNow();
@@ -303,6 +306,54 @@ underwater.attachWeather(weather.group);
 // ---- UI ----
 const touchUI = buildTouchUI(player);
 
+// ---- the island chart ----
+// Everything the chart draws comes off the live island: the baked maps this
+// island was grown with (reused, never re-baked), the coast/trail/landmark
+// data, and the seeded homes of the animals that HAVE a fixed one. The pod,
+// the gulls and the nesting turtle choose their spot on the night, so they
+// are not on it.
+function surveyThisIsland() {
+  return surveyIsland({
+    maps: world.maps, // the maps this island was grown with, never re-baked
+    live: {
+      fires: world.campfire.fires.map((f) => ({ where: f.where, x: f.pos.x, z: f.pos.z })),
+      reefs: world.reef.clusters,
+      batRoost: world.bats.roost,
+      crabDen: world.coconutCrab.den,
+      geckoRock: world.gecko.rock,
+      parrotRoost: world.parrots.center,
+    },
+  });
+}
+// The "you are here" rule: a chart is a survey, and a survey is taken from
+// the high ground. Stand on the summit once and the chart starts marking
+// where you are; until then it is a map of the island, not of you. A new
+// island is a new survey, so the fix is lost with it.
+let summitReached = false;
+function checkSummit() {
+  if (summitReached || !player.enabled) return;
+  const s = summitPos();
+  if (Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 14 && player.pos.y > s.h - 2.5) {
+    summitReached = true;
+  }
+}
+
+const atlasUI = buildAtlas(player, {
+  seed: getSeed,
+  survey: surveyThisIsland,
+  here: () => (summitReached ? { x: player.pos.x, z: player.pos.z, yaw: player.yaw } : null),
+  onTouchUI: () => touchUI.active,
+});
+
+const chartBtn = document.getElementById('chart');
+function openAtlas() {
+  // eyes shut in the hammock, a note already open, or up on the rope: not now
+  if (sleepFx.sleeping() || world.bottles.noteOpen || !player.enabled) return;
+  chartBtn.blur(); // else the next Space (jump) re-clicks it
+  atlasUI.open();
+}
+chartBtn.addEventListener('click', () => (atlasUI.isOpen() ? atlasUI.close() : openAtlas()));
+
 // P (or the camera button) composes the view into a real postcard and
 // downloads it. It only ever reads the world, so it can't disturb a seed.
 const postcard = buildPostcard({
@@ -310,8 +361,9 @@ const postcard = buildPostcard({
 });
 const postcardBtn = document.getElementById('postcard');
 function takePostcard() {
-  // eyes shut in the hammock: there is nothing out there to send anybody
-  if (sleepFx.sleeping()) return null;
+  // eyes shut in the hammock, or the chart unfolded over the view: there is
+  // nothing out there to send anybody
+  if (sleepFx.sleeping() || atlasUI.isOpen()) return null;
   postcardBtn.blur(); // else the next Space (jump) re-clicks it
   return postcard.shoot();
 }
@@ -381,6 +433,7 @@ guideEl.addEventListener('click', (e) => { if (e.target === guideEl) closeGuide(
 function enterWorld(withTouch = false) {
   overlay.classList.add('hidden');
   regenBtn.classList.remove('hidden');
+  chartBtn.classList.remove('hidden');
   player.enabled = true;
   audio.start();
   if (withTouch) touchUI.show();
@@ -400,6 +453,9 @@ canvas.addEventListener('touchstart', () => {
   if (player.enabled && !touchUI.active) touchUI.show();
 }, { passive: true });
 window.addEventListener('keydown', (e) => {
+  // tab is the chart's key, never the browser's focus ring — including
+  // while the guide or the chart itself is up
+  if (e.code === 'Tab') e.preventDefault();
   if (guideOpen) {
     // reading the guide: no key reaches the island (auto-repeat included,
     // so a key held down through the whole read still moves nothing)
@@ -407,8 +463,16 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyH' || e.code === 'Escape') closeGuide();
     return;
   }
+  // the chart is unfolded: it owns the keyboard until it folds away again
+  if (atlasUI.isOpen()) {
+    player.keys.clear();
+    if (e.code === 'Tab' || e.code === 'KeyI' || e.code === 'Escape') atlasUI.close();
+    return;
+  }
   if (e.repeat) return; // holding a key is one press, not a stream of them
-  if (e.code === 'KeyH') {
+  if (e.code === 'Tab' || e.code === 'KeyI') {
+    openAtlas();
+  } else if (e.code === 'KeyH') {
     openGuide();
   } else if (e.code === 'KeyM') {
     audio.setMuted(!audio.muted);
@@ -459,6 +523,7 @@ function stepFrame(dt, render = true) {
 
   uniforms.uTime.value = t;
   player.update(dt);
+  checkSummit(); // has the chart earned its fix yet?
   touchUI.setSwimming(player.swimming);
   touchUI.setSwinging(world.swing.riding());
   world.forest.update(player);
@@ -501,7 +566,11 @@ function stepFrame(dt, render = true) {
     const c2 = document.createElement('canvas');
     c2.width = renderer.domElement.width;
     c2.height = renderer.domElement.height;
-    c2.getContext('2d').drawImage(renderer.domElement, 0, 0);
+    const c2d = c2.getContext('2d');
+    c2d.drawImage(renderer.domElement, 0, 0);
+    // the chart lives in the DOM, not the GL canvas — paste it back on so a
+    // snap taken with the atlas up shows the atlas
+    atlasUI.composite(c2d, c2.width, c2.height);
     window.__cap = c2.toDataURL('image/jpeg', 0.86);
   }
 }
@@ -811,6 +880,22 @@ window.__beach = {
   // sloop's bow instead). __beach.flyers.ready() reports what the trigger
   // itself can see: armed, airborne, seconds of cooldown left.
   flyingfish(where) { return world.flyingfish.force(where); },
+  // unfold the island chart (atlas(false) folds it away). Everything on it
+  // is drawn live from this island; the "you are here" fix only appears once
+  // you have stood on the summit.
+  atlas(on = true) {
+    if (!on) { atlasUI.close(); return atlasUI.report(); }
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    return atlasUI.open();
+  },
+  // paint a one-off chart sheet with the style knobs a treasure map would
+  // want (aged 0..1, torn, title, size) and hand back the canvas
+  atlasSheet(opts = {}) {
+    const c = document.createElement('canvas');
+    drawAtlas(c, { chart: surveyThisIsland(), seed: getSeed(), size: 1200, ...opts });
+    return c;
+  },
   snap() { window.__snapReq = true; }, // grab the next rendered frame to window.__cap
   // compose the view into a postcard and download it (postcard({ save: false })
   // leaves the composed card on window.__card without touching the disk)

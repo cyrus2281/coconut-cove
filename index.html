@@ -280,15 +280,16 @@
       font-family: ui-monospace, Menlo, monospace; font-size: 12px;
       color: rgba(255, 255, 255, 0.75);
     }
-    #mute {
+    #mute, #chart {
       background: rgba(10, 25, 35, 0.4); color: rgba(255, 255, 255, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px;
       width: 38px; height: 34px; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
       transition: background 0.25s;
     }
-    #mute:hover { background: rgba(255, 235, 200, 0.26); }
-    #mute svg { display: block; }
+    #mute:hover, #chart:hover { background: rgba(255, 235, 200, 0.26); }
+    #chart.hidden { display: none; }
+    #mute svg, #chart svg { display: block; }
     #mute .off { display: none; }
     #mute.muted .on { display: none; }
     #mute.muted .off { display: block; }
@@ -485,6 +486,13 @@
   </div>
 
   <div id="hud">
+    <button id="chart" class="hidden" title="unfold the island chart (tab)" aria-label="island chart">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/>
+        <path d="M9 4.2v13.2M15 6.6v13.2"/>
+      </svg>
+    </button>
     <button id="mute" title="toggle ocean sound (M)">
       <svg class="on" width="18" height="18" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -522,6 +530,7 @@
           <dt><b>enter</b></dt><dd>sail to a note's island</dd>
           <dt><b>B</b></dt><dd>hold to build a sandcastle</dd>
           <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
+          <dt><b>tab</b></dt><dd>unfold the island chart (<b>I</b> too)</dd>
           <dt><b>P</b></dt><dd>postcard PNG of the view (the 📷 button)</dd>
           <dt><b>M</b></dt><dd>toggle world sounds</dd>
           <dt><b>H</b></dt><dd>this guide (the ? button)</dd>
@@ -536,6 +545,7 @@
           <dt><b>LET GO</b></dt><dd>off the rope swing</dd>
           <dt><b>a pill</b></dt><dd>interact with the world · hold to build</dd>
           <dt><b><span class="gl">⟳</span></b></dt><dd>new island (top left)</dd>
+          <dt><b><span class="gl">🗺</span></b></dt><dd>the island chart (bottom right)</dd>
           <dt><b><span class="gl">📷</span></b></dt><dd>postcard PNG of the view (top right)</dd>
           <dt><b><span class="gl">🔊</span></b></dt><dd>toggle world sounds (bottom right)</dd>
         </dl>
