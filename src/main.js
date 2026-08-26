@@ -24,7 +24,8 @@ import { buildCoconuts } from './world/coconuts.js';
 import { buildBottles, islandFacts, composeNote } from './world/bottles.js';
 import { buildHammock } from './world/hammock.js';
 import { rideSwing } from './world/swing.js';
-import { reseedSwash } from './world/swash.js';
+import { reseedSwash, TIDE } from './world/swash.js';
+import { reseedMoon } from './world/moon.js';
 import { buildOcean } from './world/water.js';
 import { buildHorizon } from './world/horizon.js';
 import { buildSky } from './world/sky.js';
@@ -112,6 +113,7 @@ function buildWorldNow() {
   const t0 = performance.now();
   reseedIsland();          // coast sectors + peaks first…
   reseedSwash(pickZoneAz); // …so the surge beaches can pick sandy shores
+  reseedMoon();            // and this island's night of the month
   player.respawn();
   const maps = bakeMaps(1024);
   const terrain = buildTerrain(maps);
@@ -704,7 +706,29 @@ window.__beach = {
   tide: () => ({
     level: +uniforms.uTide.value.toFixed(3),
     rising: Math.sin(uniforms.uTideAng.value) < 0,
+    amp: +TIDE.amp.toFixed(3),
+    kind: TIDE.amp > (TIDE.neap + TIDE.spring) * 0.62 ? 'spring'
+      : TIDE.amp < (TIDE.neap + TIDE.spring) * 0.38 ? 'neap' : 'middling',
   }),
+  // Where the moon is in its month. moon() reports; moon(0) forces a new
+  // moon, moon(0.5) a full one, moon(null) hands it back to the calendar.
+  // The spring/neap tide re-levels in the call itself; the disc, the
+  // moonlight, the night ambient and the bioluminescence catch up on the
+  // next frame.
+  moon(phase) {
+    if (arguments.length) sky.setPhase(phase);
+    const m = sky.moonInfo();
+    return {
+      phase: +m.phase.toFixed(3), name: m.name,
+      illum: +m.illum.toFixed(3), moonlight: +m.light.toFixed(3),
+      glow: +m.glow.toFixed(3), elevDeg: +m.elevDeg.toFixed(1),
+      tideAmp: +TIDE.amp.toFixed(3),
+      bio: +uniforms.uBio.value.toFixed(2),
+      day: +sky.dayTime().toFixed(2),
+      synodicDays: m.synodicDays,
+      held: m.held,
+    };
+  },
   lagoon: () => lagoonInfo(),
   lagoons: () => lagoonsInfo(),
   cay: () => cayCenter(),

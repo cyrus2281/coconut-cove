@@ -17,14 +17,43 @@ import * as THREE from 'three';
 import { DAY_CYCLE_SECONDS } from '../core/env.js';
 import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
+import { syzygy } from './moon.js';
 
 // ---- tide ----
 // Semidiurnal: two highs and two lows per day cycle. Everything upstream of
 // the swash model measures heights relative to the *current* water level
 // (mean level y=0 + tide), so the surf, wet sand, footprints and crabs all
 // migrate up and down the beach with it.
-export const TIDE = { amp: 0.45, cycles: 2, phase: 1.1 };
+//
+// The RANGE is the moon's. Spring (king) tides at new and full moon run
+// TIDE.spring, high enough to drown the offshore cay outright and push the
+// swash into the dune grass; neaps at the quarters barely move the water at
+// all. TIDE.amp is the live amplitude, and it is the ONE place the number
+// lives: the sand shader reads it through uTideAmp, tideFromTod reads it
+// here, and setTideAmp() below is the only thing that writes either. Nobody
+// gets to keep a private copy — a shader that baked the old constant in
+// would have the wet-sand line disagreeing with the water surface by a
+// metre on a king tide.
+export const TIDE = {
+  amp: 0.66,      // live amplitude (m): sky.js overwrites this from the moon
+                  // every frame, so it is only what stands until the first
+  neap: 0.18,     // at the quarters: the water hardly breathes
+  spring: 1.15,   // at new and full: the cay goes under, the swash finds grass
+  cycles: 2,
+  phase: 1.1,
+};
 export const TIDE_OMEGA = (TIDE.cycles * 2 * Math.PI) / DAY_CYCLE_SECONDS; // rad/s
+
+// The amplitude a given moon phase pulls. syzygy() is |cos|, so springs land
+// at BOTH ends of the month, the way the real ones do.
+export function tideAmpFor(phase) {
+  return TIDE.neap + (TIDE.spring - TIDE.neap) * syzygy(phase);
+}
+
+export function setTideAmp(a) {
+  TIDE.amp = a;
+  swashUniforms.uTideAmp.value = a;
+}
 
 export function tideFromTod(tod) {
   const angle = TIDE.cycles * 2 * Math.PI * tod + TIDE.phase;
@@ -50,6 +79,7 @@ export const swashUniforms = {
   uZone2Ph: { value: ZONES[1].phase },
   uAmbient: { value: new THREE.Vector2(AMBIENT.height, AMBIENT.period) },
   uDrySecs: { value: DRY_SECONDS },
+  uTideAmp: { value: TIDE.amp },
 };
 
 // regrow the surge zones for the current master seed (mutates ZONES in
@@ -129,13 +159,15 @@ const float SW_A = 0.30;      // rush-up fraction of the cycle
 const float SW_B = 0.85;      // end of backwash
 const float SW_RISE_P = 0.6;  // rise easing exponent (fast start, soft landing)
 const float SW_FALL_P = 1.5;  // backwash easing exponent
-const float TIDE_AMP = ${TIDE.amp.toFixed(4)};
+// the amplitude is not a constant: it swings with the moon's phase, so it
+// arrives as a uniform every material picks up from swashUniforms
+uniform float uTideAmp;
 const float TIDE_OMEGA = ${TIDE_OMEGA.toFixed(7)};
 
 // seconds since the slow tide (plus a small wave-lap reach) last covered an
 // ABSOLUTE height. 0 while covered; huge if the tide never gets that high.
 float sw_tideSince(float hAbs, float reach, float tideAng) {
-  float c = (hAbs - reach) / TIDE_AMP;
+  float c = (hAbs - reach) / uTideAmp;
   if (c <= -1.0) return 0.0;
   if (c >= 1.0) return 1.0e6;
   float thc = acos(c);                    // covered while angle in [-thc, thc]

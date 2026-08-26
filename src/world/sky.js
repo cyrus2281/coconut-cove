@@ -9,7 +9,10 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { uniforms, FOG_COLOR, FOG_DENSITY, DAY_CYCLE_SECONDS } from '../core/env.js';
 import { cloudTexture } from '../core/textures.js';
 import { mulberry32 } from '../core/rng.js';
-import { tideFromTod } from './swash.js';
+import { tideFromTod, tideAmpFor, setTideAmp } from './swash.js';
+import {
+  phaseAt, illumination, moonlight, phaseName, paintMoon, SYNODIC_DAYS,
+} from './moon.js';
 
 export { DAY_CYCLE_SECONDS };
 const DAY_FRAC = 0.72;    // fraction of the cycle the sun owns (~7.9 min up, ~4.1 min down)
@@ -110,18 +113,11 @@ function streakTexture() {
   return t;
 }
 
+// The disc itself is moon.js's business (maria, terminator, earthshine,
+// halo). One texture wraps one canvas for the life of the session and is
+// repainted in place whenever the phase has moved a step worth an upload.
 function moonTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(235,240,255,1)');
-  g.addColorStop(0.22, 'rgba(225,232,252,0.98)');
-  g.addColorStop(0.3, 'rgba(180,200,240,0.35)');
-  g.addColorStop(1, 'rgba(150,180,230,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(paintMoon(0.5));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -386,6 +382,35 @@ export function buildSky(scene, renderer, camera) {
   moon.scale.setScalar(260);
   scene.add(moon);
 
+  // ---- the phase ----
+  // Normally the calendar decides it (phaseAt of the monotonic day clock);
+  // setPhase() pins one for a screenshot or a debug look and null hands it
+  // back. The disc is repainted only when the phase has crawled a step: a
+  // lunation is SYNODIC_DAYS * 12 real minutes, so PHASE_STEP works out at
+  // one ~1ms repaint every twenty seconds instead of one a frame, and the
+  // terminator still crawls a pixel at a time.
+  const PHASE_STEP = 1 / 256;
+  let phaseHold = null;
+  let paintedPhase = 0.5;
+  // The phase, and the one thing outside this module that has to move with
+  // it the instant it changes. Every entry point that touches the clock or
+  // pins a phase goes through here, so the tide's range can never be a frame
+  // behind the moon that sets it (which is exactly what __beach.moon(0.5)
+  // would otherwise report).
+  function resolvePhase() {
+    const phase = phaseHold === null ? phaseAt(day + tod) : phaseHold;
+    setTideAmp(tideAmpFor(phase));
+    return phase;
+  }
+  function repaintMoon(phase) {
+    let d = Math.abs(phase - paintedPhase);
+    d = Math.min(d, 1 - d);           // 0.99 and 0.01 are neighbours
+    if (d < PHASE_STEP) return;
+    paintMoon(phase);
+    moon.material.map.needsUpdate = true;
+    paintedPhase = phase;
+  }
+
   // underwater the celestial furniture disappears — the snorkeler sees the
   // sky only through the surface shader's Snell window, never the dome itself
   let submerged = false;
@@ -444,6 +469,18 @@ export function buildSky(scene, renderer, camera) {
     dirFrom(az, sunElev, _sunDir);
     dirFrom(moonAz, moonElev, _moonDir);
 
+    // ---- where the moon is in its month ----
+    // One read, one source of truth: the disc, the moonlight, the night
+    // ambient, the tide range and the bioluminescence all hang off these
+    // three numbers, so they can never disagree with each other.
+    const phase = resolvePhase();
+    const lightK = moonlight(phase);
+    repaintMoon(phase);
+    // how much moonlight is actually landing on the cove right now: what the
+    // lit disc gives out, gated by whether it has climbed clear of the
+    // horizon at all
+    const moonGlow = lightK * sstep(0, 12, moonDeg);
+
     // the sky dome always tracks the true sun (goes dark below the horizon);
     // squalls load the air with haze until the blue drowns in it, and a sea
     // mist whites the whole dome out
@@ -457,7 +494,7 @@ export function buildSky(scene, renderer, camera) {
 
     // light role
     const sunI = 3.3 * sstep(-1, 12, elevDeg);
-    const moonI = 0.5 * sstep(3, 16, moonDeg);
+    const moonI = 0.78 * lightK * sstep(3, 16, moonDeg);
     const moonRole = moonI > sunI;
     const roleDir = moonRole ? _moonDir : _sunDir;
     // the shadow box rides with the player (texel-snapped so it never swims)
@@ -474,11 +511,16 @@ export function buildSky(scene, renderer, camera) {
     if (ash > 0.001) sun.color.lerp(ASH_SUN, ash * 0.7);
     if (flash > 0.01) sun.color.lerp(_white, Math.min(flash, 1) * 0.7);
 
-    // shared shader uniforms (water spec, caustics, sparkle, footprints)
+    // shared shader uniforms (water spec, caustics, sparkle, footprints).
+    // Every palette's night key is the moon's own colour, so once the sun is
+    // gone they all have to be paid for out of moonlight: a new moon must not
+    // lay a glitter path across the water from a disc that isn't lit.
+    const nightDim = 1 - (1 - sstep(-8, 2, elevDeg)) * (1 - lightK);
     uniforms.uSunDir.value.copy(roleDir);
     PAL.sunShared.get(elevDeg, uniforms.uSunColor.value);
+    uniforms.uSunColor.value.multiplyScalar(nightDim);
     if (ash > 0.001) uniforms.uSunColor.value.lerp(ASH_SUN, ash * 0.6);
-    uniforms.uSunI.value = (sstep(-1, 10, elevDeg) + 0.3 * sstep(3, 16, moonDeg))
+    uniforms.uSunI.value = (sstep(-1, 10, elevDeg) + 0.45 * lightK * sstep(3, 16, moonDeg))
       * (1 - 0.45 * fogW);
 
     // fog + hemisphere (squalls gray the air out and thicken it; a sea mist
@@ -495,6 +537,18 @@ export function buildSky(scene, renderer, camera) {
       scene.fog.color.lerp(_c2, fogW * 0.85);
     }
     if (ash > 0.001) scene.fog.color.lerp(ASH_AIR, ash * 0.7);
+    // the night air is lit by whatever is up there: a new moon leaves the
+    // sea and the horizon nearly black, a full one hangs silver in them
+    {
+      const nk = 1 - sstep(-9, -1, elevDeg);
+      if (nk > 0.001) {
+        scene.fog.color.multiplyScalar(1 - nk * 0.55 * (1 - moonGlow));
+        if (moonGlow > 0.001) {
+          _c2.setRGB(0.055, 0.075, 0.11);
+          scene.fog.color.lerp(_c2, nk * moonGlow * 0.5);
+        }
+      }
+    }
     // the flash whitens the air, but gently: the sky dome has no flash of
     // its own, and washing the fog out any harder draws a hard bright line
     // along the horizon where the fogged sea meets the unfogged dome
@@ -508,7 +562,13 @@ export function buildSky(scene, renderer, camera) {
     PAL.hemiSky.get(elevDeg, hemi.color);
     PAL.hemiGround.get(elevDeg, hemi.groundColor);
     if (ash > 0.001) hemi.color.lerp(ASH_AIR, ash * 0.5);
-    hemi.intensity = (0.16 + 0.42 * sstep(-3, 15, elevDeg))
+    // The 0.16 base is the fill the world keeps once the sun has gone. That
+    // used to be a constant, which meant every night was the same brightness
+    // whatever hung over it; it is the moon's now, riding from half (a new
+    // moon leaves only starlight to bounce around) to the full silver.
+    const nightAmb = 0.45 + 0.75 * moonGlow;
+    const dayK = sstep(-3, 15, elevDeg);
+    hemi.intensity = (0.16 * (dayK + (1 - dayK) * nightAmb) + 0.42 * dayK)
       * (1 - 0.4 * storm) * (1 - 0.3 * fogW) + flash * 1.5;
     scene.environmentIntensity = 0.55 * (1 - 0.5 * storm) * (1 - 0.35 * fogW);
 
@@ -516,6 +576,7 @@ export function buildSky(scene, renderer, camera) {
     if (waterMat) {
       const wu = waterMat.uniforms;
       PAL.waterSun.get(elevDeg, wu.uSunColor.value);
+      wu.uSunColor.value.multiplyScalar(nightDim);
       PAL.waterZenith.get(elevDeg, wu.uSkyZenith.value);
       PAL.waterHorizon.get(elevDeg, wu.uSkyHorizon.value);
       if (ash > 0.001) {
@@ -544,15 +605,30 @@ export function buildSky(scene, renderer, camera) {
       cl.sprite.material.color.copy(_c);
       cl.sprite.material.opacity = cl.baseOpacity * (1 + 0.5 * storm) * (1 - 0.8 * fogW);
     }
+    // a full moon washes the faint stars out of its half of the sky; the
+    // deepest field is the one a new moon leaves alone
     starMat.opacity = 0.85 * (1 - sstep(-11, -3, elevDeg))
-      * (1 - 0.9 * storm) * (1 - 0.92 * fogW);
+      * (1 - 0.9 * storm) * (1 - 0.92 * fogW) * (1 - 0.38 * moonGlow);
     uniforms.uNightF.value = 1 - sstep(-10, -2, elevDeg);
+    // Bioluminescence: the night factor, with the moon taken out of it. What
+    // the plankton compete with is whatever else is lighting the water, so
+    // on a moonless night the surf, the swash traces and the motes under the
+    // water are the brightest things in the cove and under a full moon they
+    // are washed back out of it. The moon's share is itself scaled by the
+    // night: at dusk the sky is still the thing drowning them out and the
+    // phase has nothing to say about it, so this lands on plain uNightF
+    // there and only opens up once it is properly dark. Every glowing thing
+    // reads this one number, so they all brighten together.
+    const nf = uniforms.uNightF.value;
+    uniforms.uBio.value = nf * (1 + nf * (1.2 - 1.6 * moonGlow));
 
-    // tide rides the same clock
+    // tide rides the same clock (over the amplitude the phase just set)
     const tide = tideFromTod(tod);
     uniforms.uTide.value = tide.level;
     uniforms.uTideAng.value = tide.angle;
     moon.position.copy(_moonDir).multiplyScalar(3100);
+    // the sprite carries the phase in its own alpha, so this is only the
+    // sky's business: how high it has risen, and what is in the way
     moon.material.opacity = 0.9 * sstep(1, 8, moonDeg)
       * (1 - sstep(-2, 6, elevDeg)) * (1 - 0.85 * fogW);
 
@@ -608,7 +684,7 @@ export function buildSky(scene, renderer, camera) {
     attachWater(mat) { waterMat = mat; },
     attachPond(mat) { pondMat = mat; },
     setSubmerged,
-    setTod(v) { tod = ((v % 1) + 1) % 1; },
+    setTod(v) { tod = ((v % 1) + 1) % 1; resolvePhase(); },
     getTod: () => tod,
     // The TRUE sun, whichever body happens to be lighting the world:
     // uniforms.uSunDir hands over to the moon around dusk, so anything that
@@ -621,7 +697,7 @@ export function buildSky(scene, renderer, camera) {
     },
     // advance(), not a bare modulo: whole days have to reach `day`, or a warp
     // past midnight silently loses one and dayTime() stops being monotonic
-    warp(s) { advance(s / DAY_CYCLE_SECONDS); },
+    warp(s) { advance(s / DAY_CYCLE_SECONDS); resolvePhase(); },
     getDay: () => day,
     // the monotonic clock: whole days plus the current hour, in days
     dayTime: () => day + tod,
@@ -635,5 +711,29 @@ export function buildSky(scene, renderer, camera) {
       return { target, daylight, seconds: frac * DAY_CYCLE_SECONDS };
     },
     meteor: (dur, azHint) => spawnMeteor(dur, azHint), // debug: force one now
+    // Pin the moon's phase (0..1) for a look or a screenshot, or pass null
+    // to hand it back to the calendar. The tide's range swings to its spring
+    // or neap in this call; the disc, the moonlight, the night ambient and
+    // the bioluminescence catch up on the next frame's apply().
+    setPhase(v) {
+      phaseHold = v === null || v === undefined ? null : ((v % 1) + 1) % 1;
+      resolvePhase();
+    },
+    moonInfo() {
+      const phase = resolvePhase();
+      const a = angles(tod);
+      const moonDeg = THREE.MathUtils.radToDeg(a.moonElev);
+      return {
+        phase, name: phaseName(phase),
+        illum: illumination(phase),
+        light: moonlight(phase),
+        // what is actually reaching the cove: the disc's output, gated by
+        // how high it has climbed (0 with the moon down, whatever the phase)
+        glow: moonlight(phase) * sstep(0, 12, moonDeg),
+        held: phaseHold !== null,
+        synodicDays: SYNODIC_DAYS,
+        elevDeg: moonDeg,
+      };
+    },
   };
 }

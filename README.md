@@ -23,8 +23,9 @@ carries the four you need to get going (`W A S D`, mouse, `shift`, `H`);
 `H` or the `?` button top-right opens the full guide below.
 
 Every island is grown from a seed — shoreline, palms, surge zones, reefs,
-**and the moment you arrive**: the time of day, the tide that goes with it,
-and the weather (some islands greet you mid-squall). The title screen shows
+**and the moment you arrive**: the time of day, the night of the lunar month,
+the tide that goes with both, and the weather (some islands greet you
+mid-squall). The title screen shows
 the current one (`island #2281`, a curated golden afternoon, by default).
 Hit the ⟳ button (or `R`) to regrow a brand-new island live, or pin a
 favorite with `http://localhost:5173/?seed=12345`.
@@ -93,20 +94,41 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Wet & dry sand** — sand darkens hard where water has recently been,
   turns glossy, then dries back over ~35 s in a visible gradient, with
   fizzing foam residue left behind each retreating wave.
-- **Tides** — the sea level breathes ±0.45 m twice per day. Low tide bares
-  wide, slow-drying wet flats (and the offshore sandbar); high tide narrows
-  the beach, erases low-tide footprints and cuts the cay off.
+- **Tides** — the sea level breathes twice per day, and how far it breathes
+  is the moon's business. Spring (king) tides at new and full moon swing
+  ±1.15 m: low water bares wide, slow-drying flats and walks you out to the
+  sandbar, high water drowns the cay outright and pushes the swash into the
+  first row of dune grass. Neaps at the quarters barely move it at all
+  (±0.18 m). One amplitude, one source of truth: the water surface, the
+  wet-sand line, footprint washout, the crabs, the hermits' drift line and
+  the cay channel all read the same number.
 - **Offshore cay** — a bare sandbar islet past the shelf, ringed by its own
-  swash: wade across the channel at low tide, watch it drown at high.
+  swash: wade across the channel at low tide, watch it drown at high. On a
+  spring tide there is no crown left to stand on.
 - **Wave push** — standing in a surge, the bore physically carries you up
   the beach and the backwash tugs you back out. Jump to escape.
 - **Day/night cycle** — a 12-minute day: golden afternoon, sunset palette,
   starfield + moonlit night (one light plays sun and moon), dawn. The
   ambient light is rebaked live from the sky as it changes.
+- **Moon phases** — the moon keeps a calendar. An eight-day lunation (about
+  an hour and a half of play) runs new → crescent → quarter → gibbous →
+  full and back, and the disc shows it: a sunlit hemisphere evaluated per
+  pixel, so the terminator is the true ellipse, waxing on the right and
+  waning on the left, with maria across the lit face and earthshine keeping
+  the dark limb from going flat black. The phase is not decoration. Moonlight
+  scales as the lit fraction squared, the way it really does, so a full moon
+  is worth ten quarter moons: the night ambient lifts, the glitter path lies
+  silver across the water and the faintest stars wash out of the sky. A new
+  moon takes all of it away, and gives you the darkest sky, the deepest
+  starfield and the brightest plankton of the month. Which night of the month
+  you arrive on is the island seed's to decide.
 - **Nights worth staying for** — bioluminescent plankton set the breaking
-  surf glowing electric blue-green and trace the retreating swash line on
-  the sand; shooting stars streak the dome; a masthead light rounds the
-  horizon.
+  surf glowing electric blue-green, trace the retreating swash line on the
+  sand and hang as sparks in the water under a snorkel mask; shooting stars
+  streak the dome; a masthead light rounds the horizon. All three glows are
+  measured against the moon, not the clock: they are washed out under a full
+  one and blaze at better than twice their strength on a moonless night, so
+  the darkest week of the lunar month is the one worth swimming in.
 - **Weather** — eight skies roll on a seeded forecast: clear trade-wind days
   most of all, but also fresh blows, gray lids, sea mists, drizzle, squalls,
   thunderstorms and sunshowers trailing a rainbow. When a squall builds the
@@ -412,7 +434,10 @@ __beach.teleport(x, z, yaw, pitch)
 __beach.info()                  // { calls, tris, fps }
 __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.86 night
 __beach.warp(30)                // fast-forward the world clock (30s; a day is 720s)
-__beach.tide()                  // { level, rising }
+__beach.tide()                  // { level, rising, amp, kind: spring|middling|neap }
+__beach.moon()                  // { phase, name, illum, moonlight, tideAmp, bio, day, ... }
+__beach.moon(0)                 // force a new moon (0.5 = full, 0.25 = first quarter)
+__beach.moon(null)              // hand the phase back to the world calendar
 __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.weather.set('thunder')  // roll any of the eight skies in now
 __beach.bolt()                  // strike now: bolt(az) aims it out to sea on a

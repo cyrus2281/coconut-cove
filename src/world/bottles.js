@@ -16,7 +16,7 @@ import {
   peaks, lagoonsInfo, cayCenter, coastArcs, primaryGap, shoreRange,
   peekIslandShape,
 } from './island.js';
-import { runupNow, runupVel } from './swash.js';
+import { runupNow, runupVel, TIDE } from './swash.js';
 import { barkTexture } from '../core/textures.js';
 import { promptRow, onTouchUI } from '../promptpill.js';
 
@@ -38,7 +38,8 @@ export function islandFacts(seed) {
     const range = shoreRange();
 
     // the cay's true crown: the fine surface noise rides on the 0.38m dome,
-    // so whether a 0.45m high tide drowns it is honestly seed-dependent
+    // so how much of the lunar month it keeps its head up is honestly
+    // seed-dependent (the king tides take every cay there is)
     let cayTop = islandHeight(cay.x, cay.z);
     for (let ring = 1; ring <= 4; ring++) {
       for (let k = 0; k < 10; k++) {
@@ -117,8 +118,11 @@ export function composeNote(seed) {
     pool.push(`land on the wide beach, face the sea · the cay lies to your ${diff > 0 ? 'right' : 'left'}`);
   }
 
-  if (f.cayTop < 0.40) pool.push('at high tide the cay drowns');
-  else if (f.cayTop > 0.52) pool.push('the cay keeps its crown dry through high tide');
+  // What the tide does to the cay is now a question about the moon: the
+  // spring tides at new and full drown every cay, so the fact worth writing
+  // down is whether the crown survives the gentle neaps in between.
+  if (f.cayTop < TIDE.neap + 0.05) pool.push('every tide there is drowns the cay');
+  else if (f.cayTop > TIDE.neap + 0.25) pool.push('the cay rides out the neap tides · the king tides take it under');
 
   pool.push(f.turtles === 2
     ? 'two green turtles haul out on its nights'
