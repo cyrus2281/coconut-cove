@@ -38,6 +38,7 @@ import { buildGeckos } from './world/gecko.js';
 import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
+import { buildFlyingFish } from './world/flyingfish.js';
 import { buildDolphins } from './world/dolphins.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
@@ -157,6 +158,8 @@ function buildWorldNow() {
   scene.add(hermits.group);
   const fish = buildFish(player);
   scene.add(fish.group);
+  const flyingfish = buildFlyingFish(player, audio);
+  scene.add(flyingfish.group);
   const reef = buildReef();
   scene.add(reef.group);
   const sealife = buildSealife(player, reef);
@@ -197,9 +200,8 @@ function buildWorldNow() {
   return {
     terrain, maps, ocean, pond, horizon, palms, fig, swing, forest, scatterG,
     campfire, fireflies, butterflies, coconuts, bottles, hammock, crabs,
-    coconutCrab, parrots, gecko, hermits, fish, birds, turtles, hatchlings,
-    reef, sealife,
-    dolphins, buildMs,
+    coconutCrab, parrots, gecko, hermits, fish, flyingfish, birds, turtles,
+    hatchlings, reef, sealife, dolphins, buildMs,
   };
 }
 
@@ -246,7 +248,7 @@ function rebuildWorld() {
       world.fireflies.group, world.butterflies.group, world.coconuts.group,
       world.bottles.group, world.hammock.group, world.crabs.group,
       world.coconutCrab.group, world.parrots.group, world.gecko.group,
-      world.hermits.group, world.fish.group,
+      world.hermits.group, world.fish.group, world.flyingfish.group,
       world.birds.group, world.turtles.group, world.hatchlings.group,
       world.reef.group, world.sealife.group, world.dolphins.group,
     ]) {
@@ -402,6 +404,7 @@ function stepFrame(dt, render = true) {
   boat.update(t);
   world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.fish.update(t, dt);
+  world.flyingfish.update(t, dt);
   world.turtles.update(t, dt);
   world.hatchlings.update(t, dt); // after the turtles: a pit closed this tick counts
   weather.update(t, dt);
@@ -485,6 +488,7 @@ window.__beach = {
   get gecko() { return world.gecko; },
   get hermits() { return world.hermits; },
   get fish() { return world.fish; },
+  get flyers() { return world.flyingfish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
   get dolphins() { return world.dolphins; },
@@ -667,6 +671,10 @@ window.__beach = {
     player.pitch = -0.12;
     return { cluster: [+cl.x.toFixed(1), +cl.z.toFixed(1)], depth: +(-cl.h).toFixed(1) };
   },
+  // put a school of flying fish up right now ('boat' flushes one off the
+  // sloop's bow instead). __beach.flyers.ready() reports what the trigger
+  // itself can see: armed, airborne, seconds of cooldown left.
+  flyingfish(where) { return world.flyingfish.force(where); },
   snap() { window.__snapReq = true; }, // grab the next rendered frame to window.__cap
   // world-invariant audits: audit() for this island, auditMany([seeds]) to
   // sweep several (regrows each, then restores the current island)
