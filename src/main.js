@@ -53,6 +53,7 @@ import { Player } from './player.js';
 import { makeAudit } from './debug/audit.js';
 import { buildTouchUI } from './touchui.js';
 import { buildSleep } from './sleep.js';
+import { buildPostcard } from './postcard.js';
 import { OceanAudio } from './audio.js';
 
 const canvas = document.getElementById('scene');
@@ -353,6 +354,21 @@ function openAtlas() {
 }
 chartBtn.addEventListener('click', () => (atlasUI.isOpen() ? atlasUI.close() : openAtlas()));
 
+// P (or the camera button) composes the view into a real postcard and
+// downloads it. It only ever reads the world, so it can't disturb a seed.
+const postcard = buildPostcard({
+  renderer, scene, camera, player, sky, weather, getSeed,
+});
+const postcardBtn = document.getElementById('postcard');
+function takePostcard() {
+  // eyes shut in the hammock, or the chart unfolded over the view: there is
+  // nothing out there to send anybody
+  if (sleepFx.sleeping() || atlasUI.isOpen()) return null;
+  postcardBtn.blur(); // else the next Space (jump) re-clicks it
+  return postcard.shoot();
+}
+postcardBtn.addEventListener('click', takePostcard);
+
 const seedTag = document.getElementById('seedTag');
 const regenBtn = document.getElementById('regen');
 function updateSeedTag() {
@@ -463,6 +479,8 @@ window.addEventListener('keydown', (e) => {
     muteBtn.classList.toggle('muted', audio.muted);
   } else if (e.code === 'KeyR' && player.enabled) {
     regenerateIsland();
+  } else if (e.code === 'KeyP') {
+    takePostcard();
   } else if (e.code === 'KeyE') {
     // whichever you're standing at: a stranded bottle outranks the hammock
     // (you can only be next to both for a step or two), then the swing
@@ -879,6 +897,9 @@ window.__beach = {
     return c;
   },
   snap() { window.__snapReq = true; }, // grab the next rendered frame to window.__cap
+  // compose the view into a postcard and download it (postcard({ save: false })
+  // leaves the composed card on window.__card without touching the disk)
+  postcard: (opts) => postcard.shoot(opts),
   // world-invariant audits: audit() for this island, auditMany([seeds]) to
   // sweep several (regrows each, then restores the current island)
   ...makeAudit({
