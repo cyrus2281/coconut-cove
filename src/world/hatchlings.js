@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
-import { islandHeight, islandNormal, shoreRadius } from './island.js';
+import { islandNormal, shoreRadius, terrainHeight } from './island.js';
 import { SUNSET_TOD } from './sky.js';
 import { buildHatchlingAsset } from '../creatures/turtle.js';
 
@@ -35,6 +35,12 @@ const EMERGE_S = 1.15;     // pushing up through the last of the sand
 const LATE_GRACE = 0.06;   // days late a nest may still fire (~43 s of clock)
 const TRACK_EVERY = 6;     // only this fraction of them stitch tracks
 const TRACK_STEP = 0.62;   // metres between stitches
+// How high the body rides over the drawn ground. The plastron sits 8mm under
+// the model origin and the flipper tips ~13mm, so this leaves the shell
+// clearly proud of the sand with the oar tips just brushing it, which is what
+// a crawling hatchling looks like. It is measured against terrainHeight(), not
+// islandHeight() — on the smooth field the triangles swallow them whole.
+const RIDE = 0.016;
 
 // the slumped sand over the chamber: a lit-looking bowl painted into a decal
 function dimpleTexture() {
@@ -118,6 +124,19 @@ export function buildHatchlings(footprints, birds, sky) {
   dimple.geometry.rotateX(-Math.PI / 2);
   dimple.visible = false;
   dimple.renderOrder = 1;
+  // A metre-wide disc laid flat on a beach buries half its rim, so every
+  // vertex is dropped onto the drawn ground when a nest goes off. The flat
+  // footprint is kept to re-conform from, since the geometry is reused.
+  const dimpleFlat = Float32Array.from(dimple.geometry.attributes.position.array);
+  function conformDimple(cx, cz, y0) {
+    const pos = dimple.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = dimpleFlat[i * 3], vz = dimpleFlat[i * 3 + 2];
+      pos.setY(i, terrainHeight(cx + vx, cz + vz) - y0 + 0.012);
+    }
+    pos.needsUpdate = true;
+    dimple.geometry.computeBoundingSphere();
+  }
 
   const grains = buildGrains();
 
@@ -205,16 +224,20 @@ export function buildHatchlings(footprints, birds, sky) {
       b.bias = (rand() - 0.5) * 0.85;
       b.speed = 0.42 + rand() * 0.18;  // they sprint; nothing about this is casual
       b.steerT = rand() * 0.4;
-      if (i >= boil.n) inst.setMatrixAt(i, _zero);
+      // Every slot starts hidden, not just the ones past the clutch size: a
+      // hatchling still waiting its turn would otherwise be drawn in the pose
+      // it held at the end of the last boil, stuck half in the sand out on
+      // the beach until its own moment came round.
+      inst.setMatrixAt(i, _zero);
     }
     schedule(boil.n);
     inst.count = boil.n;
     inst.visible = true;
     inst.instanceMatrix.needsUpdate = true;
 
-    const n = islandNormal(nest.x, nest.z, 0.6);
-    dimple.position.set(nest.x, islandHeight(nest.x, nest.z) + 0.015, nest.z);
-    dimple.quaternion.setFromUnitVectors(_up, _gn.copy(n));
+    const y0 = terrainHeight(nest.x, nest.z);
+    dimple.position.set(nest.x, y0, nest.z);
+    conformDimple(nest.x, nest.z, y0);
     dimple.material.opacity = 0;
     dimple.visible = true;
 
@@ -300,7 +323,7 @@ export function buildHatchlings(footprints, birds, sky) {
     const r = Math.pow(rand(), 0.7) * 0.24;
     b.x = nest.x + Math.cos(a) * r;
     b.z = nest.z + Math.sin(a) * r;
-    b.y = islandHeight(b.x, b.z) - 0.085;
+    b.y = terrainHeight(b.x, b.z) - 0.085;
     b.az = nest.az + (rand() - 0.5); // its own read of where the sea is
     b.yaw = b.az;
     b.sx = Math.cos(b.az); b.sz = Math.sin(b.az);
@@ -309,7 +332,7 @@ export function buildHatchlings(footprints, birds, sky) {
     b.k = 0;
     b.st = 'emerge';
     boil.out++;
-    puff(b.x, islandHeight(b.x, b.z) + 0.02, b.z, 4);
+    puff(b.x, terrainHeight(b.x, b.z) + 0.02, b.z, 4);
   }
 
   function update(t, dt) {
@@ -339,10 +362,12 @@ export function buildHatchlings(footprints, birds, sky) {
 
     // the sand slumps in over the chamber, then holds while they come up
     const sink = Math.min(boil.t / DIMPLE_S, 1);
-    dimple.material.opacity = Math.min(sink * 0.9, 1) * (1 - Math.min(boil.tail / 45, 1));
-    dimple.scale.setScalar(0.55 + sink * 0.45);
+    // it deepens by darkening, never by scaling: the vertices are pinned to
+    // the ground under them, and scaling would lift the rim off it
+    dimple.material.opacity = sink * 0.9 * (1 - Math.min(boil.tail / 45, 1));
     if (boil.t < DIMPLE_S && rand() < dt * 3.5) {
-      puff(nest.x + (rand() - 0.5) * 0.3, dimple.position.y, nest.z + (rand() - 0.5) * 0.3, 2);
+      const px = nest.x + (rand() - 0.5) * 0.3, pz = nest.z + (rand() - 0.5) * 0.3;
+      puff(px, terrainHeight(px, pz) + 0.02, pz, 2);
     }
 
     let alive = 0;
@@ -358,9 +383,9 @@ export function buildHatchlings(footprints, birds, sky) {
 
       // exactly one height sample each per frame, taken after they move
       if (b.st === 'emerge') {
-        const ground = islandHeight(b.x, b.z);
+        const ground = terrainHeight(b.x, b.z);
         b.k += dt / EMERGE_S;
-        b.y = ground - 0.085 + Math.min(b.k, 1) * 0.097;
+        b.y = ground - 0.085 + Math.min(b.k, 1) * (0.085 + RIDE);
         // scrabbling free: a hard yaw shake, the way they lever out
         b.yaw = b.az + Math.sin(b.k * 26) * 0.35 * (1 - b.k);
         if (b.k >= 1) { b.st = 'scramble'; b.k = 0; }
@@ -375,8 +400,8 @@ export function buildHatchlings(footprints, birds, sky) {
         b.x += hx * step;
         b.z += hz * step;
         b.yaw = Math.atan2(hz, hx);
-        const ground = islandHeight(b.x, b.z);
-        b.y = ground + 0.012;
+        const ground = terrainHeight(b.x, b.z);
+        b.y = ground + RIDE;
         if (b.tracks) {
           b.trail += step;
           if (b.trail > TRACK_STEP) {
@@ -397,7 +422,7 @@ export function buildHatchlings(footprints, birds, sky) {
         b.z += hz * spd * dt;
         b.yaw = Math.atan2(hz, hx);
         // riding out through the swash, then settling just under the surface
-        const depth = tide - islandHeight(b.x, b.z);
+        const depth = tide - terrainHeight(b.x, b.z);
         const sink2 = THREE.MathUtils.clamp((depth - 0.3) / 1.6, 0, 1);
         b.y = tide - 0.03 - sink2 * 0.30 + Math.sin(t * 2.4 + b.wob) * 0.025 * (1 - sink2);
         const r = Math.hypot(b.x, b.z);
