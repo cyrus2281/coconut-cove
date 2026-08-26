@@ -43,6 +43,7 @@ import {
 import {
   volcanoCone, sisterDome, landformMaterial, volcanoPlume, updatePlume,
 } from '../world/horizon.js';
+import { demoVent } from '../world/volcano.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FLAT = () => 0; // the studio floor, for props grown off the island
@@ -829,11 +830,18 @@ export const PROPS = [
         anims: [
           { id: 'clear', label: 'clear' },
           { id: 'squall', label: 'squall' },
+          // the rare eventful night: it brings the dark with it, because a
+          // pulsing crater only reads as fire against a black sky
+          { id: 'restless', label: 'restless night', night: true },
         ],
         state,
         tick(t, dt) {
           const storm = state.anim === 'squall' ? 1 : 0;
           uniforms.uStorm.value += (storm - uniforms.uStorm.value) * Math.min(dt * 1.5, 1);
+          // the island's own unrest waveform, on the studio's tighter beat:
+          // a lifted glow with flares arriving a few seconds apart
+          const vent = state.anim === 'restless' ? demoVent(t) : 0;
+          uniforms.uVent.value += (vent - uniforms.uVent.value) * Math.min(dt * 12, 1);
           updatePlume(v, t);
         },
       };

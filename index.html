@@ -75,6 +75,26 @@
     #credit:hover { opacity: 1; }
     #credit svg { display: block; }
 
+    /* the guide button, always reachable, title screen included. Its own
+       corner: ⟳ owns the left one and the mute button the bottom right */
+    #help {
+      position: fixed; right: 14px; top: 12px; z-index: 20;
+      width: 33px; height: 33px;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 15px; line-height: 1;
+      color: rgba(255, 255, 255, 0.85);
+      background: rgba(10, 25, 35, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      transition: background 0.25s;
+      -webkit-user-select: none; user-select: none;
+    }
+    #help:hover { background: rgba(255, 235, 200, 0.26); }
+    /* a thumb needs a bigger target than a mouse pointer does */
+    body.touch-ui #help { width: 42px; height: 42px; font-size: 18px; }
+
     /* regenerate-the-island button (above the title overlay, always reachable) */
     #regen {
       position: fixed; left: 14px; top: 12px; z-index: 20;
@@ -290,6 +310,78 @@
     #swimHint .tc { display: none; }
     body.touch-ui #swimHint .kb { display: none; }
     body.touch-ui #swimHint .tc { display: inline; }
+
+    /* the full controls guide. ? (or H) opens it, H · esc · ✕ · a click on
+       the dim close it. It sits over the world and the top-left buttons, but
+       under #fade so the hammock's blackout still covers everything. */
+    #guide {
+      position: fixed; inset: 0; z-index: 22;
+      display: flex; align-items: center; justify-content: center;
+      padding: 18px;
+      background: rgba(6, 20, 30, 0.6); backdrop-filter: blur(9px);
+      color: #f2ede2;
+      opacity: 0; pointer-events: none; transition: opacity 0.28s ease;
+    }
+    #guide.show { opacity: 1; pointer-events: auto; }
+    #guideCard {
+      width: min(560px, 100%); max-height: 100%;
+      /* head pinned, rows scrolling: on a short window the ✕ and the title
+         stay put while the list moves under them */
+      display: flex; flex-direction: column; overflow: hidden;
+      padding: 24px 30px 22px;
+      background: rgba(8, 27, 40, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 18px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.42);
+      text-align: left;
+    }
+    #guideCard h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 25px; font-weight: normal; letter-spacing: 0.05em;
+    }
+    #guideCard p.sub {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic; font-size: 14.5px; opacity: 0.62; margin-top: 3px;
+    }
+    #guideHead { position: relative; flex: none; }
+    /* the body scrolls, so the rows can slide under a scrollbar that starts
+       inside the card's padding rather than over its rounded corner */
+    #guideBody { overflow-y: auto; margin-right: -12px; padding-right: 12px; }
+    #guideClose {
+      position: absolute; right: -17px; top: -12px;
+      width: 30px; height: 30px;
+      font-family: ui-monospace, Menlo, monospace; font-size: 14px;
+      color: rgba(255, 255, 255, 0.8);
+      background: rgba(10, 25, 35, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 50%;
+      cursor: pointer; transition: background 0.25s;
+    }
+    #guideClose:hover { background: rgba(255, 235, 200, 0.26); }
+    body.touch-ui #guideClose { width: 40px; height: 40px; font-size: 16px; }
+    .guideList {
+      display: grid; grid-template-columns: max-content 1fr;
+      gap: 11px 16px; align-items: baseline;
+      font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
+      margin-top: 18px;
+    }
+    .guideList dt { white-space: nowrap; }
+    .guideList dt b {
+      display: inline-block;
+      border: 1px solid rgba(242, 237, 226, 0.4); border-radius: 5px;
+      padding: 2px 7px; font-weight: normal;
+    }
+    .guideList dd { opacity: 0.8; line-height: 1.45; }
+    /* ⟳ / 🔊 read as a smudge at the row font size */
+    #guideCard .gl { font-size: 15px; line-height: 1; vertical-align: -2px; }
+    #guideCard .foot {
+      font-family: ui-monospace, Menlo, monospace; font-size: 11.5px;
+      opacity: 0.48; margin-top: 20px; line-height: 1.5;
+    }
+    /* keyboard bindings on a desktop, thumb controls once the joystick is up */
+    #guide .tcOnly { display: none; }
+    body.touch-ui #guide .kbOnly { display: none; }
+    body.touch-ui #guide .tcOnly { display: grid; }
+    body.touch-ui #guide p.tcOnly { display: block; }
   </style>
 </head>
 <body>
@@ -301,28 +393,25 @@
   <div id="boundPill" class="covePill">you can't swim any further.</div>
   <div id="swimHint" class="covePill"><span class="kb">you're swimming · dive where you look · <b>space</b> floats up · <b>C</b> sinks down</span><span class="tc">you're swimming · look down to dive · FLOAT rises · DIVE sinks</span></div>
 
+  <button id="help" title="controls (H)" aria-label="controls">?</button>
+
   <button id="regen" class="hidden" title="grow a brand-new island with R (the seed goes in the URL)">
     <span class="glyph">⟳</span>new island <b>R</b>
   </button>
 
   <div id="overlay">
     <h1>🌴 Coconut Cove</h1>
-    <p class="sub">a tiny island, grown entirely from code</p>
+    <p class="sub">an island, grown entirely from code</p>
     <button id="enter">walk the beach</button>
     <div id="controls">
-      <span><b>W A S D</b>walk · swim</span>
+      <span><b>W A S D</b>move</span>
       <span><b>mouse</b>look</span>
       <span><b>shift</b>run</span>
-      <span><b>space</b>jump · float · let go</span>
-      <span><b>C</b>dive</span>
-      <span><b>E</b>hammock · rope swing</span>
-      <span><b>B</b>hold to build a sandcastle</span>
-      <span><b>R</b>new island</span>
-      <span><b>M</b>sound</span>
+      <span><b>H</b>help</span>
     </div>
     <p id="touchNote">on a touchscreen, just tap and thumb controls appear</p>
     <div id="seedTag">island #0</div>
-    <a id="credit" href="https://github.com/cyrus2281/coconut-cove" target="_blank" rel="noopener">
+    <a id="credit" href="https://github.com/cyrus2281" target="_blank" rel="noopener">
       <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
       created by Cyrus Mobini
     </a>
@@ -343,6 +432,49 @@
         <path d="M21.4 9.6l-5 5"/>
       </svg>
     </button>
+  </div>
+
+  <!-- everything the island answers to. ? / H opens it; the title screen
+       only advertises the four you need to walk out the door. -->
+  <div id="guide">
+    <div id="guideCard" role="dialog" aria-modal="true" aria-label="controls">
+      <div id="guideHead">
+        <button id="guideClose" title="close (esc)" aria-label="close">✕</button>
+        <h2>controls</h2>
+        <p class="sub">everything the island answers to</p>
+      </div>
+
+      <div id="guideBody">
+        <dl class="guideList kbOnly">
+          <dt><b>W A S D</b></dt><dd>walk · swim · pump the swing (arrows too)</dd>
+          <dt><b>mouse</b></dt><dd>look · underwater, swim where you look</dd>
+          <dt><b>shift</b></dt><dd>run</dd>
+          <dt><b>space</b></dt><dd>jump · float up · let go</dd>
+          <dt><b>C</b></dt><dd>dive</dd>
+          <dt><b>E</b></dt><dd>interact with the world · bottle · hammock · swing</dd>
+          <dt><b>enter</b></dt><dd>sail to a note's island</dd>
+          <dt><b>B</b></dt><dd>hold to build a sandcastle</dd>
+          <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
+          <dt><b>M</b></dt><dd>toggle world sounds</dd>
+          <dt><b>H</b></dt><dd>this guide (the ? button)</dd>
+        </dl>
+
+        <dl class="guideList tcOnly">
+          <dt><b>joystick</b></dt><dd>move · swim · pump the swing</dd>
+          <dt><b>drag</b></dt><dd>look · underwater, swim where you look</dd>
+          <dt><b>RUN</b></dt><dd>latch a sprint on · off</dd>
+          <dt><b>JUMP</b></dt><dd>jump · FLOAT up in the water</dd>
+          <dt><b>DIVE</b></dt><dd>dive</dd>
+          <dt><b>LET GO</b></dt><dd>off the rope swing</dd>
+          <dt><b>a pill</b></dt><dd>interact with the world · hold to build</dd>
+          <dt><b><span class="gl">⟳</span></b></dt><dd>new island (top left)</dd>
+          <dt><b><span class="gl">🔊</span></b></dt><dd>toggle world sounds (bottom right)</dd>
+        </dl>
+
+        <p class="foot kbOnly">esc or H closes this · on a touchscreen, tap the world and thumb controls appear</p>
+        <p class="foot tcOnly">tap the dim to close this</p>
+      </div>
+    </div>
   </div>
 
   <div id="touchui" class="hidden">

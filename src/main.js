@@ -44,6 +44,7 @@ import { buildDolphins } from './world/dolphins.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
 import { buildWeather } from './world/weather.js';
+import { buildVolcano } from './world/volcano.js';
 import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
 import { buildUnderwater } from './world/underwater.js';
@@ -234,6 +235,8 @@ function disposeDeep(obj) {
 // the tide) plus the weather. The curated default island keeps its golden
 // afternoon; every other seed rolls its own hour and sky.
 function applySeedMood() {
+  // the calendar of restless nights out on the volcano rides the same seed
+  volcano.reseed(world.horizon.volcano);
   if (getSeed() === DEFAULT_SEED) {
     sky.setTod(0.60); // curated: golden afternoon, clear sky on arrival
     weather.clearNow();
@@ -278,13 +281,17 @@ world = buildWorldNow();
 const boat = buildBoat();
 scene.add(boat.group);
 
-const weather = buildWeather(camera, audio);
+const weather = buildWeather(camera, audio, sky); // sky: the bow hangs opposite the sun
 scene.add(weather.group);
 // the lightning flash light sits in the scene, not in the weather group: that
 // group blinks off when your head goes under, and a light coming and going
 // would recompile every material in the world
 scene.add(weather.flashLight);
-applySeedMood(); // the seed picks the arrival hour + sky
+// the volcano's own director: which nights it goes restless, the flare
+// pulses on those nights, the rumble each one sends across the water, and
+// the ash that reddens the following dusk
+const volcano = buildVolcano(sky, audio);
+applySeedMood(); // the seed picks the arrival hour + sky (and the volcano's nights)
 
 // the underwater feel (fog, sun shafts, motes, bubbles, boundary message)
 // lives for the whole session; it reads the live island through uniforms
@@ -317,6 +324,45 @@ function regenerateIsland() {
 }
 regenBtn.addEventListener('click', regenerateIsland);
 
+// The ? button (or H) opens the full controls guide. Only four bindings ride
+// on the title screen; the rest live in here. While it's up it hands the
+// mouse back and parks the player, the way an open message note does, so
+// nothing wanders off the beach while you read.
+const helpBtn = document.getElementById('help');
+const guideEl = document.getElementById('guide');
+const guideCloseBtn = document.getElementById('guideClose');
+let guideOpen = false;
+let guideWasEnabled = false; // the title screen hasn't enabled the player yet
+let guideHadLock = false;
+
+function openGuide() {
+  // eyes shut in the hammock, or a note already open: not now
+  if (guideOpen || sleepFx.sleeping() || world.bottles.noteOpen) return;
+  guideOpen = true;
+  guideEl.classList.add('show');
+  helpBtn.blur(); // else the next Space (jump) re-clicks it
+  guideHadLock = document.pointerLockElement != null;
+  if (guideHadLock && document.exitPointerLock) document.exitPointerLock();
+  guideWasEnabled = player.enabled;
+  player.enabled = false;
+  player.keys.clear(); // a key held as it opened must not keep you moving
+}
+
+function closeGuide() {
+  if (!guideOpen) return;
+  guideOpen = false;
+  guideEl.classList.remove('show');
+  guideCloseBtn.blur();
+  player.keys.clear();
+  player.enabled = guideWasEnabled;
+  if (guideHadLock && !touchUI.active) player.requestLock();
+}
+
+helpBtn.addEventListener('click', () => openGuide());
+guideCloseBtn.addEventListener('click', () => closeGuide());
+// a click on the dim around the card folds it away too (a tap, on a phone)
+guideEl.addEventListener('click', (e) => { if (e.target === guideEl) closeGuide(); });
+
 function enterWorld(withTouch = false) {
   overlay.classList.add('hidden');
   regenBtn.classList.remove('hidden');
@@ -339,8 +385,17 @@ canvas.addEventListener('touchstart', () => {
   if (player.enabled && !touchUI.active) touchUI.show();
 }, { passive: true });
 window.addEventListener('keydown', (e) => {
+  if (guideOpen) {
+    // reading the guide: no key reaches the island (auto-repeat included,
+    // so a key held down through the whole read still moves nothing)
+    player.keys.clear();
+    if (e.code === 'KeyH' || e.code === 'Escape') closeGuide();
+    return;
+  }
   if (e.repeat) return; // holding a key is one press, not a stream of them
-  if (e.code === 'KeyM') {
+  if (e.code === 'KeyH') {
+    openGuide();
+  } else if (e.code === 'KeyM') {
     audio.setMuted(!audio.muted);
     muteBtn.classList.toggle('muted', audio.muted);
   } else if (e.code === 'KeyR' && player.enabled) {
@@ -391,6 +446,7 @@ function stepFrame(dt, render = true) {
   touchUI.setSwinging(world.swing.riding());
   world.forest.update(player);
   world.birds.update(t, dt);
+  volcano.update(dt, t); // writes uVent + uAsh for the sky and the horizon
   sky.update(dt, t);
   underwater.update(t, dt); // after sky: it overrides the fog when submerged
   world.reef.update(t, dt, player);
@@ -486,6 +542,13 @@ function viewStations() {
 }
 window.__beach = {
   scene, renderer, camera, player, uniforms, audio, footprints, sky, boat, weather,
+  // the volcano's restless nights: force one (and a pulse right now, whose
+  // rumble is then ~15s out), settle it back down, or read the calendar
+  volcano: {
+    rumble: () => volcano.rumble(),
+    calm: () => volcano.calm(),
+    state: () => volcano.state(),
+  },
   get birds() { return world.birds; },
   get turtles() { return world.turtles; },
   get hatchlings() { return world.hatchlings; },
@@ -685,6 +748,9 @@ window.__beach = {
     return { center: [+L.x.toFixed(1), +L.z.toFixed(1)], level: +L.level.toFixed(2) };
   },
   rain: (on = true) => weather.rain(on),
+  // hang a rainbow now: rainbow(2) asks for the secondary bow too. Answers
+  // with what the sky allows (a sun above 42° has no room for one).
+  rainbow: (order = 1) => weather.rainbow(order),
   // put a bolt in the sky right now: pass an azimuth (rad) to aim it out to
   // sea on a bearing you can see, 'cairn' to send it at the summit, or nothing
   // and let it roll its own site
