@@ -122,6 +122,15 @@ Everything is generated at startup from seeded noise — geometry, textures
   rain haze the whole way. Rarely, and never while you are standing up
   there, a bolt goes for the summit cairn instead: a skyline moment from
   down on the sand.
+- **Rainbows** — when a shower pulls off the island and the sun gets under it,
+  a bow rises opposite the sun, holds a minute or two and leaves with the
+  drying ground. Not a decal: a shader that measures every pixel's angle from
+  the anti-solar point, so the primary lands at 42° with red on the outside,
+  and about one in four hangs the secondary at 51° with its colors reversed
+  and Alexander's band, the strip of sky no light comes back from, dimmed
+  between the two. The circle rides as far below the horizon as the sun rides
+  above it, so bows are a morning and afternoon thing and never happen at
+  noon. A low sun bows red, haze eats it, and terrain cuts it.
 - **The volcano's restless nights** — five kilometres out a stratovolcano
   stands smoking on the horizon, its crater backlighting the base of its own
   column after dark. Roughly one night in five to eight it wakes up: the
@@ -314,7 +323,10 @@ the island in isolation, each on a lit stage:
   way the island's rare eventful nights do; a sister island, and the sloop.
 - **Weather** — all eight skies over one scoop of sand and a ring of sea,
   settled or rolling in. The thunderstorm strikes real forked bolts into its
-  four-metre sea, drawn by the island's own channel generator.
+  four-metre sea, drawn by the island's own channel generator, and a ninth
+  entry, **clearing sky**, runs the shower passing on a loop with the bow
+  coming up behind it (plus a `double bow` pose that holds the secondary and
+  Alexander's band still to be read).
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
@@ -351,6 +363,8 @@ __beach.weather.set('thunder')  // roll any of the eight skies in now
 __beach.bolt()                  // strike now: bolt(az) aims it out to sea on a
                                 // bearing, bolt('cairn') sends it at the summit
 __beach.weather.bolts()         // { live, where, dist, delay, flash, restrikes }
+__beach.rainbow(2)              // hang a bow now (2 asks for the secondary)
+__beach.weather.bowState()      // { bow, secondary, sunElevDeg, possible, ... }
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
 __beach.bottle()                // strand the next message bottle now (bottle(4521) for a specific sender)
 __beach.note(4521)              // the exact lines island #4521 writes in its notes
