@@ -18,6 +18,7 @@ import { buildForest } from './world/forest.js';
 import { buildCampfire } from './world/campfire.js';
 import { buildFireflies } from './world/fireflies.js';
 import { buildButterflies } from './world/butterflies.js';
+import { buildBats } from './world/bats.js';
 import { buildCoconuts } from './world/coconuts.js';
 import { buildBottles, islandFacts, composeNote } from './world/bottles.js';
 import { buildHammock } from './world/hammock.js';
@@ -140,6 +141,8 @@ function buildWorldNow() {
   scene.add(fireflies.group);
   const butterflies = buildButterflies(player);
   scene.add(butterflies.group);
+  const bats = buildBats(player, audio, sky);
+  scene.add(bats.group);
   const coconuts = buildCoconuts(player, palms.trees, audio);
   scene.add(coconuts.group);
   const bottles = buildBottles(player);
@@ -200,7 +203,7 @@ function buildWorldNow() {
   console.info(`[cove] island #${getSeed()} grown in ${buildMs}ms`);
   return {
     terrain, maps, ocean, pond, horizon, palms, fig, swing, forest, scatterG,
-    campfire, fireflies, butterflies, coconuts, bottles, hammock, crabs,
+    campfire, fireflies, butterflies, bats, coconuts, bottles, hammock, crabs,
     coconutCrab, parrots, gecko, hermits, fish, flyingfish, birds, turtles,
     hatchlings, reef, sealife, dolphins, buildMs,
   };
@@ -248,8 +251,9 @@ function rebuildWorld() {
     for (const obj of [
       world.terrain, world.ocean.group, world.pond.group, world.horizon.group,
       world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
-      world.fireflies.group, world.butterflies.group, world.coconuts.group,
-      world.bottles.group, world.hammock.group, world.crabs.group,
+      world.fireflies.group, world.butterflies.group, world.bats.group,
+      world.coconuts.group, world.bottles.group, world.hammock.group,
+      world.crabs.group,
       world.coconutCrab.group, world.parrots.group, world.gecko.group,
       world.hermits.group, world.fish.group, world.flyingfish.group,
       world.birds.group, world.turtles.group, world.hatchlings.group,
@@ -452,6 +456,7 @@ function stepFrame(dt, render = true) {
   world.campfire.update(t, dt);
   world.fireflies.update(t, dt);
   world.butterflies.update(t, dt);
+  world.bats.update(t, dt);
   world.coconuts.update(t, dt);
   world.bottles.update(t, dt);
   world.coconutCrab.update(t, dt); // after the nuts: it turns one where it lies
@@ -563,6 +568,9 @@ window.__beach = {
   get forest() { return world.forest; },
   get fireflies() { return world.fireflies; },
   get butterflies() { return world.butterflies; },
+  get batColony() { return world.bats; },
+  // force the bat colony's roost-burst right now (whatever the hour)
+  bats: () => world.bats.burst(),
   get coconuts() { return world.coconuts; },
   get bottles() { return world.bottles; },
   get hammock() { return world.hammock; },

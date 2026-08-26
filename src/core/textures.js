@@ -1810,6 +1810,77 @@ export function butterflyWingTexture() {
   return track(t);
 }
 
+// ---------------------------------------------------------------- bat wing
+// One wing of one side, shoulder→tip along U, leading edge along the top.
+// Bats are dusk silhouettes, so the membrane is painted dark (per-instance
+// tints only nudge it warmer or grayer); the alpha channel carves the swept
+// crescent and the finger scallops out of the quad. The darker still lines
+// are the arm and the fingers the membrane stretches between.
+export function batWingTexture() {
+  const S = 256;
+  const [c, ctx] = makeCanvas(S, S);
+  ctx.clearRect(0, 0, S, S);
+
+  // silhouette: shoulder → swept leading edge → wingtip, then the trailing
+  // membrane scalloped between the finger tips back down to the ankle
+  const tips = [[0.985, 0.34], [0.76, 0.64], [0.52, 0.82], [0.30, 0.90]];
+  const path = new Path2D();
+  path.moveTo(0, S * 0.12);
+  path.quadraticCurveTo(S * 0.28, S * -0.02, S * 0.60, S * 0.045);          // the arm
+  path.quadraticCurveTo(S * 0.85, S * 0.10, S * tips[0][0], S * tips[0][1]); // the hand, out to the tip
+  let prev = tips[0];
+  for (let i = 1; i < tips.length; i++) {
+    const tp = tips[i];
+    // scallop: the membrane bows toward the leading edge between fingers
+    path.quadraticCurveTo(
+      S * ((prev[0] + tp[0]) / 2 - 0.02),
+      S * ((prev[1] + tp[1]) / 2 - 0.15),
+      S * tp[0], S * tp[1]
+    );
+    prev = tp;
+  }
+  path.quadraticCurveTo(S * 0.16, S * 0.97, 0, S * 0.985); // home to the ankle
+  path.closePath();
+
+  // membrane: near-black warm brown, faintly lighter mid-panel where dusk
+  // light would leak through the skin
+  const mg = ctx.createRadialGradient(S * 0.42, S * 0.5, S * 0.06, S * 0.42, S * 0.5, S * 0.85);
+  mg.addColorStop(0, '#2e241c');
+  mg.addColorStop(0.5, '#241c16');
+  mg.addColorStop(1, '#191310');
+  ctx.fillStyle = mg;
+  ctx.fill(path);
+
+  ctx.save();
+  ctx.clip(path);
+  // the arm bone along the leading edge, elbow at mid-span
+  ctx.strokeStyle = 'rgba(12,9,7,0.9)';
+  ctx.lineWidth = S * 0.05;
+  ctx.beginPath();
+  ctx.moveTo(0, S * 0.14);
+  ctx.quadraticCurveTo(S * 0.30, S * 0.035, S * 0.60, S * 0.075);
+  ctx.stroke();
+  // fingers fanning from the wrist to each membrane point
+  ctx.lineWidth = S * 0.022;
+  for (const [tx, ty] of tips) {
+    ctx.beginPath();
+    ctx.moveTo(S * 0.60, S * 0.075);
+    ctx.quadraticCurveTo(S * (0.60 + (tx - 0.60) * 0.5), S * (ty * 0.55), S * tx, S * ty);
+    ctx.stroke();
+  }
+  // a soft sheen between the outer fingers, the backlit patch
+  const sheen = ctx.createRadialGradient(S * 0.62, S * 0.42, 0, S * 0.62, S * 0.42, S * 0.30);
+  sheen.addColorStop(0, 'rgba(112,86,62,0.20)');
+  sheen.addColorStop(1, 'rgba(112,86,62,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, S, S);
+  ctx.restore();
+
+  const t = tex(c, { repeat: false });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return track(t);
+}
+
 // ---------------------------------------------------------------- soft glow dot
 // Round radial glow for point sprites: firefly lanterns, the volcano's
 // crater ember. White core so material/vertex colors do the tinting.

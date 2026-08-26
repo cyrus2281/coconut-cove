@@ -215,6 +215,12 @@ Everything is generated at startup from seeded noise — geometry, textures
   (`E` to lie back and watch the fronds, clouds and shooting stars, `E`
   again to sleep: the screen fades out and you wake at midnight, or at
   sunrise if you turned in after dark).
+- **Dusk bats** — the handoff between those two shifts: at sunset a colony
+  of 20-40 bats streams out of one seeded roost (a notch in the sea cliffs,
+  or the deep forest canopy) and hawks insects over the pond and the dune
+  grass in fast, jinking flight, silhouetted against the afterglow. The
+  colony thins as true night settles and hangs back in the roost long
+  before dawn; once in a while you might half-hear a tiny chitter overhead.
 - **Sandcastles** — hold `B` on dry sand above the run-up line and one grows
   a couple of steps in front of you over ~6 s in three passes: a packed
   mound, then a crenellated curtain wall with a gateway and a
@@ -293,11 +299,11 @@ the island in isolation, each on a lit stage:
 - **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
   moving house, the last one staged between the shell it is leaving and the
   one it is moving into), turtles (the nester, the open-water cruiser and a
-  hatchling out of the nest), butterflies, all the reef fish, the shark, the
-  dolphin, the ray, the flying fish (wings stowed / snapping open / locked
-  flat for the glide), the moon jelly and the moray, with their poses on
-  buttons (fly / fold / crawl / dig / erupt / scramble / burst / breach /
-  bow ride…).
+  hatchling out of the nest), butterflies, the dusk bat (hawking, or bursting
+  from its roost), all the reef fish, the shark, the dolphin, the ray, the
+  flying fish (wings stowed / snapping open / locked flat for the glide), the
+  moon jelly and the moray, with their poses on buttons
+  (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
 - **Forest** — the coconut crab (patrolling, working a nut, frozen still)
   and a parrot flying the same instanced card the canopy sees, crossing,
   gliding or folded on a perch.
@@ -333,9 +339,9 @@ the island in isolation, each on a lit stage:
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
-  underwater wash) and eight one-shots (fire crackle, gull cry, parrot
-  squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each with
-  a live spectrum, a level meter, and the filter, swell and gain numbers
+  underwater wash) and nine one-shots (fire crackle, gull cry, bat chitter,
+  parrot squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each
+  with a live spectrum, a level meter, and the filter, swell and gain numbers
   read straight off the running node graph. Here the
   poses are **where you hear it from**: at the waterline or up the dune, under
   the crown or a few steps off, blazing or dying down, drizzle or downpour.
@@ -377,6 +383,7 @@ __beach.volcano.state()         // tonight's volcano: restless? which night is n
 __beach.volcano.rumble()        // make tonight restless + pulse now (rumble lands ~15s later)
 __beach.volcano.calm()          // settle the mountain back down for tonight
 __beach.turtle.visit()          // invite the sea turtle ashore right now
+__beach.bats()                  // force the bat colony's roost-burst right now
 __beach.nestview()              // go and watch: her while she is ashore, the nest otherwise
 __beach.turtle.nest()           // where her nest is and which dusk it goes off
 __beach.turtle.hatch()          // bring the clutch up now (digs a nest if she has none)

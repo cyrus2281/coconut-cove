@@ -145,6 +145,20 @@ export const AUDIO_TRACKS = [
     },
   }),
   track({
+    id: 'aud-chitter', label: 'bat chitter', layer: 'fx',
+    blurb: 'one bat in the dusk crowd talking on the wing: a fast run of tiny down-slurred squeaks, very quiet and gone in a blink.',
+    spec: 'four to six triangle squeaks · 5.4 to 7.3 kHz sliding down · 26 ms each',
+    anims: [
+      { id: 'over', label: 'right overhead' },
+      { id: 'off', label: 'off in the dusk' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 1); },
+    shot(audio, s) {
+      const q = s.ahead(s.pose === 'off' ? 16 : 3);
+      audio.chitter(q.x, q.z);
+    },
+  }),
+  track({
     id: 'aud-parrot', label: 'parrot squawk', layer: 'fx',
     blurb: 'the rasping call that comes down out of the kapok crowns. One to three syllables, each tearing downward, with a hard tremolo buzzing through the tone. You hear these long before you see a parrot, and usually instead of.',
     spec: 'sawtooth 910 to 460 Hz · square-wave rasp 58 to 98 Hz on the gain · bandpass sweep 2000 to 1050 Hz · breath transient per syllable',

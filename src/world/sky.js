@@ -28,6 +28,9 @@ const SUN_DIP = 0.50, MOON_DIP = 0.40;    // how deep the off-duty body rides
 // The two moments sleeping in the hammock aims at, read straight off the arc
 // above: sunrise/sunset are where the sun's elevation crosses the horizon on
 // the way up and down, midnight is the middle of the moon's window.
+// Both are exported: the volcano measures its restless nights between them,
+// and the dusk-timed systems (the bat colony's roost-burst, the hatchling
+// boil) key their windows off sunset.
 export const SUNRISE_TOD = DAY_FRAC * Math.asin(HANDOVER / (SUN_PEAK + HANDOVER)) / Math.PI;
 export const SUNSET_TOD = DAY_FRAC - SUNRISE_TOD;
 const MIDNIGHT_TOD = DAY_FRAC + (1 - DAY_FRAC) / 2;

@@ -25,6 +25,7 @@ import { buildEel } from '../creatures/eel.js';
 import { buildShark } from '../creatures/shark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
+import { buildBatWings } from '../creatures/bat.js';
 import { silversideAsset } from '../creatures/shorefish.js';
 import { flyingFishAsset, flightAttribute } from '../creatures/flyingfish.js';
 import { nutMesh } from '../world/coconuts.js';
@@ -402,6 +403,85 @@ export const CREATURES = [
           composeAt(inst, 0, y, 0,
             flying ? Math.sin(t * 0.7) * 0.6 : 0,
             0, flying ? Math.sin(t * 2.2) * 0.14 : 0, 2.4);
+        },
+      };
+    },
+  },
+  {
+    id: 'bat', label: 'dusk bat', section: 'shore', env: 'beach',
+    build(rand) {
+      const N = 5; // a handful, so the burst reads as a stream
+      const { geo, mat, folds, foldAttr } = buildBatWings(N, rand);
+      const inst = new THREE.InstancedMesh(geo, mat, N);
+      inst.frustumCulled = false;
+      const bats = [];
+      for (let i = 0; i < N; i++) {
+        const gr = 0.72 + rand() * 0.3;
+        inst.setColorAt(i, new THREE.Color(gr, gr * 0.9, gr * 0.84));
+        bats.push({
+          slot: (i - (N - 1) / 2) * 0.17, // hang spacing under the unseen eave
+          ph: rand() * Math.PI * 2,
+          w: 0.55 + rand() * 0.5,
+          launch: 0.5 + i * 0.42,         // the stream: one peels off after another
+          px: 0, pz: 0, yaw: 0,
+        });
+      }
+      const state = { anim: 'hawk', prev: '', t0: 0 };
+      const SC = 1.5;
+      const sm = (a, b, x) => {
+        const k = Math.min(Math.max((x - a) / (b - a), 0), 1);
+        return k * k * (3 - 2 * k);
+      };
+      return {
+        object: inst,
+        anims: [
+          { id: 'hawk', label: 'hawking' },
+          { id: 'burst', label: 'roost burst' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== state.prev) { state.prev = state.anim; state.t0 = t; }
+          for (let i = 0; i < N; i++) {
+            const b = bats[i];
+            let x, y, z, fold, roll;
+            if (state.anim === 'burst') {
+              // hang wrapped shut, peel off one by one, loop the stage and
+              // swing back up into the roost; the cycle repeats
+              const cyc = (t - state.t0) % 9;
+              const m = sm(b.launch, b.launch + 0.5, cyc) * (1 - sm(6.6, 7.8, cyc));
+              const k = Math.max(cyc - b.launch, 0);
+              const ang = b.ph + k * (2.0 + b.w);
+              const rad = 0.35 + Math.min(k * 0.5, 0.85);
+              const fx = Math.sin(ang) * rad;
+              const fz = Math.cos(ang) * rad * 0.7;
+              const fy = 0.95 + Math.sin(k * 2.1 + b.ph) * 0.3;
+              x = b.slot * (1 - m) + fx * m;
+              y = 1.55 * (1 - m) + fy * m;
+              z = fz * m;
+              fold = 1 - m;
+              roll = Math.PI * (1 - m); // hanging head-down, rolling out level
+            } else {
+              // hawking: a fast jinking beat around the stage
+              const ang = b.ph + t * (1.8 + b.w) + Math.sin(t * 3.1 + b.ph) * 1.2;
+              x = Math.sin(ang) * (0.75 + Math.sin(t * 0.7 + b.ph) * 0.3);
+              z = Math.cos(ang) * (0.6 + Math.cos(t * 0.5 + b.ph * 2) * 0.25);
+              y = 1.05 + Math.sin(t * 2.3 + b.ph * 2) * 0.3 + Math.sin(t * 5.1 + b.ph) * 0.1;
+              fold = 0;
+              roll = Math.sin(t * 3.1 + b.ph) * -0.4;
+            }
+            const dx = x - b.px, dz = z - b.pz;
+            if (dx * dx + dz * dz > 1e-8) b.yaw = Math.atan2(dx, dz);
+            b.px = x; b.pz = z;
+            folds[i] += (fold - folds[i]) * Math.min(dt * 6, 1);
+            _e.set(0, b.yaw, roll);
+            _q.setFromEuler(_e);
+            _v.set(x, y, z);
+            _s.setScalar(SC);
+            _m.compose(_v, _q, _s);
+            inst.setMatrixAt(i, _m);
+          }
+          foldAttr.needsUpdate = true;
+          inst.instanceMatrix.needsUpdate = true;
         },
       };
     },
