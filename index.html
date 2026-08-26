@@ -95,6 +95,58 @@
     /* a thumb needs a bigger target than a mouse pointer does */
     body.touch-ui #help { width: 42px; height: 42px; font-size: 18px; }
 
+    /* postcard button: the same round language as ?, parked just left of it
+       (top right is the only corner no thumb control ever reaches) */
+    #postcard {
+      position: fixed; right: 55px; top: 12px; z-index: 20;
+      width: 33px; height: 33px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: rgba(255, 255, 255, 0.85);
+      background: rgba(10, 25, 35, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      transition: background 0.25s;
+      -webkit-user-select: none; user-select: none;
+    }
+    #postcard:hover { background: rgba(255, 235, 200, 0.26); }
+    #postcard svg { display: block; }
+    body.touch-ui #postcard { width: 42px; height: 42px; right: 64px; }
+    body.touch-ui #postcard svg { width: 23px; height: 23px; }
+
+    /* the shutter: one white blink as the frame is taken. Over everything
+       but the hammock's blackout, and never in the shot itself (the card is
+       composed before this is switched on). */
+    #shutter {
+      position: fixed; inset: 0; pointer-events: none; z-index: 21;
+      background: #fffaf0; opacity: 0;
+      transition: opacity 0.34s ease-out;
+    }
+    #shutter.on { opacity: 0.62; transition-duration: 0.02s; }
+
+    /* the confirmation, in the same floating-message dialect as the swim
+       hint: a serif line, with the filename stamped under it in mono */
+    #toast {
+      position: fixed; left: 50%; top: 12%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      font-family: Georgia, 'Times New Roman', serif; font-style: italic;
+      font-size: 16.5px; color: #f2ede2; text-align: center;
+      background: rgba(8, 30, 44, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 18px;
+      /* over the title overlay too: the world is already out there behind
+         it, so a postcard taken before you walk out still says so */
+      padding: 11px 26px 12px; z-index: 11; pointer-events: none;
+      max-width: 86vw; backdrop-filter: blur(6px);
+      opacity: 0; transition: opacity 0.5s ease;
+    }
+    #toast.show { opacity: 1; }
+    #toastMeta {
+      font-family: ui-monospace, Menlo, monospace; font-style: normal;
+      font-size: 11.5px; letter-spacing: 0.06em; opacity: 0.6;
+      overflow-wrap: anywhere;
+    }
+
     /* regenerate-the-island button (above the title overlay, always reachable) */
     #regen {
       position: fixed; left: 14px; top: 12px; z-index: 20;
@@ -393,6 +445,16 @@
   <div id="boundPill" class="covePill">you can't swim any further.</div>
   <div id="swimHint" class="covePill"><span class="kb">you're swimming · dive where you look · <b>space</b> floats up · <b>C</b> sinks down</span><span class="tc">you're swimming · look down to dive · FLOAT rises · DIVE sinks</span></div>
 
+  <div id="shutter"></div>
+
+  <button id="postcard" title="postcard (P)" aria-label="take a postcard">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/>
+      <circle cx="12" cy="13.4" r="3.5"/>
+    </svg>
+  </button>
+
   <button id="help" title="controls (H)" aria-label="controls">?</button>
 
   <button id="regen" class="hidden" title="grow a brand-new island with R (the seed goes in the URL)">
@@ -415,6 +477,11 @@
       <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
       created by Cyrus Mobini
     </a>
+  </div>
+
+  <div id="toast">
+    <span id="toastBody"></span>
+    <span id="toastMeta"></span>
   </div>
 
   <div id="hud">
@@ -455,6 +522,7 @@
           <dt><b>enter</b></dt><dd>sail to a note's island</dd>
           <dt><b>B</b></dt><dd>hold to build a sandcastle</dd>
           <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
+          <dt><b>P</b></dt><dd>postcard PNG of the view · link to the clipboard</dd>
           <dt><b>M</b></dt><dd>toggle world sounds</dd>
           <dt><b>H</b></dt><dd>this guide (the ? button)</dd>
         </dl>
@@ -468,6 +536,7 @@
           <dt><b>LET GO</b></dt><dd>off the rope swing</dd>
           <dt><b>a pill</b></dt><dd>interact with the world · hold to build</dd>
           <dt><b><span class="gl">⟳</span></b></dt><dd>new island (top left)</dd>
+          <dt><b><span class="gl">📷</span></b></dt><dd>postcard PNG of the view (top right)</dd>
           <dt><b><span class="gl">🔊</span></b></dt><dd>toggle world sounds (bottom right)</dd>
         </dl>
 

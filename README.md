@@ -41,9 +41,10 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `W` / `S` | on the swing: lean forward / back to pump the arc up |
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
+| `P` | **postcard**: compose the view into a framed PNG, download it and copy the `?seed=` link (same as the 📷 button top-right) |
 | `M` | toggle ocean sound |
 | `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The 📷 button top-right takes a postcard |
 
 ## What's inside
 
@@ -286,6 +287,19 @@ Everything is generated at startup from seeded noise — geometry, textures
   off to the side without disturbing the island you're standing on. `Enter`
   (or a tap) sails you there — and the facts are waiting on the sand. The
   same island always receives the same bottles.
+- **Postcards** — `P` (or the 📷 button) turns whatever you are looking at
+  into a real postcard. The frame is re-rendered off the clock at up to 2.5x
+  and resolved back down, so the picture comes out cleaner than the screen it
+  was taken from, then it is composed on an offscreen canvas: warm deckled
+  card stock whose torn edge is a function of the island's own seed, a
+  hairline-bordered photograph carrying the warm grade, lifted ink-black
+  floor and vignette of a real print, a script *Greetings from island #2281*,
+  a stamped caption of the seed, your coordinates, the hour by the sun's own
+  elevation and the sky you are standing under, and a little palm in the
+  corner. It downloads as `island-2281-postcard.png` and the `?seed=` link
+  goes to the clipboard, so the picture and the island it came from travel
+  together. Nothing in it touches a seeded stream: the deckle rolls off its
+  own private sub-seed, and the same seed still regrows the identical island.
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
   zones, cay bearing, lagoon, big fig, landmarks, palms, scatter and fauna
   homes. Same seed, same island, every time — and the ⟳ / `R` button pins
@@ -404,6 +418,8 @@ __beach.campview('summit')      // stand by a campfire ('beach' is the default)
 __beach.crabden()               // stand off the coconut crab in its forest den
 __beach.parrotroost()           // stand under the parrots and send them across
 __beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
+__beach.postcard()              // compose the view into a postcard and download it
+__beach.postcard({save:false})  // ...leave it on window.__card instead, no file
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
 __beach.flyingfish()            // put a school of flying fish up right now
