@@ -131,6 +131,17 @@ Everything is generated at startup from seeded noise — geometry, textures
   between the two. The circle rides as far below the horizon as the sun rides
   above it, so bows are a morning and afternoon thing and never happen at
   noon. A low sun bows red, haze eats it, and terrain cuts it.
+- **The volcano's restless nights** — five kilometres out a stratovolcano
+  stands smoking on the horizon, its crater backlighting the base of its own
+  column after dark. Roughly one night in five to eight it wakes up: the
+  glow swells and pulses irregularly and the plume thickens, lit red from the
+  vent. Then, fifteen seconds later, the sound gets here — sound crosses that
+  water at 343 m/s, so the low sub-100 Hz swell of a pulse arrives long after
+  the light of it has faded, quiet enough to feel rather than hear. Nothing
+  points it out; connecting the two is yours to notice. The day after, ash
+  drifts over the cove and burns that evening's sunset down into coppers,
+  clearing again by the middle of the night. The island seed keeps the
+  calendar, so a given seed always rumbles on the same nights.
 - **Life & air** — gulls that soar, glide down, land, hop about and flush
   (crying off indignantly) when you walk up; ghost crabs that scuttle
   sideways, dodge surges and stitch tiny wave-washed tracks; fish schools
@@ -174,8 +185,9 @@ Everything is generated at startup from seeded noise — geometry, textures
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
   are, parrots rasping out of the kapok canopy, a dolphin's blowhole chuff
-  from out on the lane, rain overhead, and thunder rolling in from whichever
-  bearing the bolt struck on. No audio files.
+  from out on the lane, rain overhead, thunder rolling in from whichever
+  bearing the bolt struck on, and the volcano's sub-100 Hz rumble arriving
+  from five kilometres off. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
   fig with a rideable rope swing, a shipwreck's ribs cresting a dune, and a
@@ -306,8 +318,9 @@ the island in isolation, each on a lit stage:
   giant clam that slams shut on cue.
 - **Water & horizon** — the freshwater pond in its own basin (calm or in the
   rain), the volcano with its smoke column and night-lit crater (five
-  kilometres out, and big enough to look it), a sister island, and the
-  sloop.
+  kilometres out, and big enough to look it) under a clear sky, in a squall,
+  or on a restless night, where it brings its own dark and works the vent the
+  way the island's rare eventful nights do; a sister island, and the sloop.
 - **Weather** — all eight skies over one scoop of sand and a ring of sea,
   settled or rolling in. The thunderstorm strikes real forked bolts into its
   four-metre sea, drawn by the island's own channel generator, and a ninth
@@ -357,6 +370,9 @@ __beach.bottle()                // strand the next message bottle now (bottle(45
 __beach.note(4521)              // the exact lines island #4521 writes in its notes
 __beach.islandFacts(4521)       // any island's true geography, without leaving this one
 __beach.sky.meteor(2)           // force a shooting star (at night)
+__beach.volcano.state()         // tonight's volcano: restless? which night is next?
+__beach.volcano.rumble()        // make tonight restless + pulse now (rumble lands ~15s later)
+__beach.volcano.calm()          // settle the mountain back down for tonight
 __beach.turtle.visit()          // invite the sea turtle ashore right now
 __beach.nestview()              // go and watch: her while she is ashore, the nest otherwise
 __beach.turtle.nest()           // where her nest is and which dusk it goes off

@@ -28,7 +28,7 @@ const SUN_DIP = 0.50, MOON_DIP = 0.40;    // how deep the off-duty body rides
 // The two moments sleeping in the hammock aims at, read straight off the arc
 // above: sunrise/sunset are where the sun's elevation crosses the horizon on
 // the way up and down, midnight is the middle of the moon's window.
-const SUNRISE_TOD = DAY_FRAC * Math.asin(HANDOVER / (SUN_PEAK + HANDOVER)) / Math.PI;
+export const SUNRISE_TOD = DAY_FRAC * Math.asin(HANDOVER / (SUN_PEAK + HANDOVER)) / Math.PI;
 export const SUNSET_TOD = DAY_FRAC - SUNRISE_TOD;
 const MIDNIGHT_TOD = DAY_FRAC + (1 - DAY_FRAC) / 2;
 
@@ -64,6 +64,14 @@ const PAL = {
   waterShallow: new Palette([0.05, 0.5, 0.46], [0.05, 0.32, 0.28], [0.008, 0.05, 0.06]),
   waterDeep: new Palette([0.02, 0.16, 0.29], [0.015, 0.09, 0.17], [0.004, 0.016, 0.035]),
 };
+
+// The morning after a restless night on the volcano: fine ash drifts over
+// the cove on the trade wind and burns that evening down into coppers. It is
+// a modifier, not a palette — every tone still comes from PAL above, then
+// leans this way by uAsh, so a clear dusk and an ash dusk are the same sky
+// with the air changed.
+const ASH_AIR = new THREE.Color(0.44, 0.18, 0.13);  // what the haze itself is
+const ASH_SUN = new THREE.Color(0.98, 0.30, 0.10);  // and what it leaves of the sun
 
 function dirFrom(az, elev, out) {
   return out.set(
@@ -123,6 +131,34 @@ export function buildSky(scene, renderer, camera) {
   u.rayleigh.value = 3.1;
   u.mieCoefficient.value = 0.009;
   u.mieDirectionalG.value = 0.94;
+
+  // The scattering model behind this dome has no knob for "the air is full
+  // of volcanic ash" — its palette is physics, with nowhere to put a
+  // mountain in it. So the sky takes the ash on the way out instead: the
+  // same channel that reddens the fog and the cloud bellies burns the green
+  // and blue out of the dome's own color, hardest down near the horizon
+  // where the light has the furthest to come through it.
+  u.uAshK = { value: 0 };
+  u.uAshCol = { value: new THREE.Color(1.05, 0.34, 0.17) };
+  sky.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        'varying vec3 vWorldPosition;',
+        `varying vec3 vWorldPosition;
+        uniform float uAshK;
+        uniform vec3 uAshCol;`
+      )
+      .replace(
+        'gl_FragColor = vec4( retColor, 1.0 );',
+        `vec3 ashDir = normalize( vWorldPosition - cameraPosition );
+        float ashBand = 1.0 - smoothstep( 0.0, 0.5, ashDir.y );
+        retColor = mix( retColor, retColor * uAshCol, uAshK * ( 0.35 + 0.65 * ashBand ) );
+        gl_FragColor = vec4( retColor, 1.0 );`
+      );
+  };
+  // the env twin below shares this shader source, so say which one we are or
+  // whichever compiled first would hand its program to the other
+  sky.material.customProgramCacheKey = () => 'ashSky';
   scene.add(sky);
 
   // ambient IBL rebaked from a tiny twin of the sky
@@ -131,6 +167,7 @@ export function buildSky(scene, renderer, camera) {
   const envSky = new Sky();
   envSky.scale.setScalar(80);
   Object.keys(u).forEach((k) => {
+    if (!envSky.material.uniforms[k]) return; // the ash tint is the big dome's alone
     const val = u[k].value;
     envSky.material.uniforms[k].value = val && val.clone ? val.clone() : val;
   });
@@ -362,8 +399,9 @@ export function buildSky(scene, renderer, camera) {
   let tod = START_TOD;
   // Whole days elapsed since arrival. tod wraps, so anything that has to
   // remember *which* day something happened on (a turtle nest waiting to
-  // hatch) reads dayTime() instead: day + tod, monotonic across every wrap,
-  // including the ones a hammock sleep or a debug warp skips over.
+  // hatch, the volcano's calendar of restless nights) reads dayTime()
+  // instead: day + tod, monotonic across every wrap, including the ones a
+  // hammock sleep or a debug warp skips over.
   let day = 0;
   let waterMat = null, pondMat = null;
   let lastBakeT = -100, lastBakeElev = 999;
@@ -395,6 +433,11 @@ export function buildSky(scene, renderer, camera) {
     const storm = uniforms.uStorm.value;
     const fogW = uniforms.uFogW.value;
     const flash = Math.min(uniforms.uFlash.value, 1.2);
+    // ash only has a dusk to redden while there is one: it climbs in as the
+    // sun drops through the last of the afternoon and is spent once the
+    // light has gone out of the sky altogether
+    const ash = uniforms.uAsh.value
+      * sstep(-16, -8, elevDeg) * (1 - sstep(12, 24, elevDeg));
     dirFrom(az, sunElev, _sunDir);
     dirFrom(moonAz, moonElev, _moonDir);
 
@@ -402,8 +445,12 @@ export function buildSky(scene, renderer, camera) {
     // squalls load the air with haze until the blue drowns in it, and a sea
     // mist whites the whole dome out
     u.sunPosition.value.copy(_sunDir);
-    u.turbidity.value = Math.min(3.4 + 17 * storm + 11 * fogW, 20);
-    u.mieCoefficient.value = 0.009 + 0.028 * storm + 0.02 * fogW;
+    u.turbidity.value = Math.min(3.4 + 17 * storm + 11 * fogW + 7 * ash, 20);
+    u.mieCoefficient.value = 0.009 + 0.028 * storm + 0.02 * fogW + 0.012 * ash;
+    // ash pulls the glare in tight around the disc, so what is left of the
+    // sun reads as a small hard ember instead of a wash of white
+    u.mieDirectionalG.value = 0.94 + 0.045 * ash;
+    u.uAshK.value = ash;
 
     // light role
     const sunI = 3.3 * sstep(-1, 12, elevDeg);
@@ -418,14 +465,16 @@ export function buildSky(scene, renderer, camera) {
     // one direction it never comes from — the bolt brings its own light now
     // (lightning.js), so the flash keeps only a wash on the sun channel
     sun.intensity = Math.max(sunI, moonI, 0.02)
-      * (1 - 0.78 * storm) * (1 - 0.55 * fogW) + flash * 0.9;
+      * (1 - 0.78 * storm) * (1 - 0.55 * fogW) * (1 - 0.35 * ash) + flash * 0.9;
     if (moonRole) sun.color.setRGB(0.55, 0.65, 0.95);
     else PAL.light.get(elevDeg, sun.color);
+    if (ash > 0.001) sun.color.lerp(ASH_SUN, ash * 0.7);
     if (flash > 0.01) sun.color.lerp(_white, Math.min(flash, 1) * 0.7);
 
     // shared shader uniforms (water spec, caustics, sparkle, footprints)
     uniforms.uSunDir.value.copy(roleDir);
     PAL.sunShared.get(elevDeg, uniforms.uSunColor.value);
+    if (ash > 0.001) uniforms.uSunColor.value.lerp(ASH_SUN, ash * 0.6);
     uniforms.uSunI.value = (sstep(-1, 10, elevDeg) + 0.3 * sstep(3, 16, moonDeg))
       * (1 - 0.45 * fogW);
 
@@ -442,15 +491,20 @@ export function buildSky(scene, renderer, camera) {
       _c2.setRGB(0.78, 0.82, 0.86).multiplyScalar(0.05 + 0.95 * day);
       scene.fog.color.lerp(_c2, fogW * 0.85);
     }
+    if (ash > 0.001) scene.fog.color.lerp(ASH_AIR, ash * 0.7);
     // the flash whitens the air, but gently: the sky dome has no flash of
     // its own, and washing the fog out any harder draws a hard bright line
     // along the horizon where the fogged sea meets the unfogged dome
     if (flash > 0.01) scene.fog.color.lerp(_white, flash * 0.14);
-    scene.fog.density = FOG_DENSITY * (1 + 2.6 * storm) + 0.0135 * Math.pow(fogW, 1.5);
+    // ash is haze as well as color: the band over the sea deepens with it
+    // (and stays clear of the density where the horizon scenery gives up)
+    scene.fog.density = FOG_DENSITY * (1 + 2.6 * storm) * (1 + 1.2 * ash)
+      + 0.0135 * Math.pow(fogW, 1.5);
     uniforms.uFogDensity.value = scene.fog.density;
     uniforms.uFogColor.value.copy(scene.fog.color);
     PAL.hemiSky.get(elevDeg, hemi.color);
     PAL.hemiGround.get(elevDeg, hemi.groundColor);
+    if (ash > 0.001) hemi.color.lerp(ASH_AIR, ash * 0.5);
     hemi.intensity = (0.16 + 0.42 * sstep(-3, 15, elevDeg))
       * (1 - 0.4 * storm) * (1 - 0.3 * fogW) + flash * 1.5;
     scene.environmentIntensity = 0.55 * (1 - 0.5 * storm) * (1 - 0.35 * fogW);
@@ -461,6 +515,10 @@ export function buildSky(scene, renderer, camera) {
       PAL.waterSun.get(elevDeg, wu.uSunColor.value);
       PAL.waterZenith.get(elevDeg, wu.uSkyZenith.value);
       PAL.waterHorizon.get(elevDeg, wu.uSkyHorizon.value);
+      if (ash > 0.001) {
+        wu.uSunColor.value.lerp(ASH_SUN, ash * 0.6);
+        wu.uSkyHorizon.value.lerp(ASH_AIR, ash * 0.5);
+      }
       PAL.waterShallow.get(elevDeg, wu.uShallowColor.value);
       PAL.waterDeep.get(elevDeg, wu.uDeepColor.value);
     }
@@ -475,6 +533,9 @@ export function buildSky(scene, renderer, camera) {
     // a lightning flash blows the cloud bellies white)
     PAL.cloud.get(elevDeg, _c);
     _c.multiplyScalar(1 - 0.62 * storm);
+    // the bands over the sea are the ash sunset: the green and blue burn out
+    // of the cloud bellies and leave them copper
+    if (ash > 0.001) _c.setRGB(_c.r * (1 + 0.14 * ash), _c.g * (1 - 0.40 * ash), _c.b * (1 - 0.58 * ash));
     if (flash > 0.01) _c.addScalar(flash * 1.6);
     for (const cl of clouds) {
       cl.sprite.material.color.copy(_c);

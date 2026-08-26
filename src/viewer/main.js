@@ -125,7 +125,6 @@ function applyEnv() {
   hemi.groundColor.set(e.hemi[1]);
   hemi.intensity = e.hemi[2] * (state.night ? 0.25 : 1);
   key.intensity = e.key * (state.night ? 0.12 : 1);
-  key.color.set(state.night ? 0xa8c4e0 : 0xfff1da);
   rim.intensity = e.rim * (state.night ? 0.4 : 1);
   updateFloors();
   uniforms.uTide.value = e.tide;
@@ -139,26 +138,43 @@ function applyEnv() {
   document.getElementById('nightBtn').classList.toggle('on', state.night);
 }
 
+// A pose can declare it needs night (the volcano's restless night only reads
+// as fire against a dark sky). It borrows the night switch rather than a
+// second dimmer: uNightF is what the props and the studio both grade off, so
+// setting it here darkens the stage exactly as the button does. Any pose
+// that doesn't ask hands the stage back to whatever the button says — and
+// the button itself, pressed after, always has the last word.
+function applyPoseEnv() {
+  const anims = state.view ? state.view.anims : null;
+  const a = anims && anims.find((x) => x.id === state.animId);
+  const wantNight = a && a.night !== undefined ? a.night : state.night;
+  uniforms.uNightF.value = wantNight ? 1 : 0;
+}
+
 // The studio answers the shared weather uniforms the way the island does:
 // gloom dims the lights, mist milks the backdrop, a lightning flash blows
 // both out for a beat. Runs every frame so the weather dioramas (and the
 // campfire's squall pose) read under the sky they claim.
 const _bg = new THREE.Color(), _milk = new THREE.Color();
+const _day = new THREE.Color(0xfff1da), _moon = new THREE.Color(0xa8c4e0);
 function gradeWeather() {
   const e = ENVS[state.env];
   const storm = uniforms.uStorm.value;
   const fogW = uniforms.uFogW.value;
   const flash = Math.min(uniforms.uFlash.value, 1.2);
-  const nightK = state.night ? 0.12 : 1;
+  // read the dark off the shared uniform, not off the button: a pose that
+  // brings its own night (the restless volcano) then dims the stage too
+  const nightF = uniforms.uNightF.value;
   const gloom = (1 - 0.55 * storm) * (1 - 0.22 * fogW);
-  key.intensity = e.key * nightK * gloom + flash * 1.6;
-  hemi.intensity = e.hemi[2] * (state.night ? 0.25 : 1) * (1 - 0.35 * storm) + flash * 1.2;
+  key.intensity = e.key * (1 - 0.88 * nightF) * gloom + flash * 1.6;
+  key.color.copy(_day).lerp(_moon, nightF);
+  hemi.intensity = e.hemi[2] * (1 - 0.75 * nightF) * (1 - 0.35 * storm) + flash * 1.2;
   if (scene.background && scene.background.isColor) {
-    _bg.copy(e.bg).multiplyScalar(state.night ? 0.14 : 1);
+    _bg.copy(e.bg).multiplyScalar(1 - 0.86 * nightF);
     const lum = _bg.r * 0.3 + _bg.g * 0.5 + _bg.b * 0.2;
     _milk.setRGB(lum * 0.72, lum * 0.75, lum * 0.78);
     _bg.lerp(_milk, storm * 0.75);                          // the gray lid
-    _milk.setRGB(0.8, 0.83, 0.86).multiplyScalar(state.night ? 0.16 : 1);
+    _milk.setRGB(0.8, 0.83, 0.86).multiplyScalar(1 - 0.84 * nightF);
     _bg.lerp(_milk, fogW * 0.85);                           // the sea mist
     if (flash > 0.01) _bg.lerp(_milk.setScalar(1), flash * 0.25);
     scene.background.copy(_bg);
@@ -255,6 +271,7 @@ function loadCreature(entry, { reseed = false } = {}) {
   uniforms.uRainWet.value = 0;
   uniforms.uFogW.value = 0;
   uniforms.uFlash.value = 0;
+  uniforms.uVent.value = 0;
 
   state.entry = entry;
 
@@ -287,6 +304,7 @@ function loadCreature(entry, { reseed = false } = {}) {
     state.env = entry.env;
   }
   applyEnv();
+  applyPoseEnv(); // …and the pose it opens on may want the dark
   // a prop that carries its own ground (a dune, a pond basin, open sea)
   // stands on that instead of the studio's flat disc
   state.ownGround = view.floor === false;
@@ -341,7 +359,7 @@ function renderAnimButtons() {
     b.addEventListener('click', () => {
       state.animId = a.id;
       if (audio) audioStudio.setPose(a.id);
-      else state.view.state.anim = a.id;
+      else { state.view.state.anim = a.id; applyPoseEnv(); }
       renderAnimButtons();
     });
     animRow.appendChild(b);
@@ -453,6 +471,7 @@ window.__viewer = {
     if (!state.view) return;
     state.animId = id;
     state.view.state.anim = id;
+    applyPoseEnv();
     renderAnimButtons();
     // fast-forward the eased transitions so screenshots catch the settled
     // pose even when the tab's animation loop is throttled

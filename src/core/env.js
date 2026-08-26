@@ -35,6 +35,8 @@ export const uniforms = {
   uRainWet: { value: 0 }, // rain-soaked ground 0..1 (rises with rain, dries slowly)
   uFogW: { value: 0 },    // sea-mist thickness 0..1 (milky air, the horizon goes)
   uFlash: { value: 0 },   // lightning envelope; sky.js lights the world with it
+  uVent: { value: 0 },    // volcano unrest 0..1 (crater glow + plume, restless nights)
+  uAsh: { value: 0 },     // ash haze over the cove 0..1 (reddens the dusk after one)
   uFogColor: { value: FOG_COLOR.clone() },
   uFogDensity: { value: FOG_DENSITY },
   uUW: { value: 0 },      // 0 above water → 1 with the camera fully submerged
