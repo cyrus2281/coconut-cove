@@ -319,6 +319,7 @@ __beach.note(4521)              // the exact lines island #4521 writes in its no
 __beach.islandFacts(4521)       // any island's true geography, without leaving this one
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now
+__beach.nestview()              // go and watch: her while she is ashore, the nest otherwise
 __beach.turtle.nest()           // where her nest is and which dusk it goes off
 __beach.turtle.hatch()          // bring the clutch up now (digs a nest if she has none)
 __beach.hatchlings.report()     // every nest on the island, and the live boil

@@ -626,6 +626,43 @@ window.__beach = {
     this.teleport(x, z, Math.atan2(-(c.x - x), -(c.z - z)), 0.02);
     return d.state();
   },
+  // Go and watch the turtle's night, whichever part of it is running: she
+  // gets the camera while she is ashore (stood off far enough not to freeze
+  // her), otherwise the nest does, from up the beach so the boil runs away
+  // from you toward the surf the way it really goes.
+  nestview(dist = 6) {
+    const busy = world.turtles.list.find((t) => t.state() !== 'idle');
+    if (busy) {
+      const p = busy.T.pos, az = busy.T.az;
+      const swimming = busy.state() === 'swimin' || busy.state() === 'swimout';
+      // While she is still out in the water there is nowhere to stand beside
+      // her, so wait up at the top of her run instead and let the haul-out
+      // come to you — but off to the side of the nest, never on it, or she
+      // crawls up into her freeze radius and the visit stalls there for good.
+      // Ashore, the same idea: seaward and to one side, clear of the 3.6m.
+      const bx = Math.cos(az), bz = Math.sin(az);
+      const x = swimming ? busy.T.nest.x - bz * dist : p.x + bx * dist * 0.75 - bz * dist * 0.6;
+      const z = swimming ? busy.T.nest.z + bx * dist : p.z + bz * dist * 0.75 + bx * dist * 0.6;
+      this.teleport(x, z, yawToward(x, z, p.x, p.z), swimming ? -0.06 : -0.12);
+      return { watching: 'turtle', doing: busy.state(),
+        at: [+p.x.toFixed(1), +p.z.toFixed(1)],
+        metresOff: +Math.hypot(x - p.x, z - p.z).toFixed(1) };
+    }
+    const nest = world.hatchlings.nests.filter((n) => !n.hatched).pop()
+      || world.hatchlings.nests[world.hatchlings.nests.length - 1];
+    if (!nest) return 'no nest yet · __beach.turtle.visit() to send her up the beach';
+    // up the beach from the nest, looking out over it at the water
+    const az = nest.az, r = Math.hypot(nest.x, nest.z);
+    const x = Math.cos(az) * (r - dist * 0.55), z = Math.sin(az) * (r - dist * 0.55);
+    const tx = Math.cos(az) * (r + 12), tz = Math.sin(az) * (r + 12);
+    this.teleport(x, z, yawToward(x, z, tx, tz), -0.26, 1.2);
+    const rep = world.hatchlings.report();
+    return { watching: rep.boiling ? 'the boil' : 'the nest',
+      at: [+nest.x.toFixed(1), +nest.z.toFixed(1)],
+      hatchOnDay: +nest.hatchOn.toFixed(2), today: rep.today,
+      daysLeft: nest.hatched ? 0 : +(nest.hatchOn - rep.today).toFixed(2),
+      outSoFar: rep.outSoFar };
+  },
   // stand on the lagoon bank looking across the water
   pondside(bearing = 0.9) {
     const L = lagoonInfo();
