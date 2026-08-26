@@ -2,9 +2,11 @@
 // sand, a single palm, a ring of sea, a few grass tufts — living under each
 // sky the island can roll. Every entry drives the same shared uniforms the
 // world's weather director does, so the palm bends, the sea roughens and the
-// sand soaks through the real shader paths; the rain, clouds, mist banks and
-// lightning are scaled-down local props, and the rainbow is the world's own
-// dome shrunk to stand over the islet instead of over the island.
+// sand soaks through the real shader paths; the rain, clouds and mist banks
+// are scaled-down local props, and the two things the sky actually draws are
+// the island's own: lightning.js forks its channel and schedules the
+// restrikes over a four-metre sea instead of two kilometres of it, and
+// rainbow.js hangs its dome over the islet instead of over the island.
 //
 // Two poses on each of the eight skies: `settled` is the weather in full
 // swing, `rolling in` resets to a calm sky and lets the front arrive the way
@@ -18,6 +20,7 @@ import { MeshData, buildPalm, palmMaterials } from '../world/palms.js';
 import { grassTuft, grassMaterial } from '../world/scatter.js';
 import { WEATHER_LOOKS } from '../world/weather.js';
 import { buildBow } from '../world/rainbow.js';
+import { boltRibbon, boltTrunk, boltPolys, boltPulses } from '../world/lightning.js';
 
 const R_ISLE = 2.5;   // sand crest radius
 const R_SEA = 4.6;    // the ring of sea around it
@@ -193,10 +196,13 @@ function buildEffects(rand) {
   rain.frustumCulled = false;
   fx.add(rain);
 
-  // lightning: a point light above the cloud deck, spiking per strike
-  const bolt = new THREE.PointLight(0xdfe9ff, 0, 26, 1.8);
-  bolt.position.set(0.4, 4.4, 0.2);
-  fx.add(bolt);
+  // lightning: the island's own forked channel at diorama scale, plus a
+  // point light standing at the strike so the islet lights from that side
+  const bolt = boltRibbon(96, 0.02, 0.5);
+  fx.add(bolt.halo, bolt.core);
+  const boltLamp = new THREE.PointLight(0xdfe9ff, 0, 26, 1.8);
+  boltLamp.position.set(0.4, 4.4, 0.2);
+  fx.add(boltLamp);
 
   // the rainbow: the island's own dome, a dozen meters across instead of
   // twelve kilometres. Same angles, same colors, arched behind the islet.
@@ -204,7 +210,10 @@ function buildEffects(rand) {
   bow.aim(BOW_ANTI);
   fx.add(bow.mesh);
 
-  return { fx, puffs, mists, rain, rainGeo, rainMat, rainSeed, rainPos, bolt, bow };
+  return {
+    fx, puffs, mists, rain, rainGeo, rainMat, rainSeed, rainPos,
+    bolt, boltLamp, bow,
+  };
 }
 
 function weatherEntry(id, label) {
@@ -221,6 +230,26 @@ function weatherEntry(id, label) {
       const state = { anim: 'settled' };
       const ch = { cloud: 0, rain: 0, fog: 0, wind: 1, bow: 0, wet: 0, flash: 0, strikeIn: 1.5, fall: 0 };
       let lastPose = 'settled';
+
+      // one live strike at a time, the same shape the island draws: a trunk
+      // from the cloud deck down onto the ring of sea, restruck two or three
+      // times inside a fifth of a second
+      const S = {
+        live: false, t: 0, pulse: -1, pulses: [], lit: 0, peak: 0,
+        top: new THREE.Vector3(), hit: new THREE.Vector3(), trunk: null,
+      };
+      function newStrike() {
+        const a = rand() * Math.PI * 2, d = R_ISLE * 0.9 + rand() * (R_SEA - R_ISLE * 0.9 - 0.3);
+        S.hit.set(Math.cos(a) * d, 0.03, Math.sin(a) * d);
+        S.top.set(S.hit.x * 0.35 + (rand() - 0.5) * 0.8, 3.5 + rand() * 0.7, S.hit.z * 0.35 + (rand() - 0.5) * 0.8);
+        S.trunk = boltTrunk(rand, S.top, S.hit);
+        S.pulses = boltPulses(rand);
+        S.pulse = -1;
+        S.lit = 0;
+        S.t = 0;
+        S.live = true;
+        eff.boltLamp.position.lerpVectors(S.hit, S.top, 0.45);
+      }
 
       return {
         object: root,
@@ -265,16 +294,35 @@ function weatherEntry(id, label) {
           islet.seaMat.color.lerpColors(SEA_FAIR, SEA_GRAY, Math.min(ch.cloud * 0.7 + ch.fog * 0.55, 1));
           islet.seaMat.roughness = 0.16 + 0.3 * rainK + 0.07 * Math.max(ch.wind - 1, 0);
 
-          // lightning: quick strikes while the cell is dark enough
+          // lightning: quick strikes while the cell is dark enough, each one
+          // a drawn channel that flickers and hands the flash back
           if (look.lightning && ch.cloud > 0.6) {
             ch.strikeIn -= dt;
             if (ch.strikeIn <= 0) {
-              ch.strikeIn = 2.2 + Math.random() * 3.6;
-              ch.flash = 0.8 + Math.random() * 0.4;
+              ch.strikeIn = 2.2 + rand() * 3.6;
+              newStrike();
             }
           }
-          ch.flash *= Math.exp(-dt * 7);
-          eff.bolt.intensity = ch.flash * 150;
+          ch.flash *= Math.exp(-dt * 6.5);
+          if (S.live) {
+            S.t += dt;
+            let idx = S.pulse;
+            for (let i = S.pulse + 1; i < S.pulses.length; i++) {
+              if (S.t >= S.pulses[i].at) idx = i;
+            }
+            if (idx > S.pulse) {
+              S.pulse = idx;
+              S.lit = S.pulses[idx].dur;
+              S.peak = S.pulses[idx].peak;
+              eff.bolt.setPolys(boltPolys(rand, S.top, S.hit, S.trunk));
+              ch.flash = Math.max(ch.flash, S.peak);
+            }
+            if (S.pulse === S.pulses.length - 1 && S.lit <= 0) S.live = false;
+          }
+          const lit = S.lit > 0 ? S.peak : 0;
+          if (S.lit > 0) S.lit -= dt;
+          eff.bolt.setEnergy(lit);
+          eff.boltLamp.intensity = ch.flash * 150;
 
           // cloud deck: white wisps on a breeze, a charcoal lid in a storm
           const cloudVis = Math.min(ch.cloud * 1.7, 1);

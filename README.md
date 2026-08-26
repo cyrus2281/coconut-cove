@@ -102,9 +102,26 @@ Everything is generated at startup from seeded noise — geometry, textures
   surf glowing electric blue-green and trace the retreating swash line on
   the sand; shooting stars streak the dome; a masthead light rounds the
   horizon.
-- **Weather** — every couple of days a squall builds: the sky goes leaden,
-  the sea grays and chops up, rain streaks lash the camera, the whole island
-  soaks dark and then dries back out. Palms thrash, audio pours.
+- **Weather** — eight skies roll on a seeded forecast: clear trade-wind days
+  most of all, but also fresh blows, gray lids, sea mists, drizzle, squalls,
+  thunderstorms and sunshowers trailing a rainbow. When a squall builds the
+  sky goes leaden, the sea grays and chops up, rain streaks lash the camera,
+  and the whole island soaks dark and then dries back out. Palms thrash,
+  audio pours.
+- **Lightning** — thunderstorms throw forked bolts into the sea offshore:
+  a jittered channel folded out of midpoint displacement, two to four
+  branches peeling off its lower reaches, drawn as a screen-facing emissive
+  ribbon (bright core, soft halo) with glow billboards at the impact, and
+  restruck two or three times inside a fifth of a second. Each stroke lights
+  the sky and the island **from the bolt's own bearing**, and the thunder
+  arrives late at 343 m/s. It is never one bang, because the channel is
+  kilometres long: the near end tears first, the rest keeps landing behind
+  it in duller and duller claps, and a low bed rolls on underneath for five
+  to nine seconds. A strike in the shallows cracks almost on the flash; one
+  two kilometres out is nothing but rumble, six seconds late, dimmed by the
+  rain haze the whole way. Rarely, and never while you are standing up
+  there, a bolt goes for the summit cairn instead: a skyline moment from
+  down on the sand.
 - **Rainbows** — when a shower pulls off the island and the sun gets under it,
   a bow rises opposite the sun, holds a minute or two and leaves with the
   drying ground. Not a decal: a shader that measures every pixel's angle from
@@ -146,7 +163,8 @@ Everything is generated at startup from seeded noise — geometry, textures
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
   are, parrots rasping out of the kapok canopy, a dolphin's blowhole chuff
-  from out on the lane, rain overhead. No audio files.
+  from out on the lane, rain overhead, and thunder rolling in from whichever
+  bearing the bolt struck on. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
   fig with a rideable rope swing, a shipwreck's ribs cresting a dune, and a
@@ -277,17 +295,19 @@ the island in isolation, each on a lit stage:
   rain), the volcano with its smoke column and night-lit crater (five
   kilometres out, and big enough to look it), a sister island, and the
   sloop.
-- **Weather** — one islet living under each of the eight skies, settled or
-  with the front rolling in, plus a **clearing sky**: the shower passes on a
-  loop and the bow comes up behind it, with a `double bow` pose that holds
-  the secondary and Alexander's band still to be read.
+- **Weather** — all eight skies over one scoop of sand and a ring of sea,
+  settled or rolling in. The thunderstorm strikes real forked bolts into its
+  four-metre sea, drawn by the island's own channel generator, and a ninth
+  entry, **clearing sky**, runs the shower passing on a loop with the bow
+  coming up behind it (plus a `double bow` pose that holds the secondary and
+  Alexander's band still to be read).
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
   underwater wash) and eight one-shots (fire crackle, gull cry, parrot
   squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each with
-  a live spectrum, a level meter, and the filter,
-  swell and gain numbers read straight off the running node graph. Here the
+  a live spectrum, a level meter, and the filter, swell and gain numbers
+  read straight off the running node graph. Here the
   poses are **where you hear it from**: at the waterline or up the dune, under
   the crown or a few steps off, blazing or dying down, drizzle or downpour.
   The layer soloed is the island's own, stood on island #2281 with a stub
@@ -313,6 +333,10 @@ __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.
 __beach.warp(30)                // fast-forward the world clock (30s)
 __beach.tide()                  // { level, rising }
 __beach.rain()                  // summon a squall (rain(false) clears it)
+__beach.weather.set('thunder')  // roll any of the eight skies in now
+__beach.bolt()                  // strike now: bolt(az) aims it out to sea on a
+                                // bearing, bolt('cairn') sends it at the summit
+__beach.weather.bolts()         // { live, where, dist, delay, flash, restrikes }
 __beach.rainbow(2)              // hang a bow now (2 asks for the secondary)
 __beach.weather.bowState()      // { bow, secondary, sunElevDeg, possible, ... }
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
