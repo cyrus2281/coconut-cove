@@ -91,6 +91,9 @@ export function buildWeather(camera, audio, sky) {
     W.id = WEATHER_LOOKS[id] ? id : 'sunny';
     W.spellT = (look.spell[0] + rand() * (look.spell[1] - look.spell[0])) * DAY_CYCLE_SECONDS;
     W.strikeIn = 5 + rand() * 9;
+    // thunder's noise beds take a moment to build: have them ready as the sky
+    // turns, not on the frame the first bolt lands
+    if (look.lightning && audio) audio.warmThunder();
     return W.id;
   }
 
