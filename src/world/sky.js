@@ -410,8 +410,11 @@ export function buildSky(scene, renderer, camera) {
     snapShadowTarget(roleDir, camera ? camera.position : sun.target.position, _snap);
     sun.target.position.copy(_snap);
     sun.position.copy(_snap).addScaledVector(roleDir, 340);
+    // a strike used to light the world from the sun's bearing, which is the
+    // one direction it never comes from — the bolt brings its own light now
+    // (lightning.js), so the flash keeps only a wash on the sun channel
     sun.intensity = Math.max(sunI, moonI, 0.02)
-      * (1 - 0.78 * storm) * (1 - 0.55 * fogW) + flash * 2.4;
+      * (1 - 0.78 * storm) * (1 - 0.55 * fogW) + flash * 0.9;
     if (moonRole) sun.color.setRGB(0.55, 0.65, 0.95);
     else PAL.light.get(elevDeg, sun.color);
     if (flash > 0.01) sun.color.lerp(_white, Math.min(flash, 1) * 0.7);
@@ -435,7 +438,10 @@ export function buildSky(scene, renderer, camera) {
       _c2.setRGB(0.78, 0.82, 0.86).multiplyScalar(0.05 + 0.95 * day);
       scene.fog.color.lerp(_c2, fogW * 0.85);
     }
-    if (flash > 0.01) scene.fog.color.lerp(_white, flash * 0.28);
+    // the flash whitens the air, but gently: the sky dome has no flash of
+    // its own, and washing the fog out any harder draws a hard bright line
+    // along the horizon where the fogged sea meets the unfogged dome
+    if (flash > 0.01) scene.fog.color.lerp(_white, flash * 0.14);
     scene.fog.density = FOG_DENSITY * (1 + 2.6 * storm) + 0.0135 * Math.pow(fogW, 1.5);
     uniforms.uFogDensity.value = scene.fog.density;
     uniforms.uFogColor.value.copy(scene.fog.color);

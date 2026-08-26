@@ -3,7 +3,8 @@
 // face, louder as you approach the waterline), a gentle lap rides the shore
 // everywhere, wind swells on the dune tops and in squalls, palms hiss when
 // you stand under a crown, rain drums during a squall, and gulls cry from
-// wherever they actually are, and parrots squawk out of the kapok canopy.
+// wherever they actually are, parrots squawk out of the kapok canopy, and
+// thunder rolls in late from wherever the bolt landed.
 
 import { islandHeight, shoreRadius } from './world/island.js';
 import { ZONES } from './world/swash.js';
@@ -533,42 +534,136 @@ export class OceanAudio {
     this.rainLo.g.gain.setTargetAtTime(k * 0.28, now, 0.8);
   }
 
-  // a thunderclap, `delay` seconds after its flash: distant strikes arrive as
-  // pure rumble, close ones lead with the tearing crack overhead
-  thunder(delay = 1, intensity = 1) {
+  // A thunderclap, `delay` seconds after its flash (distance / 343 m/s, which
+  // the caller works out). Thunder is not one bang: the channel is kilometres
+  // long, so its nearest stretch arrives first as a tearing crack and the
+  // rest keeps landing for seconds behind it, every burst duller than the one
+  // before as the air eats the highs and the ground and cloud base smear what
+  // is left. So this builds four things: the crack, a sub-bass thump under
+  // the near ones, a train of irregular claps, and a long rolling bed that
+  // swells and sags underneath the lot. Close strikes lead with the crack;
+  // far ones are nothing but roll. `from` (the strike point) pans it all to
+  // that bearing.
+  thunder(delay = 1, intensity = 1, from = null) {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx;
-    const at = ctx.currentTime + delay;
-    const close = Math.max(1 - delay / 3, 0);
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    src.playbackRate.value = 0.4 + Math.random() * 0.2;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(90 + close * 170, at);
-    lp.frequency.exponentialRampToValueAtTime(45, at + 2.4);
-    const g = ctx.createGain();
-    const amp = (0.5 + 0.5 * close) * 0.55 * intensity;
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(Math.max(amp, 0.001), at + 0.06 + (1 - close) * 0.35);
-    g.gain.exponentialRampToValueAtTime(0.001, at + 2.2 + Math.random() * 1.3);
-    src.connect(lp).connect(g).connect(this.fx);
-    src.start(at, Math.random() * 3);
-    src.stop(at + 4.2);
-    if (close > 0.4) {
-      const c = ctx.createBufferSource();
-      c.buffer = this.noiseBuf;
-      c.playbackRate.value = 1.5;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 900;
-      const cg = ctx.createGain();
-      cg.gain.setValueAtTime(0.4 * close * intensity, at);
-      cg.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
-      c.connect(hp).connect(cg).connect(this.fx);
-      c.start(at, Math.random() * 3, 0.6);
+    const t0 = ctx.currentTime + delay;
+    // 1 for a strike in the shallows, 0 for one out past two kilometres
+    const close = Math.pow(Math.max(1 - delay / 8, 0), 1.5);
+    const amp = 0.5 * intensity;
+
+    let out = this.fx;
+    if (from) {
+      const { pan } = this._spatial(from.x, from.z);
+      out = ctx.createStereoPanner();
+      out.pan.value = pan;
+      out.connect(this.fx);
     }
+
+    // one filtered burst off the noise bed: the shape the crack and every
+    // clap in the train are both cut from
+    const burst = (at, gain, freq, type, attack, decay, rate) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.playbackRate.value = rate;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = 0.7;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(Math.max(gain, 0.0002), at + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+      src.connect(f).connect(g).connect(out);
+      src.start(at, Math.random() * 2.5, attack + decay + 0.05);
+    };
+
+    // ---- the crack: the rip off the nearest stretch of channel. A single
+    // burst of the pink bed just clicks, and highpassing it much above 2 kHz
+    // leaves nothing to click with, so this is a few micro-rips inside a
+    // tenth of a second, played fast to drag the bed's energy upward, with
+    // one broader burst underneath to give the rip a body.
+    if (close > 0.12) {
+      const rips = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < rips; i++) {
+        burst(t0 + i * (0.012 + Math.random() * 0.03),
+          amp * (1.5 - i * 0.3) * close, 420 + 700 * close, 'highpass',
+          0.004, 0.05 + Math.random() * 0.12, 1.7 + Math.random() * 0.9);
+      }
+      burst(t0 + 0.02, amp * 0.9 * close, 900 + 900 * close, 'lowpass',
+        0.01, 0.25 + 0.4 * (1 - close), 1.1 + Math.random() * 0.4);
+    }
+
+    // ---- and the pressure wave under it: a short sub-bass thump
+    if (close > 0.2) {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(74 + Math.random() * 18, t0);
+      o.frequency.exponentialRampToValueAtTime(26, t0 + 0.55);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(amp * 1.1 * close, t0 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.8);
+      o.connect(g).connect(out);
+      o.start(t0);
+      o.stop(t0 + 0.85);
+    }
+
+    // ---- the train: the rest of the channel landing out of order, each
+    // arrival lower, softer and slacker than the last
+    const claps = 3 + Math.floor(Math.random() * 4);
+    let at = t0 + 0.04;
+    for (let i = 0; i < claps; i++) {
+      const age = claps > 1 ? i / (claps - 1) : 0;
+      const cut = (240 + 900 * close) * Math.pow(0.45, age) + 90;
+      burst(at, amp * (0.6 - 0.32 * age) * (0.55 + Math.random() * 0.55), cut,
+        'lowpass', 0.015 + age * 0.09,
+        0.3 + Math.random() * 0.45 + age * 0.8, 0.5 + Math.random() * 0.3);
+      at += 0.1 + Math.random() * (0.3 + age) + (1 - close) * 0.2;
+    }
+
+    // ---- the roll: a low bed swelling and sagging under the train on two
+    // slow wobbles, which is what turns a bang into thunder. It outlasts
+    // everything else, and the further out the bolt the longer it goes.
+    const span = 4.2 + 3.4 * (1 - close) + Math.random() * 1.6;
+    const tail = ctx.createBufferSource();
+    tail.buffer = this.noiseBuf;
+    tail.loop = true;
+    tail.playbackRate.value = 0.3 + Math.random() * 0.15;
+    const tlp = ctx.createBiquadFilter();
+    tlp.type = 'lowpass';
+    tlp.Q.value = 0.6;
+    tlp.frequency.setValueAtTime(165 + 115 * close, t0);
+    tlp.frequency.exponentialRampToValueAtTime(48, t0 + span);
+    const roll = ctx.createGain();
+    roll.gain.value = 0.55;
+    for (const [hz, depth] of [
+      [0.55 + Math.random() * 0.5, 0.3],
+      [1.7 + Math.random() * 1.4, 0.18],
+    ]) {
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = hz;
+      const d = ctx.createGain();
+      d.gain.value = depth;
+      lfo.connect(d).connect(roll.gain);
+      lfo.start(t0);
+      lfo.stop(t0 + span + 0.2);
+    }
+    // Staged, not one long exponential: a single ramp down to silence spends
+    // nearly all of its level in the first second and the roll is gone before
+    // it has rolled. This holds most of it through the first half.
+    const tg = ctx.createGain();
+    const peakG = Math.max(amp * (0.95 - 0.3 * close), 0.001);
+    const rise = 0.25 + (1 - close) * 0.9;
+    tg.gain.setValueAtTime(0.0001, t0);
+    tg.gain.exponentialRampToValueAtTime(peakG, t0 + rise);
+    tg.gain.exponentialRampToValueAtTime(peakG * 0.6, t0 + span * 0.45);
+    tg.gain.exponentialRampToValueAtTime(peakG * 0.2, t0 + span * 0.78);
+    tg.gain.exponentialRampToValueAtTime(0.0001, t0 + span);
+    tail.connect(tlp).connect(roll).connect(tg).connect(out);
+    tail.start(t0, Math.random() * 3);
+    tail.stop(t0 + span + 0.1);
   }
 
   // Listen to one thing at a time. `null` is the island's full mix; a layer

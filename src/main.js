@@ -275,6 +275,10 @@ scene.add(boat.group);
 
 const weather = buildWeather(camera, audio);
 scene.add(weather.group);
+// the lightning flash light sits in the scene, not in the weather group: that
+// group blinks off when your head goes under, and a light coming and going
+// would recompile every material in the world
+scene.add(weather.flashLight);
 applySeedMood(); // the seed picks the arrival hour + sky
 
 // the underwater feel (fog, sun shafts, motes, bubbles, boundary message)
@@ -637,6 +641,10 @@ window.__beach = {
     return { center: [+L.x.toFixed(1), +L.z.toFixed(1)], level: +L.level.toFixed(2) };
   },
   rain: (on = true) => weather.rain(on),
+  // put a bolt in the sky right now: pass an azimuth (rad) to aim it out to
+  // sea on a bearing you can see, 'cairn' to send it at the summit, or nothing
+  // and let it roll its own site
+  bolt: (aim) => weather.bolt(aim),
   // strand the next scheduled message bottle right now (bottle(1234) for a
   // note from a specific island), and read any island's true facts
   bottle: (seed) => world.bottles.strandNow(seed),
