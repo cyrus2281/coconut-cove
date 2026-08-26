@@ -46,7 +46,7 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `P` | **postcard**: compose the view into a framed PNG and download it (same as the 📷 button top-right) |
 | `M` | toggle ocean sound |
 | `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The map button bottom-right unfolds the island map (tap the dim, or the pill, to fold it away); the 📷 button top-right takes a postcard |
+| touch | 📱 on-screen joystick + JUMP, drag the world to look (auto-enables on first touch). The stick is a throttle, not a switch: its reach off centre is your gait, from a stroll near the middle to a flat sprint with the knob against the rim (the ring lights up when it gets there). Contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The map button bottom-right unfolds the island map (tap the dim, or the pill, to fold it away); the 📷 button top-right takes a postcard |
 
 ## What's inside
 
@@ -288,7 +288,7 @@ Everything is generated at startup from seeded noise — geometry, textures
   blowhole chuff carrying in from the lane. Now and then the pod cuts the
   corner to meet the sloop, rides the pressure wave off her bow for half a
   lap and peels away. The whole pod is one draw call.
-- **Flying fish** — sprint (`Shift`) along the surface over deep water and a
+- **Flying fish** — sprint (`Shift`, or the stick at the rim) along the surface over deep water and a
   handful of them erupt ahead of you: a leap out of the swell, wing-fins
   snapping open, a flat glide of 10-20 m about a metre over the water, the odd
   tail-tap on a crest to buy another few metres, then a nose-down splash back

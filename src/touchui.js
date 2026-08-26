@@ -5,6 +5,12 @@
 // back/forward — and on the swing, forward/back is the lean that pumps), the
 // buttons hold player.touchJump / player.touchDive / player.touchLetGo. Mouse
 // fallbacks are wired so the controls are testable on desktop too.
+//
+// There is no sprint button: the stick's own reach is the pace (player.js
+// turns it into a gait), and the ring lights up once the knob is far enough
+// out to be running, which is the only feedback that used to need one.
+
+import { STICK_RUN } from './player.js';
 
 export function buildTouchUI(player) {
   const root = document.getElementById('touchui');
@@ -12,7 +18,6 @@ export function buildTouchUI(player) {
   const knob = document.getElementById('knob');
   const jump = document.getElementById('jumpBtn');
   const dive = document.getElementById('diveBtn');
-  const run = document.getElementById('runBtn');
   const letGo = document.getElementById('letGoBtn');
   const TRAVEL = 46; // knob travel radius in px
 
@@ -28,11 +33,13 @@ export function buildTouchUI(player) {
     if (len > TRAVEL) { dx = (dx / len) * TRAVEL; dy = (dy / len) * TRAVEL; }
     setKnob(dx, dy);
     player.touchMove.set(dx / TRAVEL, dy / TRAVEL);
+    joy.classList.toggle('fast', Math.min(len / TRAVEL, 1) >= STICK_RUN);
   }
 
   function release() {
     player.touchMove.set(0, 0);
     setKnob(0, 0);
+    joy.classList.remove('fast');
   }
 
   // --- joystick: touch ---
@@ -122,21 +129,7 @@ export function buildTouchUI(player) {
   letGo.addEventListener('mousedown', letGoPress);
   window.addEventListener('mouseup', letGoUnpress);
 
-  // --- run toggle (holding a third control while thumb-looking is a
-  // finger too many, so a tap latches the sprint on or off) ---
-  const setRun = (on) => {
-    player.touchRun = on;
-    run.classList.toggle('latched', on);
-  };
-  const runTap = (e) => {
-    e.preventDefault(); e.stopPropagation();
-    setRun(!player.touchRun);
-  };
-  run.addEventListener('touchstart', runTap, { passive: false });
-  run.addEventListener('mousedown', runTap);
-
-  // in the water the jump thumb becomes the float thumb (and the sprint
-  // latch resets — swim pace is its own decision)
+  // in the water the jump thumb becomes the float thumb
   let wasSwimming = false;
   function setSwimming(s) {
     if (s === wasSwimming) return;
@@ -144,18 +137,16 @@ export function buildTouchUI(player) {
     root.classList.toggle('swimming', s);
     jump.textContent = s ? 'FLOAT' : 'JUMP';
     if (!s) diveUnpress();
-    setRun(false);
   }
 
   // aboard the swing the thumbs have one job (pump with the stick, LET GO to
-  // fly), so jump, dive and the sprint latch step aside for the duration
+  // fly), so jump and dive step aside for the duration
   let wasSwinging = false;
   function setSwinging(s) {
     if (s === wasSwinging) return;
     wasSwinging = s;
     root.classList.toggle('swinging', s);
-    if (s) setRun(false);
-    else letGoUnpress();
+    if (!s) letGoUnpress();
   }
 
   return {
@@ -169,7 +160,6 @@ export function buildTouchUI(player) {
       root.classList.add('hidden');
       document.body.classList.remove('touch-ui');
       release();
-      setRun(false);
       letGoUnpress();
     },
     get active() { return !root.classList.contains('hidden'); },

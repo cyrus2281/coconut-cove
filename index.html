@@ -195,6 +195,12 @@
       background: rgba(255, 255, 255, 0.55);
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
     }
+    /* the stick is the throttle, so the ring says when the knob has reached
+       far enough out to be a sprint. This is the sprint's only tell now */
+    #joy.fast {
+      border-color: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.22);
+    }
     #jumpBtn {
       position: absolute;
       right: calc(28px + env(safe-area-inset-right));
@@ -246,26 +252,7 @@
     #touchui.swinging #letGoBtn { display: block; }
     #letGoBtn.pressed { background: rgba(255, 235, 200, 0.45); }
     #touchui.swinging #jumpBtn,
-    #touchui.swinging #diveBtn,
-    #touchui.swinging #runBtn { display: none; }
-    /* sprint toggle: tap to latch, tap to walk again */
-    #runBtn {
-      position: absolute;
-      left: calc(46px + env(safe-area-inset-left));
-      bottom: calc(178px + env(safe-area-inset-bottom));
-      width: 68px; height: 68px; border-radius: 50%;
-      font-size: 13px; letter-spacing: 0.12em;
-      font-family: ui-monospace, Menlo, monospace;
-      color: #fff; border: 2px solid rgba(255, 255, 255, 0.4);
-      background: rgba(10, 25, 35, 0.32);
-      backdrop-filter: blur(4px);
-      pointer-events: auto; touch-action: none;
-      -webkit-user-select: none; user-select: none;
-    }
-    #runBtn.latched {
-      background: rgba(255, 255, 255, 0.42);
-      border-color: rgba(255, 255, 255, 0.75);
-    }
+    #touchui.swinging #diveBtn { display: none; }
     #controls {
       display: flex; gap: 22px; flex-wrap: wrap; justify-content: center;
       font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
@@ -319,7 +306,7 @@
     /* Contextual prompt pills: "E  lie back", "B  build a sandcastle". A
        keycap hint under a mouse; once the thumb controls are up they become
        real tap (and press-and-hold) targets, so they get a proper 46px
-       height and sit clear above the joystick, JUMP, DIVE and RUN. */
+       height and sit clear above the joystick, JUMP and DIVE. */
     .promptRow {
       position: fixed; left: 50%; transform: translateX(-50%);
       display: flex; gap: 10px; z-index: 6; pointer-events: none;
@@ -555,8 +542,8 @@
 
         <dl class="guideList tcOnly">
           <dt><b class="bare"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9.4"/><circle cx="13.6" cy="13.2" r="3.9" fill="currentColor" stroke="none"/></svg></b></dt><dd>move · swim · pump the swing</dd>
+          <dt><b class="bare">further out</b></dt><dd>stroll · walk · jog · sprint at the rim</dd>
           <dt><b class="bare">drag</b></dt><dd>look · underwater, swim where you look</dd>
-          <dt><b>RUN</b></dt><dd>latch a sprint on · off</dd>
           <dt><b>JUMP</b></dt><dd>jump · FLOAT up in the water</dd>
           <dt><b><span class="gl">⟳</span></b></dt><dd>new island (top left)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/><path d="M9 4.2v13.2M15 6.6v13.2"/></svg></b></dt><dd>the island map (bottom right)</dd>
@@ -578,7 +565,6 @@
     <button id="diveBtn">DIVE</button>
     <button id="jumpBtn">JUMP</button>
     <button id="letGoBtn">LET GO</button>
-    <button id="runBtn">RUN</button>
   </div>
 
   <script type="module" src="/src/main.js"></script>
