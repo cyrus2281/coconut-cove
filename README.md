@@ -294,59 +294,80 @@ Everything is generated at startup from seeded noise — geometry, textures
 ## Component viewer
 
 Open <http://localhost:5173/components> for a debug gallery of every piece of
-the island in isolation, each on a lit stage:
+the island in isolation, each on a lit stage. Ninety-three entries, filed by
+where they live rather than by when they were written:
 
-- **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
-  moving house, the last one staged between the shell it is leaving and the
-  one it is moving into), turtles (the nester, the open-water cruiser and a
-  hatchling out of the nest), butterflies, the dusk bat (hawking, or bursting
-  from its roost), all the reef fish, the shark, the dolphin, the ray, the
-  flying fish (wings stowed / snapping open / locked flat for the glide), the
-  moon jelly and the moray, with their poses on buttons
+- **Creatures** — by habitat. The **shore**: gull, ghost crab, hermit crab
+  (amble / tuck in / moving house, the last one staged between the shell it is
+  leaving and the one it is moving into), the gecko on its boulder, and both
+  ends of the turtle's night — the nester (crawl / dig / rest) and a hatchling
+  out of the nest. **Forest & interior**: the parrot flying the same instanced
+  card the canopy sees, the coconut crab (patrolling, working a nut, frozen
+  still), butterflies, and the dusk bat hawking or bursting from its roost.
+  **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
+  **The reef**: all eight reef fish and the moray in its den. **Open water**:
+  the shark, the dolphin, the green turtle and the flying fish (wings stowed /
+  snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
-- **Forest** — the coconut crab (patrolling, working a nut, frozen still)
-  and a parrot flying the same instanced card the canopy sees, crossing,
-  gliding or folded on a perch.
-- **Palms & trees** — a coconut palm, a single frond green or dead, and the
-  grandmother fig with her rope swing. Wind is the pose: still air, breeze,
-  gale, driven through the same `uWindAmp` the grove sways on (the empty
-  swing answers to it too). The fig has a fourth pose, **swinging**: the same
-  pendulum the island rides, pumped by an invisible rider, so you can watch
-  the weighted seat trace its arc.
-- **Undergrowth** — dune grass, pond reeds, seaweed wrack.
-- **Beach** — a kickable coconut (at rest, rolling, afloat), a message in a
-  bottle (stranded, afloat, note open — carrying a real note from a real
-  seed), the four shell species, a starfish, a drift of pebbles, driftwood,
-  a shore boulder, and a sandcastle (fresh, with the tide coming in, or
-  slumped to a lump) whose ruin plays out on the pose button.
-- **Camp** — the walker's cairn, the wrecked hull dug out of its dune, the
-  campfire (blazing / squall / after the rain), the hammock slung between
-  two palms, and footprint decals for a walker, a crab and a turtle.
-- **Coral garden** — brain, staghorn in both morphs, table coral, sea fan,
-  barrel sponge, anemone, urchin, sea star, seagrass, reef boulder, and a
-  giant clam that slams shut on cue.
-- **Water & horizon** — the freshwater pond in its own basin (calm or in the
-  rain), the volcano with its smoke column and night-lit crater (five
-  kilometres out, and big enough to look it) under a clear sky, in a squall,
-  or on a restless night, where it brings its own dark and works the vent the
-  way the island's rare eventful nights do; a sister island, and the sloop.
+- **Flora** — **palms** (a coconut palm, a single frond green or dead),
+  **canopy** (the grandmother fig with her rope swing, kapok, tropical
+  almond), **understory** (banana clump, tree fern, big-leaf shrub) and
+  **ground cover** (dune grass, pond reeds). Wind is the pose: still air,
+  breeze, gale, driven through the same `uWindAmp` the grove sways on (the
+  empty swing answers to it too). The fig has a fourth pose, **swinging**: the
+  same pendulum the island rides, pumped by an invisible rider, so you can
+  watch the weighted seat trace its arc.
+- **Beach** — **on the sand**: a kickable coconut (at rest, rolling, afloat),
+  a message in a bottle (stranded, afloat, note open — carrying a real note
+  from a real seed), a sandcastle whose ruin plays out on the pose button, and
+  footprint decals for a walker, a crab and a turtle. **Drift line**: the four
+  shell species, a starfish, a drift of pebbles, driftwood, a shore boulder
+  and the seaweed wrack the last high tide left. **Castaway camp**: the
+  campfire (blazing / squall / after the rain), the hammock slung between two
+  palms, the walker's cairn and the wrecked hull dug out of its dune.
+- **Coral garden** — **corals**: brain, staghorn in both morphs, table coral,
+  sea fan, barrel sponge. **Sea floor**: anemone, urchin, sea star, seagrass,
+  reef boulder, and a giant clam that slams shut on cue.
+- **Landscape** — the freshwater pond in its own basin (calm or in the rain);
+  and out on the **horizon** the volcano with its smoke column and night-lit
+  crater (five kilometres out, and big enough to look it) under a clear sky,
+  in a squall, or on a restless night, where it brings its own dark and works
+  the vent the way the island's rare eventful nights do; a sister island, and
+  the sloop.
 - **Weather** — all eight skies over one scoop of sand and a ring of sea,
   settled or rolling in. The thunderstorm strikes real forked bolts into its
   four-metre sea, drawn by the island's own channel generator, and a ninth
   entry, **clearing sky**, runs the shower passing on a loop with the bow
   coming up behind it (plus a `double bow` pose that holds the secondary and
   Alexander's band still to be read).
-- **Audio** — the one section with nothing to look at: every track the island
-  synthesizes, on its own. Nine looping beds (both surf beaches, the shore
-  lap, wind, palm rustle, the two halves of the rain, the campfire and the
-  underwater wash) and nine one-shots (fire crackle, gull cry, bat chitter,
-  parrot squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each
-  with a live spectrum, a level meter, and the filter, swell and gain numbers
-  read straight off the running node graph. Here the
-  poses are **where you hear it from**: at the waterline or up the dune, under
-  the crown or a few steps off, blazing or dying down, drizzle or downpour.
-  The layer soloed is the island's own, stood on island #2281 with a stub
-  listener, so a track sounds exactly as it does out there.
+- **Audio** — the one group with nothing to look at: every track the island
+  synthesizes, on its own. Nine **ambience beds** (both surf beaches, the
+  shore lap, wind, palm rustle, the two halves of the rain, the campfire and
+  the underwater wash) and nine **one-shots** (fire crackle, gull cry, bat
+  chitter, parrot squawk, coconut thock, splash, thunder, dolphin chuff,
+  bubble), each with a live spectrum, a level meter, and the filter, swell and
+  gain numbers read straight off the running node graph. Here the poses are
+  **where you hear it from**: at the waterline or up the dune, under the crown
+  or a few steps off, blazing or dying down, drizzle or downpour. The layer
+  soloed is the island's own, stood on island #2281 with a stub listener, so a
+  track sounds exactly as it does out there.
+
+**Finding things.** The search box at the top of the rail filters all 93
+entries as you type, over labels, ids, habitats and aliases: `bird` finds the
+gull and the parrot, `crab` the three crabs, `coral` the whole garden, `tree`
+the palms and the giants, and `btrfly` still lands on the butterfly. Poses are
+searchable too, so `glide` turns up everything that does. Groups collapse (and
+stay collapsed) so a long rail stays walkable.
+
+**Keyboard.** `/` focuses search, `↑`/`↓` step through the list, `↵` loads the
+highlighted hit, `esc` clears. `1`…`9` pick a pose, `r` rerolls, `t`/`w`/`g`
+toggle turntable, wireframe and grid, `n` flips to night, and `?` shows the
+sheet.
+
+**Links.** Whatever you are looking at is in the URL — `#gull`, or
+`#gull:3fa9c1b2` once a reroll has moved off the default seed — so a reload
+comes back to it and a specimen worth arguing about can be pasted to someone
+else. The seed is also printed under the triangle count.
 
 Every entry is built by the island's own code, so what you judge here is
 what grows out there; the props that hunt for a site (fig, campfire, pond)
@@ -354,7 +375,8 @@ bring a patch of real terrain with them, and **reroll** regrows the island
 under them. Plus beach and underwater lighting, night mode, turntable,
 wireframe, and live triangle/fps stats. (`window.__viewer` offers
 `load(id)`, `pose(id)` and `orbit(azimuth, polar, dist)` for scripted
-screenshots, plus `play()`, `stop()` and `track()` for the audio section.)
+screenshots, `items()` and `search(q)` for the rail's own view of the
+catalog, plus `play()`, `stop()` and `track()` for the audio group.)
 
 ## Debug console
 

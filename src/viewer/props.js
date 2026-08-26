@@ -4,6 +4,10 @@
 // that hunt for their own site (the fig, the campfire, the pond) are built
 // where the height field puts them and then slid to the studio origin with
 // a patch of their own ground under them.
+//
+// A prop's `section` is the part of the island it grows on, and catalog.js
+// hangs those sections off the rail's groups. The order below matches the
+// rail top to bottom.
 
 import * as THREE from 'three';
 import { mulberry32, Simplex2 } from '../core/rng.js';
@@ -191,11 +195,25 @@ function stillEntry(id, label, section, env, build) {
   };
 }
 
+// One kind out of the reef's instanced garden, standing alone.
+function reefEntry(kind, label, section, opts = {}) {
+  return {
+    id: 'reef-' + kind, label, section, env: 'water',
+    build(rand) {
+      const inst = oneInstance(reefGeometry(kind), reefMaterial(kind), {
+        scale: opts.scale,
+        tint: opts.tints ? pick(rand, opts.tints) : null,
+      });
+      return { object: inst, anims: [], state: { anim: null }, tick() {} };
+    },
+  };
+}
+
 // ---------------------------------------------------------------- the props
 
 export const PROPS = [
-  // ------------------------------------------------------------ palms
-  windEntry('palm', 'coconut palm', 'palms & trees', (rand) => {
+  // ------------------------------------------------------------------- palms
+  windEntry('palm', 'coconut palm', 'palms', (rand) => {
     const bark = new MeshData(), leaf = new MeshData(), husk = new MeshData();
     const leanA = rand() * Math.PI * 2;
     buildPalm(bark, leaf, husk, {
@@ -212,9 +230,8 @@ export const PROPS = [
     }
     return group;
   }),
-
   {
-    id: 'frond', label: 'palm frond', section: 'palms & trees', env: 'beach',
+    id: 'frond', label: 'palm frond', section: 'palms', env: 'beach',
     build(rand) {
       // one green frond and one dead one from the same crown, swapped by
       // pose: the leaflets fold harder and hang lower once they die
@@ -264,8 +281,9 @@ export const PROPS = [
     },
   },
 
+  // ------------------------------------------------------------------ canopy
   {
-    id: 'fig', label: 'grandmother fig', section: 'palms & trees', env: 'beach',
+    id: 'fig', label: 'grandmother fig', section: 'canopy', env: 'beach',
     build(rand) {
       reseedWorld(rand);
       const fig = buildFig();
@@ -300,26 +318,26 @@ export const PROPS = [
       };
     },
   },
-
-  // ------------------------------------------------------------ forest
-  windEntry('kapok', 'kapok tree', 'forest', (rand) => ({
+  windEntry('kapok', 'kapok tree', 'canopy', (rand) => ({
     object: buildForestPlant('kapok', rand),
   })),
-  windEntry('almond', 'tropical almond', 'forest', (rand) => ({
+  windEntry('almond', 'tropical almond', 'canopy', (rand) => ({
     object: buildForestPlant('almond', rand),
   })),
-  windEntry('banana', 'banana clump', 'forest', (rand) => ({
+
+  // -------------------------------------------------------------- understory
+  windEntry('banana', 'banana clump', 'understory', (rand) => ({
     object: buildForestPlant('banana', rand),
   })),
-  windEntry('fern', 'tree fern', 'forest', (rand) => ({
+  windEntry('fern', 'tree fern', 'understory', (rand) => ({
     object: buildForestPlant('fern', rand),
   })),
-  windEntry('bigleaf', 'big-leaf shrub', 'forest', (rand) => ({
+  windEntry('bigleaf', 'big-leaf shrub', 'understory', (rand) => ({
     object: buildForestPlant('shrub', rand),
   })),
 
-  // ------------------------------------------------------------ undergrowth
-  windEntry('duneGrass', 'dune grass', 'undergrowth', (rand) => {
+  // ------------------------------------------------------------ ground cover
+  windEntry('duneGrass', 'dune grass', 'groundcover', (rand) => {
     const data = new MeshData();
     for (let i = 0; i < 5; i++) {
       const a = rand() * Math.PI * 2, d = i === 0 ? 0 : 0.2 + rand() * 0.5;
@@ -327,8 +345,7 @@ export const PROPS = [
     }
     return meshOf(data, grassMaterial());
   }),
-
-  windEntry('reeds', 'pond reeds', 'undergrowth', (rand) => {
+  windEntry('reeds', 'pond reeds', 'groundcover', (rand) => {
     const data = new MeshData();
     for (let i = 0; i < 4; i++) {
       const a = rand() * Math.PI * 2, d = i === 0 ? 0 : 0.25 + rand() * 0.55;
@@ -337,16 +354,9 @@ export const PROPS = [
     return meshOf(data, reedMaterial());
   }),
 
-  stillEntry('seaweed', 'seaweed wrack', 'undergrowth', 'beach', (rand) => {
-    const data = new MeshData();
-    seaweedClump(data, 0, 0, rand, FLAT);
-    seaweedClump(data, 0.3, -0.25, rand, FLAT);
-    return meshOf(data, seaweedMaterial());
-  }),
-
-  // ------------------------------------------------------------ beach
+  // ------------------------------------------------------------- on the sand
   {
-    id: 'coconut', label: 'coconut', section: 'beach', env: 'beach',
+    id: 'coconut', label: 'coconut', section: 'sand', env: 'beach',
     build(rand) {
       const { mesh, r } = nutMesh(rand);
       mesh.position.y = r * 0.8;
@@ -376,9 +386,8 @@ export const PROPS = [
       };
     },
   },
-
   {
-    id: 'bottle', label: 'message in a bottle', section: 'beach', env: 'beach',
+    id: 'bottle', label: 'message in a bottle', section: 'sand', env: 'beach',
     build(rand) {
       const group = new THREE.Group();
       const { group: bottle, R } = bottleMesh(rand);
@@ -423,94 +432,8 @@ export const PROPS = [
       };
     },
   },
-
-  stillEntry('shells', 'sea shells', 'beach', 'beach', (rand) => {
-    // the four species the drift line collects, laid out side by side at
-    // the sizes they wash up in
-    const group = new THREE.Group();
-    const mat = shellMaterial();
-    const kinds = [
-      { geo: spiralShellGeometry(2.6, 1.35), s: 0.10, lay: true },
-      { geo: spiralShellGeometry(3.4, 2.3), s: 0.075, lay: true },
-      { geo: scallopGeometry(), s: 0.11, lay: false },
-      { geo: clamGeometry(), s: 0.095, lay: false },
-    ];
-    kinds.forEach((kind, i) => {
-      const tinted = mat.clone(); // shares the one painted texture
-      tinted.color.setRGB(...pick(rand, SHELL_TINTS));
-      const mesh = new THREE.Mesh(kind.geo, tinted);
-      mesh.scale.setScalar(kind.s / 0.5);
-      mesh.rotation.set(
-        kind.lay ? Math.PI / 2 + (rand() - 0.5) * 0.5 : (rand() - 0.5) * 0.24,
-        rand() * Math.PI * 2,
-        (rand() - 0.5) * 0.3
-      );
-      mesh.position.set((i - 1.5) * 0.32, kind.s * 0.2, 0);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-    });
-    return group;
-  }),
-
-  stillEntry('starfish', 'starfish', 'beach', 'beach', (rand) => {
-    const mesh = new THREE.Mesh(starfishGeometry(), starfishMaterial());
-    mesh.scale.setScalar(0.12 + rand() * 0.04);
-    mesh.rotation.y = rand() * Math.PI * 2;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  }),
-
-  stillEntry('pebbles', 'pebble drift', 'beach', 'beach', (rand) => {
-    // a hand's width of the drift line: the same lumps at the same sizes,
-    // just without the kilometre of beach they usually spread over
-    const { geo, mat, shades } = pebbleAssets();
-    const COUNT = 160;
-    const inst = new THREE.InstancedMesh(geo, mat, COUNT);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(),
-      e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    for (let i = 0; i < COUNT; i++) {
-      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * 0.5;
-      const s = (0.006 + rand() * 0.012) / 0.5;
-      e.set(rand() * 6.28, rand() * 6.28, rand() * 6.28);
-      q.setFromEuler(e);
-      v.set(Math.cos(a) * d, -0.002, Math.sin(a) * d * 0.55);
-      sc.set(s * (0.7 + rand() * 0.6), s * (0.45 + rand() * 0.3), s * (0.7 + rand() * 0.6));
-      inst.setMatrixAt(i, m.compose(v, q, sc));
-      inst.setColorAt(i, pick(rand, shades));
-    }
-    inst.receiveShadow = true;
-    return inst;
-  }),
-
-  stillEntry('driftwood', 'driftwood', 'beach', 'beach', (rand) => {
-    const len = 2.6 + rand() * 1.2, r = 0.13 + rand() * 0.05;
-    const mesh = new THREE.Mesh(driftwoodGeo(len, r), driftwoodMaterial());
-    mesh.position.y = r * 0.55;
-    mesh.rotation.y = rand() * Math.PI * 2;
-    mesh.rotation.z = (rand() - 0.5) * 0.12;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  }),
-
-  stillEntry('boulder', 'shore boulder', 'beach', 'beach', (rand) => {
-    const size = 1.0 + rand() * 1.1;
-    const seed = (rand() * 0xffffffff) >>> 0;
-    const mesh = new THREE.Mesh(
-      boulderGeo(size, new Simplex2(seed), rand() * 20, rand() * 20),
-      boulderMaterial()
-    );
-    mesh.position.y = size * 0.10;
-    mesh.rotation.y = rand() * Math.PI * 2;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  }),
-
   {
-    id: 'sandcastle', label: 'sandcastle', section: 'beach', env: 'beach',
+    id: 'sandcastle', label: 'sandcastle', section: 'sand', env: 'beach',
     // the sand maps are painted once and shared by every castle, so they
     // must survive unloading this entry
     shared: true,
@@ -566,99 +489,8 @@ export const PROPS = [
       };
     },
   },
-
-  // ------------------------------------------------------------ camp
-  stillEntry('cairn', 'walker cairn', 'camp', 'beach', (rand) => {
-    const group = new THREE.Group();
-    group.add(cairnStack(rand, new Simplex2((rand() * 0xffffffff) >>> 0), 0, 0, 0));
-    group.add(cairnRing(rand, 0, 0, FLAT));
-    return group;
-  }),
-
-  stillEntry('wreck', 'wrecked hull', 'camp', 'beach', (rand) => {
-    // the dunes swallow the lower arcs out there; here the whole hull is
-    // above ground, which is the point of looking at it in here
-    const mesh = new THREE.Mesh(wreckGeo(rand), wreckMaterial());
-    mesh.position.y = 0.1;
-    mesh.rotation.y = rand() * Math.PI * 2;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  }),
-
   {
-    id: 'campfire', label: 'campfire', section: 'camp', env: 'beach',
-    build(rand) {
-      reseedWorld(rand);
-      // the island lights two of these; the beach one is the diorama's
-      const fire = buildCampfire().fire('beach');
-      const state = { anim: 'blazing' };
-      return {
-        object: sited(fire.group, { x: fire.pos.x, z: fire.pos.z, r: 3.2 }),
-        focus: fire.group,
-        floor: false,
-        anims: [
-          { id: 'blazing', label: 'blazing' },
-          { id: 'squall', label: 'squall' },
-          { id: 'soaked', label: 'after the rain' },
-        ],
-        state,
-        tick(t, dt) {
-          // the fire reads the weather uniforms, so the poses set weather
-          const storm = state.anim === 'squall' ? 1 : 0;
-          const wet = state.anim === 'blazing' ? 0 : 1;
-          uniforms.uStorm.value += (storm - uniforms.uStorm.value) * Math.min(dt * 2, 1);
-          uniforms.uRainWet.value += (wet - uniforms.uRainWet.value) * Math.min(dt * 2, 1);
-          fire.update(t, dt);
-        },
-      };
-    },
-  },
-
-  {
-    id: 'hammock', label: 'hammock', section: 'camp', env: 'beach',
-    build(rand) {
-      // slung between two palms, the way the island always finds a pair
-      const group = new THREE.Group();
-      const bark = new MeshData(), leaf = new MeshData(), husk = new MeshData();
-      const anchors = [];
-      for (const side of [-1, 1]) {
-        const x = side * 2.1;
-        const tree = buildPalm(bark, leaf, husk, {
-          x, z: 0, baseY: -0.22,
-          height: 5.9 + rand() * 1.2,
-          leanDir: new THREE.Vector2(side * 0.6, rand() - 0.5),
-          leanAmount: 0.45 + rand() * 0.5,
-          seed: (rand() * 0xffffffff) >>> 0,
-        });
-        const k = Math.min(1.55 / tree.height, 0.35);
-        anchors.push(tree.base.clone().lerp(tree.crown, k));
-      }
-      const { barkMat, leafMat, huskMat } = palmMaterials();
-      for (const [data, mat] of [[bark, barkMat], [leaf, leafMat], [husk, huskMat]]) {
-        group.add(meshOf(data, mat));
-      }
-      const rig = hammockRig(anchors[0], anchors[1]);
-      group.add(rig.group);
-
-      const state = { anim: 'breeze' };
-      return {
-        object: group,
-        focus: rig.group,
-        anims: WIND_ANIMS,
-        state,
-        tick(t, dt) {
-          windTick(state, dt);
-          // the same swing buildHammock gives it: harder in a blow
-          const amp = 0.035 + uniforms.uWindAmp.value * 0.03;
-          rig.swing.rotation.x = Math.sin(t * 0.62) * amp + Math.sin(t * 1.7) * amp * 0.2;
-        },
-      };
-    },
-  },
-
-  {
-    id: 'footprints', label: 'footprints', section: 'camp', env: 'beach',
+    id: 'footprints', label: 'footprints', section: 'sand', env: 'beach',
     build() {
       // decals fade over ~90s and wash out under the surge, so the studio
       // lays a whole trail at once and walks it again before it goes
@@ -706,32 +538,197 @@ export const PROPS = [
     },
   },
 
-  // ------------------------------------------------------------ coral garden
-  ...[
-    ['brain', 'brain coral', { scale: 0.85 }],
-    ['stagA', 'staghorn coral', { scale: 1.3 }],
-    ['stagB', 'staghorn coral · violet', { scale: 1.3 }],
-    ['table', 'table coral', { scale: 1.2 }],
-    ['fan', 'sea fan', { scale: 1.1, tints: FAN_TINTS }],
-    ['sponge', 'barrel sponge', { scale: 1.1, tints: SPONGE_TINTS }],
-    ['anemone', 'anemone', { scale: 1.4, tints: ANEM_TINTS }],
-    ['urchin', 'sea urchin', { scale: 1.4 }],
-    ['star', 'sea star', { scale: 1.4, tints: STAR_TINTS }],
-    ['grass', 'seagrass', { scale: 1.3 }],
-    ['rock', 'reef boulder', { scale: 1.0 }],
-  ].map(([kind, label, opts]) => ({
-    id: 'reef-' + kind, label, section: 'coral garden', env: 'water',
-    build(rand) {
-      const inst = oneInstance(reefGeometry(kind), reefMaterial(kind), {
-        scale: opts.scale,
-        tint: opts.tints ? pick(rand, opts.tints) : null,
-      });
-      return { object: inst, anims: [], state: { anim: null }, tick() {} };
-    },
-  })),
+  // -------------------------------------------------------------- drift line
+  stillEntry('shells', 'sea shells', 'driftline', 'beach', (rand) => {
+    // the four species the drift line collects, laid out side by side at
+    // the sizes they wash up in
+    const group = new THREE.Group();
+    const mat = shellMaterial();
+    const kinds = [
+      { geo: spiralShellGeometry(2.6, 1.35), s: 0.10, lay: true },
+      { geo: spiralShellGeometry(3.4, 2.3), s: 0.075, lay: true },
+      { geo: scallopGeometry(), s: 0.11, lay: false },
+      { geo: clamGeometry(), s: 0.095, lay: false },
+    ];
+    kinds.forEach((kind, i) => {
+      const tinted = mat.clone(); // shares the one painted texture
+      tinted.color.setRGB(...pick(rand, SHELL_TINTS));
+      const mesh = new THREE.Mesh(kind.geo, tinted);
+      mesh.scale.setScalar(kind.s / 0.5);
+      mesh.rotation.set(
+        kind.lay ? Math.PI / 2 + (rand() - 0.5) * 0.5 : (rand() - 0.5) * 0.24,
+        rand() * Math.PI * 2,
+        (rand() - 0.5) * 0.3
+      );
+      mesh.position.set((i - 1.5) * 0.32, kind.s * 0.2, 0);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    });
+    return group;
+  }),
+  stillEntry('starfish', 'starfish', 'driftline', 'beach', (rand) => {
+    const mesh = new THREE.Mesh(starfishGeometry(), starfishMaterial());
+    mesh.scale.setScalar(0.12 + rand() * 0.04);
+    mesh.rotation.y = rand() * Math.PI * 2;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }),
+  stillEntry('pebbles', 'pebble drift', 'driftline', 'beach', (rand) => {
+    // a hand's width of the drift line: the same lumps at the same sizes,
+    // just without the kilometre of beach they usually spread over
+    const { geo, mat, shades } = pebbleAssets();
+    const COUNT = 160;
+    const inst = new THREE.InstancedMesh(geo, mat, COUNT);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(),
+      e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (let i = 0; i < COUNT; i++) {
+      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * 0.5;
+      const s = (0.006 + rand() * 0.012) / 0.5;
+      e.set(rand() * 6.28, rand() * 6.28, rand() * 6.28);
+      q.setFromEuler(e);
+      v.set(Math.cos(a) * d, -0.002, Math.sin(a) * d * 0.55);
+      sc.set(s * (0.7 + rand() * 0.6), s * (0.45 + rand() * 0.3), s * (0.7 + rand() * 0.6));
+      inst.setMatrixAt(i, m.compose(v, q, sc));
+      inst.setColorAt(i, pick(rand, shades));
+    }
+    inst.receiveShadow = true;
+    return inst;
+  }),
+  stillEntry('driftwood', 'driftwood', 'driftline', 'beach', (rand) => {
+    const len = 2.6 + rand() * 1.2, r = 0.13 + rand() * 0.05;
+    const mesh = new THREE.Mesh(driftwoodGeo(len, r), driftwoodMaterial());
+    mesh.position.y = r * 0.55;
+    mesh.rotation.y = rand() * Math.PI * 2;
+    mesh.rotation.z = (rand() - 0.5) * 0.12;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }),
+  stillEntry('boulder', 'shore boulder', 'driftline', 'beach', (rand) => {
+    const size = 1.0 + rand() * 1.1;
+    const seed = (rand() * 0xffffffff) >>> 0;
+    const mesh = new THREE.Mesh(
+      boulderGeo(size, new Simplex2(seed), rand() * 20, rand() * 20),
+      boulderMaterial()
+    );
+    mesh.position.y = size * 0.10;
+    mesh.rotation.y = rand() * Math.PI * 2;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }),
+  stillEntry('seaweed', 'seaweed wrack', 'driftline', 'beach', (rand) => {
+    const data = new MeshData();
+    seaweedClump(data, 0, 0, rand, FLAT);
+    seaweedClump(data, 0.3, -0.25, rand, FLAT);
+    return meshOf(data, seaweedMaterial());
+  }),
 
+  // ----------------------------------------------------------- castaway camp
   {
-    id: 'clam', label: 'giant clam', section: 'coral garden', env: 'water',
+    id: 'campfire', label: 'campfire', section: 'camp', env: 'beach',
+    build(rand) {
+      reseedWorld(rand);
+      // the island lights two of these; the beach one is the diorama's
+      const fire = buildCampfire().fire('beach');
+      const state = { anim: 'blazing' };
+      return {
+        object: sited(fire.group, { x: fire.pos.x, z: fire.pos.z, r: 3.2 }),
+        focus: fire.group,
+        floor: false,
+        anims: [
+          { id: 'blazing', label: 'blazing' },
+          { id: 'squall', label: 'squall' },
+          { id: 'soaked', label: 'after the rain' },
+        ],
+        state,
+        tick(t, dt) {
+          // the fire reads the weather uniforms, so the poses set weather
+          const storm = state.anim === 'squall' ? 1 : 0;
+          const wet = state.anim === 'blazing' ? 0 : 1;
+          uniforms.uStorm.value += (storm - uniforms.uStorm.value) * Math.min(dt * 2, 1);
+          uniforms.uRainWet.value += (wet - uniforms.uRainWet.value) * Math.min(dt * 2, 1);
+          fire.update(t, dt);
+        },
+      };
+    },
+  },
+  {
+    id: 'hammock', label: 'hammock', section: 'camp', env: 'beach',
+    build(rand) {
+      // slung between two palms, the way the island always finds a pair
+      const group = new THREE.Group();
+      const bark = new MeshData(), leaf = new MeshData(), husk = new MeshData();
+      const anchors = [];
+      for (const side of [-1, 1]) {
+        const x = side * 2.1;
+        const tree = buildPalm(bark, leaf, husk, {
+          x, z: 0, baseY: -0.22,
+          height: 5.9 + rand() * 1.2,
+          leanDir: new THREE.Vector2(side * 0.6, rand() - 0.5),
+          leanAmount: 0.45 + rand() * 0.5,
+          seed: (rand() * 0xffffffff) >>> 0,
+        });
+        const k = Math.min(1.55 / tree.height, 0.35);
+        anchors.push(tree.base.clone().lerp(tree.crown, k));
+      }
+      const { barkMat, leafMat, huskMat } = palmMaterials();
+      for (const [data, mat] of [[bark, barkMat], [leaf, leafMat], [husk, huskMat]]) {
+        group.add(meshOf(data, mat));
+      }
+      const rig = hammockRig(anchors[0], anchors[1]);
+      group.add(rig.group);
+
+      const state = { anim: 'breeze' };
+      return {
+        object: group,
+        focus: rig.group,
+        anims: WIND_ANIMS,
+        state,
+        tick(t, dt) {
+          windTick(state, dt);
+          // the same swing buildHammock gives it: harder in a blow
+          const amp = 0.035 + uniforms.uWindAmp.value * 0.03;
+          rig.swing.rotation.x = Math.sin(t * 0.62) * amp + Math.sin(t * 1.7) * amp * 0.2;
+        },
+      };
+    },
+  },
+  stillEntry('cairn', 'walker cairn', 'camp', 'beach', (rand) => {
+    const group = new THREE.Group();
+    group.add(cairnStack(rand, new Simplex2((rand() * 0xffffffff) >>> 0), 0, 0, 0));
+    group.add(cairnRing(rand, 0, 0, FLAT));
+    return group;
+  }),
+  stillEntry('wreck', 'wrecked hull', 'camp', 'beach', (rand) => {
+    // the dunes swallow the lower arcs out there; here the whole hull is
+    // above ground, which is the point of looking at it in here
+    const mesh = new THREE.Mesh(wreckGeo(rand), wreckMaterial());
+    mesh.position.y = 0.1;
+    mesh.rotation.y = rand() * Math.PI * 2;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }),
+
+  // ------------------------------------------------------------------ corals
+  reefEntry('brain', 'brain coral', 'corals', { scale: 0.85 }),
+  reefEntry('stagA', 'staghorn coral', 'corals', { scale: 1.3 }),
+  reefEntry('stagB', 'staghorn coral · violet', 'corals', { scale: 1.3 }),
+  reefEntry('table', 'table coral', 'corals', { scale: 1.2 }),
+  reefEntry('fan', 'sea fan', 'corals', { scale: 1.1, tints: FAN_TINTS }),
+  reefEntry('sponge', 'barrel sponge', 'corals', { scale: 1.1, tints: SPONGE_TINTS }),
+
+  // --------------------------------------------------------------- sea floor
+  reefEntry('anemone', 'anemone', 'seafloor', { scale: 1.4, tints: ANEM_TINTS }),
+  reefEntry('urchin', 'sea urchin', 'seafloor', { scale: 1.4 }),
+  reefEntry('star', 'sea star', 'seafloor', { scale: 1.4, tints: STAR_TINTS }),
+  reefEntry('grass', 'seagrass', 'seafloor', { scale: 1.3 }),
+  reefEntry('rock', 'reef boulder', 'seafloor', { scale: 1.0 }),
+  {
+    id: 'clam', label: 'giant clam', section: 'seafloor', env: 'water',
     build(rand) {
       const s = 0.42 + rand() * 0.22;
       const { g, lid, mantle } = clamRig(s, clamAssets());
@@ -757,9 +754,9 @@ export const PROPS = [
     },
   },
 
-  // ------------------------------------------------------------ water
+  // ------------------------------------------------------------ inland water
   {
-    id: 'pond', label: 'freshwater pond', section: 'water', env: 'beach',
+    id: 'pond', label: 'freshwater pond', section: 'inland', env: 'beach',
     build(rand) {
       // the pond is a basin carved into the height field, so it only makes
       // sense with its own ground: keep regrowing islands until one digs
@@ -810,7 +807,7 @@ export const PROPS = [
     },
   },
 
-  // ------------------------------------------------------------ horizon
+  // ----------------------------------------------------------------- horizon
   {
     id: 'volcano', label: 'volcano', section: 'horizon', env: 'beach',
     build(rand) {
@@ -847,7 +844,6 @@ export const PROPS = [
       };
     },
   },
-
   stillEntry('sister', 'sister island', 'horizon', 'beach', (rand) => {
     const group = new THREE.Group();
     const R = 150 + rand() * 170, H = 22 + rand() * 32;
@@ -856,7 +852,6 @@ export const PROPS = [
     group.add(seaDisc(R * 2.2));
     return { object: group, focus: mesh, floor: false };
   }),
-
   {
     id: 'sailboat', label: 'sailboat', section: 'horizon', env: 'beach',
     build() {
