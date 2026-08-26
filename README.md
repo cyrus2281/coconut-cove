@@ -18,7 +18,9 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>, click **walk the beach**.
+Open <http://localhost:5173>, click **walk the beach**. The title screen
+carries the four you need to get going (`W A S D`, mouse, `shift`, `H`);
+`H` or the `?` button top-right opens the full guide below.
 
 Every island is grown from a seed — shoreline, palms, surge zones, reefs,
 **and the moment you arrive**: the time of day, the tide that goes with it,
@@ -40,6 +42,7 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `M` | toggle ocean sound |
+| `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
 | touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
 
 ## What's inside
