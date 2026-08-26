@@ -16,7 +16,7 @@ import { buildGecko } from '../creatures/gecko.js';
 import {
   buildHermitAssets, buildHermit, shellExtentY, HERMIT_SHELL_TINTS,
 } from '../creatures/hermit.js';
-import { buildTurtleMesh, buildSwimTurtleMesh } from '../creatures/turtle.js';
+import { buildTurtleMesh, buildSwimTurtleMesh, buildHatchlingAsset } from '../creatures/turtle.js';
 import { speciesLibrary } from '../creatures/species.js';
 import { wigAttribute } from '../creatures/fishcraft.js';
 import { rayGeometry, rayMaterial } from '../creatures/ray.js';
@@ -322,6 +322,51 @@ export const CREATURES = [
             parts.group.rotation.z = 0;
             parts.head.position.y = 0.13;
           }
+        },
+      };
+    },
+  },
+  {
+    id: 'hatchling', label: 'turtle · hatchling', section: 'shore', env: 'beach',
+    build(rand) {
+      // the real boil asset, one instance of it: same merged geometry, same
+      // vertex-shader stroke, so the gait you judge here is the gait on the
+      // beach. aSwim is the whole animation state — 0 crawls, 1 swims.
+      const asset = buildHatchlingAsset(1, rand);
+      const inst = new THREE.InstancedMesh(asset.geo, asset.mat, 1);
+      inst.frustumCulled = false;
+      const state = { anim: 'scramble', k: 0, wob: rand() * 6.28 };
+      return {
+        object: inst,
+        anims: [
+          { id: 'erupt', label: 'erupt' },
+          { id: 'scramble', label: 'scramble' },
+          { id: 'swim', label: 'swim' },
+        ],
+        state,
+        tick(t, dt) {
+          // erupt replays the break-out over and over: levering up out of
+          // the sand with the hard yaw shake, then dropping back under
+          if (state.anim === 'erupt') {
+            state.k = (state.k + dt / 2.4) % 1;
+            const rise = THREE.MathUtils.clamp(state.k / 0.48, 0, 1);
+            asset.swim[0] = 0;
+            // composeAt maps its args to Euler(roll, yaw, pitch); the world
+            // poses these as Euler(0, -yaw, bodyRoll), so they go in as such
+            composeAt(inst, 0, -0.085 + rise * 0.097, 0,
+              -Math.sin(rise * 26) * 0.35 * (1 - rise), 0, 0, 1);
+          } else if (state.anim === 'scramble') {
+            state.wob += dt * 0.9;
+            asset.swim[0] = 0;
+            composeAt(inst, 0, 0.012, 0, -Math.sin(state.wob) * 0.42,
+              Math.sin(state.wob * 2.1) * 0.1, 0, 1);
+          } else { // swim: the frenzy stroke, hanging just under the surface
+            state.wob += dt * 0.55;
+            asset.swim[0] = 1;
+            composeAt(inst, 0, 0.05 + Math.sin(t * 2.4) * 0.02, 0,
+              -Math.sin(state.wob) * 0.12, Math.sin(state.wob * 2.1) * 0.22, 0, 1);
+          }
+          asset.swimAttr.needsUpdate = true;
         },
       };
     },

@@ -919,6 +919,30 @@ export function islandHeight(x, z) {
   return h;
 }
 
+// The height of the ground you can actually stand on. The chunk mesh samples
+// islandHeight on a lattice and draws FLAT TRIANGLES between those samples, so
+// the drawn surface departs from the smooth field by several centimetres
+// wherever the ground curves inside one cell — measured at +7.5cm / -9.8cm
+// along one stretch of beach. Anything tall enough not to care can keep using
+// islandHeight; anything small enough for that to swallow it (a turtle
+// hatchling is 9.5cm nose to tail) has to be placed on the triangles instead.
+//
+// Reproduces chunkGeometry's fine grid exactly: vertices every CHUNK/32, each
+// cell split a→c→b / b→c→d, i.e. along the anti-diagonal. Coarse offshore
+// chunks use a 6m pitch, but nothing that needs this is ever out there.
+export function terrainHeight(x, z) {
+  const pitch = CHUNK / 32; // local: CHUNK is declared further down the file
+  const x0 = Math.floor(x / pitch) * pitch;
+  const z0 = Math.floor(z / pitch) * pitch;
+  const u = (x - x0) / pitch, v = (z - z0) / pitch;
+  const hA = islandHeight(x0, z0);
+  const hB = islandHeight(x0 + pitch, z0);
+  const hC = islandHeight(x0, z0 + pitch);
+  if (u + v <= 1) return hA + u * (hB - hA) + v * (hC - hA);
+  const hD = islandHeight(x0 + pitch, z0 + pitch);
+  return hD + (1 - u) * (hC - hD) + (1 - v) * (hB - hD);
+}
+
 export function islandNormal(x, z, eps = 0.35) {
   const hx = islandHeight(x + eps, z) - islandHeight(x - eps, z);
   const hz = islandHeight(x, z + eps) - islandHeight(x, z - eps);
