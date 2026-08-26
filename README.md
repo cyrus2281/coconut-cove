@@ -41,7 +41,7 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `W` / `S` | on the swing: lean forward / back to pump the arc up |
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
-| `P` | **postcard**: compose the view into a framed PNG, download it and copy the `?seed=` link (same as the 📷 button top-right) |
+| `P` | **postcard**: compose the view into a framed PNG and download it (same as the 📷 button top-right) |
 | `M` | toggle ocean sound |
 | `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
 | touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The 📷 button top-right takes a postcard |
@@ -296,10 +296,10 @@ Everything is generated at startup from seeded noise — geometry, textures
   floor and vignette of a real print, a script *Greetings from island #2281*,
   a stamped caption of the seed, your coordinates, the hour by the sun's own
   elevation and the sky you are standing under, and a little palm in the
-  corner. It downloads as `island-2281-postcard.png` and the `?seed=` link
-  goes to the clipboard, so the picture and the island it came from travel
-  together. Nothing in it touches a seeded stream: the deckle rolls off its
-  own private sub-seed, and the same seed still regrows the identical island.
+  corner. It downloads as `island-2281-postcard.png`, and the seed is printed
+  on the card itself, so the island it came from travels with the picture.
+  Nothing in it touches a seeded stream: the deckle rolls off its own private
+  sub-seed, and the same seed still regrows the identical island.
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
   zones, cay bearing, lagoon, big fig, landmarks, palms, scatter and fauna
   homes. Same seed, same island, every time — and the ⟳ / `R` button pins

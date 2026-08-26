@@ -5,8 +5,8 @@
 // offscreen 2D canvas inside a real postcard: warm deckled paper, a
 // hairline-bordered photo, a script greeting, a stamped caption of where and
 // when you took it, and a little palm in the corner. The card
-// downloads as island-<seed>-postcard.png and the ?seed= link goes to the
-// clipboard, so the picture and the island it came from travel together.
+// downloads as island-<seed>-postcard.png, with the seed on the card itself
+// so the island it came from travels with the picture.
 //
 // Nothing here touches a seeded stream: the only randomness is a private
 // mulberry32 off subSeedOf(seed, 'postcard'), which is a pure hash of the
@@ -447,8 +447,6 @@ export function buildPostcard({ renderer, scene, camera, player, sky, weather, g
       }, rand);
 
       const file = `island-${seed}-postcard.png`;
-      const link = new URL(window.location.href);
-      link.searchParams.set('seed', String(seed));
 
       // tooling reads the composed card off here; the pane never has to
       // survive a download to see one
@@ -457,11 +455,9 @@ export function buildPostcard({ renderer, scene, camera, player, sky, weather, g
       if (save) {
         flash();
         download(card, file);
-        copy(link.href).then((ok) => {
-          say('postcard saved', file + (ok ? ' · link copied' : ''));
-        });
+        say('postcard saved', file);
       }
-      return { file, seed, at: where, when, weather: w.weather, link: link.href,
+      return { file, seed, at: where, when, weather: w.weather,
         size: [card.width, card.height] };
     } finally {
       busy = false;
@@ -487,31 +483,6 @@ export function buildPostcard({ renderer, scene, camera, player, sky, weather, g
     } else {
       go(card.toDataURL('image/png'), false);
     }
-  }
-
-  // The island travels with the picture. The async clipboard is the right
-  // door, but plenty of contexts refuse it (a denied permission, an embedded
-  // pane, no secure origin), so the old textarea trick stands behind it — and
-  // hands focus straight back, or a pointer-locked look would drop mid-shot.
-  async function copy(url) {
-    try {
-      await navigator.clipboard.writeText(url);
-      return true;
-    } catch (_) { /* …refused: try the old way, we still hold the gesture */ }
-    const was = document.activeElement;
-    const ta = document.createElement('textarea');
-    ta.value = url;
-    ta.setAttribute('readonly', '');
-    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
-    document.body.appendChild(ta);
-    let ok = false;
-    try {
-      ta.select();
-      ok = document.execCommand('copy');
-    } catch (_) { /* nothing left to try */ }
-    ta.remove();
-    if (was && was.focus) was.focus();
-    return ok;
   }
 
   return { shoot };
