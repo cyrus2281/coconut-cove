@@ -139,7 +139,7 @@ function buildMotes() {
       uTime: uniforms.uTime,
       uTide: uniforms.uTide,
       uSunI: uniforms.uSunI,
-      uNightF: uniforms.uNightF,
+      uBio: uniforms.uBio,
       uCam: { value: new THREE.Vector3() },
       uK: { value: 0 },
     },
@@ -171,15 +171,17 @@ function buildMotes() {
     fragmentShader: /* glsl */ `
       uniform float uK;
       uniform float uSunI;
-      uniform float uNightF;
+      uniform float uBio;
       varying float vA;
       varying float vGlow;
       void main() {
         vec2 q = gl_PointCoord - 0.5;
         float r = smoothstep(0.5, 0.12, length(q));
         vec3 day = vec3(0.62, 0.78, 0.80) * (0.25 + 0.75 * uSunI);
-        vec3 glow = vec3(0.15, 1.3, 1.1) * vGlow * uNightF * 2.0;
-        float a = r * vA * uK * (0.34 + vGlow * uNightF);
+        // the plankton motes ride uBio: swim out on a moonless night and
+        // the water around you is full of sparks
+        vec3 glow = vec3(0.15, 1.3, 1.1) * vGlow * uBio * 2.0;
+        float a = r * vA * uK * (0.34 + vGlow * min(uBio, 1.0));
         gl_FragColor = vec4(day + glow, a);
       }
     `,

@@ -1254,7 +1254,7 @@ function buildTerrainMaterial(maps) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
     shader.uniforms.uSunI = uniforms.uSunI;
-    shader.uniforms.uNightF = uniforms.uNightF;
+    shader.uniforms.uBio = uniforms.uBio;
     shader.uniforms.uTide = uniforms.uTide;
     shader.uniforms.uTideAng = uniforms.uTideAng;
     shader.uniforms.uRainWet = uniforms.uRainWet;
@@ -1281,7 +1281,7 @@ function buildTerrainMaterial(maps) {
     shader.fragmentShader = `
       uniform float uTime;
       uniform float uSunI;
-      uniform float uNightF;
+      uniform float uBio;
       uniform float uTide;
       uniform float uTideAng;
       uniform float uRainWet;
@@ -1434,8 +1434,9 @@ function buildTerrainMaterial(maps) {
           float g = bhash(cell + floor(vdir.xy * 7.0));
           float glint = smoothstep(0.9975, 1.0, g) * (0.15 + 0.85 * vSandW);
           totalEmissiveRadiance += vec3(1.0, 0.98, 0.9) * glint * (0.22 + vWetness * 0.5) * uSunI;
-          // night bioluminescence traces the retreating swash line
-          totalEmissiveRadiance += vec3(0.10, 1.55, 1.28) * vBio * uNightF;
+          // night bioluminescence traces the retreating swash line, and
+          // the darker the moon the further up the beach you can see it
+          totalEmissiveRadiance += vec3(0.10, 1.55, 1.28) * vBio * uBio;
         }`
       );
 

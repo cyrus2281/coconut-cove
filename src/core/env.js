@@ -27,7 +27,11 @@ export const uniforms = {
   uSunI: { value: 1.0 },
   uWindDir: { value: new THREE.Vector2(0.85, 0.53).normalize() },
   uWindAmp: { value: 1.0 },
-  uNightF: { value: 0 }, // 0 by day → 1 in full night (drives bioluminescence)
+  uNightF: { value: 0 }, // 0 by day → 1 in full night
+  // Bioluminescence gain: night, brightened on a moonless one and washed out
+  // under a full moon (sky.js sets it from the lunar phase). Everything that
+  // glows in the dark water reads THIS, not uNightF, so they move together.
+  uBio: { value: 0 },
   uTide: { value: 0 },    // current tide level (m, about mean sea level y=0)
   uTideAng: { value: 0 }, // current tide angle (rad) — see swash.js sw_tideSince
   uStorm: { value: 0 },   // cloud/gloom 0..1 (sky dims, sea grays, chop rises)
