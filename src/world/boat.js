@@ -4,7 +4,9 @@
 //
 // The lap is analytic, and boatAt() below hands it out: anything that wants
 // to MEET her can read her future as cheaply as her present, which is how
-// the dolphin pod cuts the corner to fall in on her bow (world/dolphins.js).
+// the dolphin pod cuts the corner to fall in on her bow (world/dolphins.js)
+// and how a school of flying fish knows where to break away from under it
+// (world/flyingfish.js).
 
 import * as THREE from 'three';
 import { uniforms } from '../core/env.js';
