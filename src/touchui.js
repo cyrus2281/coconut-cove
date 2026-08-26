@@ -1,8 +1,10 @@
-// On-screen touch controls: a virtual joystick (move), a jump button, and a
-// dive button that surfaces while swimming (when jump doubles as float).
-// The joystick writes into player.touchMove (x = strafe, y = back/forward),
-// the buttons hold player.touchJump / player.touchDive. Mouse fallbacks are
-// wired so the controls are testable on desktop too.
+// On-screen touch controls: a virtual joystick (move), a jump button, a dive
+// button that surfaces while swimming (when jump doubles as float), and a LET
+// GO button that takes jump's place while you are riding the fig's rope
+// swing. The joystick writes into player.touchMove (x = strafe, y =
+// back/forward — and on the swing, forward/back is the lean that pumps), the
+// buttons hold player.touchJump / player.touchDive / player.touchLetGo. Mouse
+// fallbacks are wired so the controls are testable on desktop too.
 
 export function buildTouchUI(player) {
   const root = document.getElementById('touchui');
@@ -11,6 +13,7 @@ export function buildTouchUI(player) {
   const jump = document.getElementById('jumpBtn');
   const dive = document.getElementById('diveBtn');
   const run = document.getElementById('runBtn');
+  const letGo = document.getElementById('letGoBtn');
   const TRAVEL = 46; // knob travel radius in px
 
   function setKnob(dx, dy) {
@@ -102,6 +105,23 @@ export function buildTouchUI(player) {
   dive.addEventListener('mousedown', divePress);
   window.addEventListener('mouseup', diveUnpress);
 
+  // --- let-go button (only up while you're riding the rope swing, where it
+  // stands in jump's slot: the same thumb, and the same "off you go") ---
+  const letGoPress = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    player.touchLetGo = true;
+    letGo.classList.add('pressed');
+  };
+  const letGoUnpress = () => {
+    player.touchLetGo = false;
+    letGo.classList.remove('pressed');
+  };
+  letGo.addEventListener('touchstart', letGoPress, { passive: false });
+  letGo.addEventListener('touchend', letGoUnpress);
+  letGo.addEventListener('touchcancel', letGoUnpress);
+  letGo.addEventListener('mousedown', letGoPress);
+  window.addEventListener('mouseup', letGoUnpress);
+
   // --- run toggle (holding a third control while thumb-looking is a
   // finger too many, so a tap latches the sprint on or off) ---
   const setRun = (on) => {
@@ -127,8 +147,20 @@ export function buildTouchUI(player) {
     setRun(false);
   }
 
+  // aboard the swing the thumbs have one job (pump with the stick, LET GO to
+  // fly), so jump, dive and the sprint latch step aside for the duration
+  let wasSwinging = false;
+  function setSwinging(s) {
+    if (s === wasSwinging) return;
+    wasSwinging = s;
+    root.classList.toggle('swinging', s);
+    if (s) setRun(false);
+    else letGoUnpress();
+  }
+
   return {
     setSwimming,
+    setSwinging,
     show() {
       root.classList.remove('hidden');
       document.body.classList.add('touch-ui'); // CSS trims keycap hints
@@ -138,6 +170,7 @@ export function buildTouchUI(player) {
       document.body.classList.remove('touch-ui');
       release();
       setRun(false);
+      letGoUnpress();
     },
     get active() { return !root.classList.contains('hidden'); },
   };

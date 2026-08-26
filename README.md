@@ -32,12 +32,15 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `W A S D` / arrows | walk · swim (wade past chest depth and the water takes you) |
 | mouse | look (pointer lock, click-drag fallback) — underwater, you swim where you look |
 | `Shift` | run · swim faster |
-| `Space` | jump · float up |
+| `Space` | jump · float up · let go of the rope swing |
 | `C` | sink down / dive |
-| `E` | lie back in the hammock, again to sleep (any move key gets you up) |
+| `E` | read a stranded message bottle · lie back in the hammock, again to sleep · sit on the fig's rope swing (any move key gets you up) |
+| `Enter` | with a note open: sail to the island that wrote it |
+| `W` / `S` | on the swing: lean forward / back to pump the arc up |
+| `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `M` | toggle ocean sound |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch) |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
 
 ## What's inside
 
@@ -117,23 +120,71 @@ Everything is generated at startup from seeded noise — geometry, textures
   patrolling the shallows that scatter when you wade in; a green sea turtle
   that hauls out on random nights to dig a nest and slip away before dawn;
   a sloop forever rounding the island; drifting clouds.
+- **The shy ones** — three animals that would rather you hadn't noticed them.
+  A blue-violet **coconut crab** the size of a dinner plate dens in the
+  closed canopy nearest the palm grove, patrolling on stilt legs and turning
+  a hauled-home husk between both chelipeds; come within a few metres and it
+  stops being a moving thing at all, until you leave. **Parrots** — two or
+  three pairs — hold one stand of kapok crowns and are mostly a rasping
+  squawk out of the leaves; what you see of them is the crossing, a flash of
+  scarlet and green over a gap and gone into the next crown. And a **gecko**
+  baskes flattened on a shore boulder until you close to three metres, at
+  which point it is simply on the far side of the rock, peeking back.
+- **Hermit crabs** — one to three of them live on the drift line, each
+  wearing a real beach shell: the same spiral the scatter litters the wrack
+  with, tinted from the same palette. They amble slowly, because they are
+  carrying a house. Walk up and one tucks: legs, claws and eyes fold away,
+  the shell drops, rocks itself still, and becomes a shell on a beach full
+  of shells. The tell is that it gets up again once you step back. Wait long
+  enough (or nudge the schedule from the console) and the sea washes a
+  roomier shell up beside one. It goes over, circles the thing, knocks on
+  it, tries the opening, backs off a pace, and then moves house in a
+  hurried, bare-abdomen dash between the two. The shell it walked out of
+  stays exactly where it dropped it, bedded in the sand, from then on just
+  another shell on the beach.
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
   under the crowns, synthesized gull cries from where the gulls actually
-  are, rain overhead. No audio files.
+  are, parrots rasping out of the kapok canopy, a dolphin's blowhole chuff
+  from out on the lane, rain overhead. No audio files.
 - **The interior** — every island's heart holds a reed-ringed freshwater
   lagoon (wade in, watch it dimple in the rain), a huge buttress-rooted
-  fig with a rope swing, a shipwreck's ribs cresting a dune, and a walker's
-  cairn on the summit. Two driftwood campfires burn — one on the dry sand a
+  fig with a rideable rope swing, a shipwreck's ribs cresting a dune, and a
+  walker's cairn on the summit. Two driftwood campfires burn — one on the dry sand a
   short walk down the arrival beach, one beside the cairn at the top of the
   climb — crackling, throwing embers downwind, beaten down to smoke by every
   squall. The one you stand at is the one you hear.
+- **The rope swing** — the swing under the grandmother fig's low limb is a
+  real one. Walk up, `E` to sit, and you *are* the pendulum: a damped swing
+  on the rope's own pivot, pumped by leaning with it (`W`/`S`) and killed by
+  leaning against it, so a few well-timed pumps take you from a scuff of the
+  heels to a 4-metre arc through her leaves. The camera rides the arc and
+  leans into the motion; the ropes stretch and the plank tips under your
+  weight. `Space` lets go, and you leave on the tangent with exactly the
+  speed you had built — let go high on the forward swing for the big flight,
+  a second in the air, five metres up, before the ground arrives and you land
+  or tumble. Any movement key steps you off once the arc has died down, and
+  empty, the seat goes back to swaying on the wind.
 - **Small joys** — butterflies over the day grass and fireflies over the
   night grass; loose coconuts you can punt down the beach and watch the
   surf strand back on the wet sand; a striped hammock between two palms
   (`E` to lie back and watch the fronds, clouds and shooting stars, `E`
   again to sleep: the screen fades out and you wake at midnight, or at
   sunrise if you turned in after dark).
+- **Sandcastles** — hold `B` on dry sand above the run-up line and one grows
+  a couple of steps in front of you over ~6 s in three passes: a packed
+  mound, then a crenellated curtain wall with a gateway and a
+  bucket-stamped keep, then corner towers
+  and a scooped moat with a causeway. Then the sea takes it. Erosion reads
+  the same analytic swash model as everything else: each time the run-up
+  climbs over a castle's foot counts as one soaking, and four of them finish
+  it (edges slump, walls collapse, a smoothed lump, gone), with a bore that
+  swamps the whole thing costing two. Left high and dry it still crumbles,
+  over about ten minutes. Three stand at a time; a fourth recycles the
+  oldest. Walk off mid-build and it keeps what it has (look back at it and
+  carry on); hold `B` on a finished one and you pat the crumble back off.
+  Nothing is stored but a recipe and two numbers, how far built and how far
+  gone, so one generator draws every state.
 - **Snorkeling** — wade past chest depth and you're swimming: float at the
   surface riding the swell, look down and kick to dive. Below, the world
   changes — sea-water fog that darkens with depth, the sky visible only
@@ -153,8 +204,27 @@ Everything is generated at startup from seeded noise — geometry, textures
   shy blacktip reef sharks patrolling the deeper water, moon jellies pulsing
   near the surface (they glow at night), and a moray eel gaping from its
   den. Everything swims — tails whip, wings ripple, flippers fly.
+- **Dolphins at golden hour** — a pod of four to six bottlenose dolphins
+  works the deep water past the reef in the minutes either side of sunrise
+  and sunset, and holds station on the sun's own bearing: from the beach the
+  sun is going down over, they cross the glitter lane in front of it, lit
+  from behind. Each animal rides one analytic loop that pierces the live
+  swell — a long low leap, then a deeper glide — with the fluke driving under
+  the water and coasting through the air, spray off every entry and a soft
+  blowhole chuff carrying in from the lane. Now and then the pod cuts the
+  corner to meet the sloop, rides the pressure wave off her bow for half a
+  lap and peels away. The whole pod is one draw call.
 - **The edge of the cove** — you can snorkel the whole reef, but past it a
   firm current turns you back ("you can't swim any further").
+- **Messages in bottles** — every few in-game days a corked glass bottle
+  bobs in on the swell, strands on the drift line of a sandy beach and
+  glints until you find it. `E` unrolls the note: a weathered, canvas-painted
+  page written by *another island* — a real seed, and every line on it is a
+  true fact of that island's geography (its mountains, ponds, cliffs, cay,
+  even the hour you'd arrive), computed by growing the foreign seed's shape
+  off to the side without disturbing the island you're standing on. `Enter`
+  (or a tap) sails you there — and the facts are waiting on the sand. The
+  same island always receives the same bottles.
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
   zones, cay bearing, lagoon, big fig, landmarks, palms, scatter and fauna
   homes. Same seed, same island, every time — and the ⟳ / `R` button pins
@@ -165,15 +235,26 @@ Everything is generated at startup from seeded noise — geometry, textures
 Open <http://localhost:5173/components> for a debug gallery of every piece of
 the island in isolation, each on a lit stage:
 
-- **Animals** — gull, ghost crab, turtles, butterflies, all the reef fish,
-  the shark, the ray, the moon jelly and the moray, with their poses on
-  buttons (fly / fold / crawl / dig / burst…).
+- **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
+  moving house, the last one staged between the shell it is leaving and the
+  one it is moving into), turtles, butterflies, all the reef fish, the
+  shark, the dolphin, the ray, the moon jelly and the moray, with their
+  poses on buttons (fly / fold / crawl / dig / burst / breach / bow ride…).
+- **Forest** — the coconut crab (patrolling, working a nut, frozen still)
+  and a parrot flying the same instanced card the canopy sees, crossing,
+  gliding or folded on a perch.
 - **Palms & trees** — a coconut palm, a single frond green or dead, and the
   grandmother fig with her rope swing. Wind is the pose: still air, breeze,
-  gale, driven through the same `uWindAmp` the grove sways on.
+  gale, driven through the same `uWindAmp` the grove sways on (the empty
+  swing answers to it too). The fig has a fourth pose, **swinging**: the same
+  pendulum the island rides, pumped by an invisible rider, so you can watch
+  the weighted seat trace its arc.
 - **Undergrowth** — dune grass, pond reeds, seaweed wrack.
-- **Beach** — a kickable coconut (at rest, rolling, afloat), the four shell
-  species, a starfish, a drift of pebbles, driftwood, a shore boulder.
+- **Beach** — a kickable coconut (at rest, rolling, afloat), a message in a
+  bottle (stranded, afloat, note open — carrying a real note from a real
+  seed), the four shell species, a starfish, a drift of pebbles, driftwood,
+  a shore boulder, and a sandcastle (fresh, with the tide coming in, or
+  slumped to a lump) whose ruin plays out on the pose button.
 - **Camp** — the walker's cairn, the wrecked hull dug out of its dune, the
   campfire (blazing / squall / after the rain), the hammock slung between
   two palms, and footprint decals for a walker, a crab and a turtle.
@@ -191,8 +272,9 @@ the island in isolation, each on a lit stage:
 - **Audio** — the one section with nothing to look at: every track the island
   synthesizes, on its own. Nine looping beds (both surf beaches, the shore
   lap, wind, palm rustle, the two halves of the rain, the campfire and the
-  underwater wash) and five one-shots (fire crackle, gull cry, coconut thock,
-  splash, bubble), each with a live spectrum, a level meter, and the filter,
+  underwater wash) and eight one-shots (fire crackle, gull cry, parrot
+  squawk, coconut thock, splash, thunder, dolphin chuff, bubble), each with
+  a live spectrum, a level meter, and the filter,
   swell and gain numbers read straight off the running node graph. Here the
   poses are **where you hear it from**: at the waterline or up the dune, under
   the crown or a few steps off, blazing or dying down, drizzle or downpour.
@@ -222,12 +304,27 @@ __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.rainbow(2)              // hang a bow now (2 asks for the secondary)
 __beach.weather.bowState()      // { bow, secondary, sunElevDeg, possible, ... }
 __beach.reseed()                // regrow a random island (reseed(1234) for a specific one)
+__beach.bottle()                // strand the next message bottle now (bottle(4521) for a specific sender)
+__beach.note(4521)              // the exact lines island #4521 writes in its notes
+__beach.islandFacts(4521)       // any island's true geography, without leaving this one
 __beach.sky.meteor(2)           // force a shooting star (at night)
 __beach.turtle.visit()          // invite the sea turtle ashore right now
+__beach.dolphins.visit()        // summon the dolphin pod ('escort' sends it after the sloop)
+__beach.podview()               // stand on the beach the pod is working, looking out
+__beach.hermit.find()           // stand over a hermit crab on the drift line
+__beach.hermit.swap()           // wash a roomier shell up beside the nearest one
+__beach.hermit.list()           // where they are, what they are doing, shell size
 __beach.stampLine()             // lay a test track of footprints into the surge zone
+__beach.castle()                // build a sandcastle in front of you (castle(0.4) = half-built)
+__beach.castleStates()          // what each live castle looks like { grow, decay, soaks, stage }
+__beach.castleSite()            // can you build here? { sand, flat, dry, ok }
 __beach.pondside()              // stand on the lagoon bank
 __beach.figview()               // face the grandmother fig
+__beach.swing()                 // sit on her rope swing (W/S pump, space flies)
 __beach.campview('summit')      // stand by a campfire ('beach' is the default)
+__beach.crabden()               // stand off the coconut crab in its forest den
+__beach.parrotroost()           // stand under the parrots and send them across
+__beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
 ```

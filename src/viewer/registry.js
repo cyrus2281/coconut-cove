@@ -10,6 +10,12 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { buildGull } from '../creatures/gull.js';
 import { buildCrab } from '../creatures/crab.js';
+import { buildCoconutCrab } from '../creatures/coconutcrab.js';
+import { buildParrotFlock } from '../creatures/parrot.js';
+import { buildGecko } from '../creatures/gecko.js';
+import {
+  buildHermitAssets, buildHermit, shellExtentY, HERMIT_SHELL_TINTS,
+} from '../creatures/hermit.js';
 import { buildTurtleMesh, buildSwimTurtleMesh } from '../creatures/turtle.js';
 import { speciesLibrary } from '../creatures/species.js';
 import { wigAttribute } from '../creatures/fishcraft.js';
@@ -17,8 +23,10 @@ import { rayGeometry, rayMaterial } from '../creatures/ray.js';
 import { jellyGeometry, jellyMaterial } from '../creatures/jelly.js';
 import { buildEel } from '../creatures/eel.js';
 import { buildShark } from '../creatures/shark.js';
+import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { silversideAsset } from '../creatures/shorefish.js';
+import { nutMesh } from '../world/coconuts.js';
 import { PROPS } from './props.js';
 import { WEATHER_EXHIBITS } from './weathers.js';
 import { AUDIO_TRACKS } from './tracks.js';
@@ -147,6 +155,114 @@ export const CREATURES = [
     },
   },
   {
+    id: 'hermit', label: 'hermit crab', section: 'shore', env: 'beach',
+    build(rand) {
+      const assets = buildHermitAssets();
+      const tint = new THREE.Color().setHSL(
+        0.02 + rand() * 0.035, 0.42 + rand() * 0.24, 0.44 + rand() * 0.12);
+      const worn = HERMIT_SHELL_TINTS[Math.floor(rand() * HERMIT_SHELL_TINTS.length)];
+      const size = 0.115;
+      const parts = buildHermit(assets, tint, worn, size);
+      const root = new THREE.Group();
+      root.add(parts.group);
+
+      // the spare shell it is moving into, laid on the sand the way the
+      // drift line lays them, plus the one it is about to walk out of
+      // Both loose shells bed by their measured underside, the way
+      // hermits.js beds them: the spiral is authored around its aperture,
+      // so dropping one by its origin buries most of the coil.
+      const lay = (mesh, sz, euler, x, z, sink) => {
+        const k = sz / 0.5;
+        const ext = shellExtentY(assets.shellGeo, euler);
+        mesh.scale.setScalar(k);
+        mesh.rotation.copy(euler);
+        mesh.position.set(x, -ext.height * k * sink - ext.lo * k, z);
+        mesh.castShadow = true;
+      };
+      const spare = new THREE.Mesh(assets.shellGeo, assets.shellMat.clone());
+      const spareSize = size * 1.4;
+      spare.material.color.copy(HERMIT_SHELL_TINTS[Math.floor(rand() * HERMIT_SHELL_TINTS.length)]);
+      lay(spare, spareSize, new THREE.Euler(Math.PI / 2 + 0.2, 1.1, -0.1), 0.36, 0.05, 0.1);
+      const dropped = new THREE.Mesh(assets.shellGeo, parts.shell.material);
+      lay(dropped, size, new THREE.Euler(Math.PI / 2 - 0.15, 2.4, 0.16), -0.32, -0.04, 0.2);
+      root.add(spare, dropped);
+
+      const state = { anim: 'walk', gait: 0, stride: 0, tuckK: 0, rock: 0, rockPh: 0, beat: 0 };
+      let last = 'walk';
+      return {
+        object: root,
+        anims: [
+          { id: 'walk', label: 'amble' },
+          { id: 'tuck', label: 'tuck in' },
+          { id: 'swap', label: 'moving house' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== last) {
+            // entering the hide, or seating a new shell, sets the shell rocking
+            if (state.anim === 'tuck' || last === 'swap') { state.rock = 1; state.rockPh = 0; }
+            last = state.anim;
+          }
+          const tucking = state.anim === 'tuck';
+          const naked = state.anim === 'swap';
+          // the swap pose plays the island's three beats on a loop:
+          // hesitate bare, cross, work into the new whorl
+          if (naked) state.beat = (state.beat + dt) % 3.4;
+          else state.beat = 0;
+          const crossing = naked && state.beat > 0.5 && state.beat < 2.5;
+          spare.visible = naked;
+          dropped.visible = naked;
+          parts.shell.visible = !naked;
+          parts.abdomen.visible = naked;
+
+          // the gaits the brain derives from ground speed: an amble, and the
+          // scramble of a crab with nothing on its back
+          const speed = tucking ? 0 : naked ? (crossing ? 0.62 : 0) : 0.2;
+          const moving = speed > 0.01 ? 1 : 0;
+          state.gait += dt * (6 + speed * 30) * moving;
+          state.stride = THREE.MathUtils.lerp(state.stride, moving, dt * 5);
+          state.tuckK += ((tucking ? 1 : 0) - state.tuckK) * Math.min(dt * 3.4, 1);
+          const k = state.tuckK;
+          const out = 1 - THREE.MathUtils.smoothstep(k, 0.05, 0.92);
+          const jitter = naked && !crossing ? Math.abs(Math.sin(t * 11)) * 0.05 : 0;
+          parts.poseLegs(state.gait, 0.30 * state.stride + 0.04 + jitter, out);
+
+          for (const pv of parts.claws) {
+            const rest = pv.userData.rest;
+            pv.rotation.x = THREE.MathUtils.lerp(pv.rotation.x, rest.x - k * 0.8, Math.min(dt * 9, 1));
+            pv.rotation.y = THREE.MathUtils.lerp(pv.rotation.y, rest.y, Math.min(dt * 9, 1));
+            pv.scale.setScalar(Math.max(1 - THREE.MathUtils.smoothstep(k, 0.25, 0.95), 0.001));
+            pv.visible = k < 0.98;
+          }
+          parts.head.scale.setScalar(1 - 0.55 * k);
+          parts.head.position.set(0, 0.016 - 0.006 * k, -0.032 * k);
+          parts.head.visible = k < 0.98;
+          for (const a of parts.antennae) {
+            a.pivot.rotation.x = -0.1 + Math.sin(t * 1.1 + a.side) * 0.16;
+            a.pivot.rotation.y = Math.sin(t * 0.77 + a.side * 2) * 0.22;
+            a.pivot.scale.setScalar(Math.max(1 - k * 1.25, 0.001));
+          }
+          parts.abdomen.rotation.x = naked
+            ? -0.04 + (crossing ? Math.sin(state.gait * 0.5) * 0.09 : Math.sin(t * 9) * 0.05)
+            : 0;
+
+          // the shell: bedded and rocking itself still when it hides
+          state.rock *= Math.exp(-dt * 2.3);
+          state.rockPh += dt * 10.5;
+          const wob = Math.sin(state.rockPh) * state.rock;
+          const g = parts.group;
+          g.position.set(0, 0.03 - k * (0.03 + parts.shellHeight() * 0.2 + parts.shellFloor()), 0);
+          g.rotation.y = naked ? Math.sin(t * 0.8) * 0.12 : k * 0.24;
+          g.rotation.z = wob * 0.3 + Math.sin(state.gait * 0.5) * 0.03 * state.stride + k * 0.19;
+          g.rotation.x = wob * 0.16 + k * 0.1 + (naked && !crossing ? 0.07 : 0);
+          parts.shellPivot.rotation.z = Math.sin(state.gait * 0.5 + 1) * 0.05 * state.stride * (1 - k);
+          parts.shellPivot.rotation.x = -k * 0.12;
+        },
+        dispose: [...parts.dispose, spare.material],
+      };
+    },
+  },
+  {
     id: 'turtleNester', label: 'turtle · nesting', section: 'shore', env: 'beach',
     build() {
       const parts = buildTurtleMesh();
@@ -264,6 +380,153 @@ export const CREATURES = [
       };
     },
   },
+  {
+    id: 'gecko', label: 'gecko', section: 'shore', env: 'beach',
+    build(rand) {
+      const tint = new THREE.Color().setHSL(
+        0.09 + rand() * 0.04, 0.10 + rand() * 0.12, 0.30 + rand() * 0.08);
+      const parts = buildGecko(tint);
+      const state = { anim: 'bask', gait: 0, flat: 1, look: 0 };
+      return {
+        object: parts.group,
+        anims: [
+          { id: 'bask', label: 'bask' },
+          { id: 'skitter', label: 'skitter' },
+          { id: 'peek', label: 'peek back' },
+        ],
+        state,
+        tick(t, dt) {
+          const running = state.anim === 'skitter';
+          state.gait += dt * (running ? 30 : 0);
+          state.flat += ((state.anim === 'bask' ? 1 : running ? 0 : 0.55) - state.flat)
+            * Math.min(dt * 7, 1);
+          for (const l of parts.legs) {
+            l.hip.rotation.z = running ? Math.sin(state.gait + l.phase) * 0.62 : 0;
+            l.hip.rotation.x = -0.15 * state.flat
+              + (running ? Math.cos(state.gait + l.phase) * 0.16 : 0);
+          }
+          const whip = running ? Math.sin(state.gait * 0.5) : Math.sin(t * 0.6) * 0.15;
+          parts.tail[0].rotation.y = whip * 0.45;
+          parts.tail[1].rotation.y = whip * 0.55;
+          parts.tail[0].rotation.x = -0.05 * (1 - state.flat);
+          // peeking angles the whole animal back the way it came
+          state.look += ((state.anim === 'peek' ? 1 : 0) - state.look) * Math.min(dt * 4, 1);
+          parts.group.rotation.y = -state.look * 0.7;
+          parts.group.position.y = 0.012 + 0.006 * (1 - state.flat);
+        },
+      };
+    },
+  },
+
+  // ------------------------------------------------------------ forest
+  {
+    id: 'coconutcrab', label: 'coconut crab', section: 'forest', env: 'beach',
+    build(rand) {
+      const tint = new THREE.Color().setHSL(
+        0.70 + rand() * 0.06, 0.30 + rand() * 0.16, 0.30 + rand() * 0.08);
+      const parts = buildCoconutCrab(tint);
+      const g = new THREE.Group();
+      parts.group.position.y = parts.standY;
+      g.add(parts.group);
+      // the nut it works, lying exactly where the claws close on it
+      const { mesh: nut, r } = nutMesh(rand);
+      nut.position.set(0, r * 0.8, 0.3);
+      g.add(nut);
+      const state = { anim: 'patrol', gait: 0, bob: 0, hug: 0, spin: 0 };
+      return {
+        object: g,
+        anims: [
+          { id: 'patrol', label: 'patrol' },
+          { id: 'work', label: 'work a nut' },
+          { id: 'freeze', label: 'freeze' },
+          { id: 'idle', label: 'idle' },
+        ],
+        state,
+        tick(t, dt) {
+          const frozen = state.anim === 'freeze';
+          const live = frozen ? 0 : 1;
+          const working = state.anim === 'work';
+          const speed = state.anim === 'patrol' ? 0.45 : 0;
+          const stride = speed > 0.01 ? 1 : 0;
+          state.gait += dt * (4 + speed * 16) * stride * live;
+          state.bob = THREE.MathUtils.lerp(state.bob, stride * live, dt * 4);
+          for (const l of parts.legs) {
+            const amp = l.small ? 0.1 : 0.26;
+            l.hip.rotation.z = Math.sin(state.gait + l.phase) * amp * state.bob;
+          }
+          state.hug += ((working ? 1 : 0) - state.hug) * Math.min(dt * 2.4, 1);
+          const chew = working ? Math.sin(t * 2.6) * 0.5 + 0.5 : 0;
+          for (let i = 0; i < parts.claws.length; i++) {
+            const pv = parts.claws[i];
+            const sway = Math.sin(t * 0.8 + i * 2.3) * 0.08 * live;
+            pv.rotation.y = pv.userData.baseYaw - 0.52 * pv.userData.sign * state.hug
+              + sway * (1 - state.hug);
+            const raise = -0.18 + 0.26 * state.hug
+              + Math.sin(t * 0.9 + i * 1.7) * 0.05 * live * (1 - state.hug);
+            pv.rotation.x = THREE.MathUtils.lerp(pv.rotation.x, raise, Math.min(dt * 3, 1));
+            const gape = working ? -0.06 - chew * 0.3 * live
+              : -0.14 + Math.sin(t * 0.7 + i * 3.1) * 0.06 * live;
+            pv.userData.jaw.rotation.x = THREE.MathUtils.lerp(
+              pv.userData.jaw.rotation.x, gape, Math.min(dt * 3, 1));
+          }
+          for (let i = 0; i < parts.feelers.length; i++) {
+            parts.feelers[i].rotation.x = Math.sin(t * 2.3 + i * 1.9) * 0.22 * live;
+            parts.feelers[i].rotation.y = Math.sin(t * 1.7 + i * 3.4) * 0.3 * live;
+          }
+          // the nut turns under the claws, and is only there while it works
+          state.spin += (((working ? 1 : 0) * live * (0.5 + chew)) - state.spin)
+            * Math.min(dt * 2, 1);
+          nut.rotation.y += state.spin * 0.55 * dt;
+          nut.visible = state.hug > 0.02;
+          parts.group.position.y = parts.standY
+            + Math.abs(Math.sin(state.gait * 0.5)) * 0.012 * state.bob;
+          parts.group.rotation.z = Math.sin(state.gait * 0.5) * 0.035 * state.bob;
+          parts.group.rotation.x = THREE.MathUtils.lerp(
+            parts.group.rotation.x, state.hug * 0.14, Math.min(dt * 2, 1));
+        },
+      };
+    },
+  },
+
+  {
+    id: 'parrot', label: 'parrot', section: 'forest', env: 'beach',
+    build(rand) {
+      // the flock geometry, flown one at a time — same instanced card, same
+      // vertex-shader beat the canopy sees
+      const { geo, mat, flaps, flapAttr } = buildParrotFlock(1, rand);
+      const inst = new THREE.InstancedMesh(geo, mat, 1);
+      inst.frustumCulled = false;
+      const state = { anim: 'cross', flap: 1 };
+      return {
+        object: inst,
+        anims: [
+          { id: 'cross', label: 'crossing a gap' },
+          { id: 'glide', label: 'glide' },
+          { id: 'perch', label: 'perched' },
+        ],
+        state,
+        tick(t, dt) {
+          const want = state.anim === 'cross' ? 1 : state.anim === 'glide' ? 0.3 : 0;
+          state.flap += (want - state.flap) * Math.min(dt * 3, 1);
+          flaps[0] = state.flap;
+          flapAttr.needsUpdate = true;
+          // a slow turn through the studio so both liveries come round; a
+          // perched macaw sits chest-up, the long tail hanging behind
+          const perched = state.anim === 'perch';
+          const yaw = Math.sin(t * 0.3) * 0.8;
+          const roll = perched ? 0 : Math.sin(t * 0.3 + 1.4) * 0.26;
+          const pitch = perched ? -0.45 : Math.sin(t * 0.9) * 0.08;
+          _e.set(pitch, yaw, roll, 'YXZ');
+          _q.setFromEuler(_e);
+          _v.set(0, 1.25 + (perched ? 0 : Math.sin(t * 1.7) * 0.05), 0);
+          _s.setScalar(1);
+          _m.compose(_v, _q, _s);
+          inst.setMatrixAt(0, _m);
+          inst.instanceMatrix.needsUpdate = true;
+        },
+      };
+    },
+  },
 
   // ------------------------------------------------------------- reef fish
   fishEntry('sergeant', 'sergeant major', 'reef fish'),
@@ -305,6 +568,61 @@ export const CREATURES = [
           swimmer.rotation.y = 0.17 * Math.sin(t * 0.11) + 0.05 * Math.sin(t * 0.29);
           swimmer.rotation.z = -0.075 * Math.sin(t * 0.11 + 0.6);
           swimmer.rotation.x = 0.035 * Math.sin(t * 0.19);
+        },
+      };
+    },
+  },
+  {
+    id: 'dolphin', label: 'bottlenose dolphin', section: 'open water', env: 'water',
+    // the hide and the material are painted once and shared with the pod out
+    // on the island; the hull is lofted per view, so the viewer can drop it
+    shared: true,
+    build() {
+      const geo = dolphinGeometry();
+      const beat = beatAttribute(geo, 1);
+      const inst = new THREE.InstancedMesh(geo, dolphinMaterial(), 1);
+      inst.frustumCulled = false;
+      // The porpoise loop, mirrored off world/dolphins.js: AIR is the slice of
+      // the cycle spent in the air, and the dive depth follows from the leap
+      // so both halves meet the surface at the same slope. WATER is where the
+      // studio's notional surface sits.
+      const AIR = 0.34, WATER = 1.5;
+      const state = { anim: 'cruise', p: 0.12, amp: 1 };
+      const arc = (p, leap) => {
+        const dive = (leap * (1 - AIR)) / AIR;
+        return p < AIR
+          ? { h: leap * Math.sin((Math.PI * p) / AIR), d: leap * (Math.PI / AIR) * Math.cos((Math.PI * p) / AIR) }
+          : { h: -dive * Math.sin((Math.PI * (p - AIR)) / (1 - AIR)),
+            d: -dive * (Math.PI / (1 - AIR)) * Math.cos((Math.PI * (p - AIR)) / (1 - AIR)) };
+      };
+      return {
+        object: inst,
+        anims: [
+          { id: 'cruise', label: 'cruise' },
+          { id: 'breach', label: 'breach' },
+          { id: 'escort', label: 'bow ride' },
+        ],
+        state,
+        tick(t, dt) {
+          // the three gaits the brain runs: the lane's easy porpoise, the
+          // apex of a leap held for inspection, and the fast flat rhythm of
+          // an animal surfing the sloop's bow wave
+          const held = state.anim === 'breach';
+          const period = state.anim === 'escort' ? 1.6 : 2.6;
+          const leap = state.anim === 'escort' ? 0.5 : 0.78;
+          if (held) state.p = AIR * 0.5 + Math.sin(t * 0.5) * 0.03;
+          else { state.p += dt / period; if (state.p >= 1) state.p -= Math.floor(state.p); }
+          const a = arc(state.p, leap);
+          const pitch = THREE.MathUtils.clamp(Math.atan2(a.d / period, 4.4), -0.95, 0.95);
+          // fluke drives underwater, coasts through the air, two strokes to
+          // the leap and phase-locked so the beat never drifts off the arc
+          const want = state.p < AIR ? 0.30 : 1.15;
+          state.amp += (want - state.amp) * Math.min(dt * 7, 1);
+          beat.setXY(0, (state.p * 2 + 0.12) * Math.PI * 2, state.amp);
+          beat.needsUpdate = true;
+          composeAt(inst, 0, WATER + a.h, 0,
+            Math.sin(t * 0.25) * 0.22, pitch,
+            state.anim === 'escort' ? Math.sin(t * 0.9) * 0.14 : Math.sin(t * 0.4) * 0.06, 1);
         },
       };
     },

@@ -229,21 +229,28 @@ export function buildRainbow(camera, sky) {
     S.cool = 0;
   }
 
-  // the true sun, handed over live by sky.js (uSunDir goes to the moon after
-  // dark, and a bow opposite the moon is not a thing this island does)
-  const sunDir = () => (sky && sky.sunDir) || uniforms.uSunDir.value;
-  const sunElevDeg = () => Math.asin(Math.min(Math.max(sunDir().y, -1), 1)) / RAD;
+  // The true sun, read off the clock through sky.sunNow(): uSunDir hands its
+  // slot to the moon after dark, and a bow opposite the moon is not a thing
+  // this island does. (Falls back to the light itself if there is no sky,
+  // which only happens outside the world.)
+  function sunAngles() {
+    if (sky && sky.sunNow) return sky.sunNow();
+    const d = uniforms.uSunDir.value;
+    return { az: Math.atan2(d.z, d.x), elev: Math.asin(Math.min(Math.max(d.y, -1), 1)) };
+  }
+  const sunElevDeg = () => sunAngles().elev / RAD;
 
   // 1 while the sun sits in the window that puts a bow above the horizon
-  function geomGate(elev) {
-    return sstep(SUN_MIN_DEG, SUN_MIN_DEG + 2.4, elev)
-      * (1 - sstep(SUN_FADE_DEG, SUN_MAX_DEG, elev));
+  function geomGate(elevDeg) {
+    return sstep(SUN_MIN_DEG, SUN_MIN_DEG + 2.4, elevDeg)
+      * (1 - sstep(SUN_FADE_DEG, SUN_MAX_DEG, elevDeg));
   }
 
   function update(dt, ctx) {
     const { rain = 0, cloud = 0, fog = 0, wet = 0, shower = false } = ctx || {};
-    const elev = sunElevDeg();
-    const geom = geomGate(elev);
+    const { az, elev } = sunAngles();
+    const elevDeg = elev / RAD;
+    const geom = geomGate(elevDeg);
 
     // how much sun is actually reaching the rain, and whether that number is
     // on its way up (a shower that is breaking, not one that is arriving)
@@ -297,7 +304,10 @@ export function buildRainbow(camera, sky) {
       * (1 - 0.7 * Math.min(cloud, 1)) * (1 - 0.85 * fog)
       * (1 - uniforms.uNightF.value);
 
-    anti.copy(sunDir()).multiplyScalar(-1).normalize();
+    // the anti-solar point: half a turn round the sky, and as far below the
+    // horizon as the sun is above it
+    const ce = Math.cos(elev);
+    anti.set(ce * Math.cos(az), Math.sin(elev), ce * Math.sin(az)).multiplyScalar(-1);
     bow.mesh.position.copy(camera.position);
     bow.aim(anti);
     // a bow is only ever as colorful as the light making it: at sunset the
@@ -336,19 +346,19 @@ export function buildRainbow(camera, sky) {
       bow.set({ k: 0 }); // dark until the next update writes the real strength
     },
     state() {
-      const elev = sunElevDeg();
-      const possible = geomGate(elev) > 0.02;
+      const elevDeg = sunElevDeg();
+      const possible = geomGate(elevDeg) > 0.02;
       return {
         bow: +S.k.toFixed(2),
         secondary: !!S.second,
-        sunElevDeg: +elev.toFixed(1),
+        sunElevDeg: +elevDeg.toFixed(1),
         possible,
         // where the crown of the primary stands, in degrees above the horizon
-        topDeg: +Math.max(42.5 - elev, 0).toFixed(1),
+        topDeg: +Math.max(42.5 - elevDeg, 0).toFixed(1),
         holdLeft: Math.max(Math.round(S.hold), 0),
         coolLeft: Math.max(Math.round(S.cool), 0),
         ...(possible ? {} : {
-          note: elev > SUN_MAX_DEG
+          note: elevDeg > SUN_MAX_DEG
             ? 'sun too high: the whole circle is below the horizon until it drops under 42 degrees'
             : 'sun below the horizon: nothing left to light the rain',
         }),

@@ -1,8 +1,9 @@
 // The grandmother fig: one huge old tree at the heart of the island, near
 // the lagoon. Buttressed trunk lofted from star-shaped rings, a handful of
 // curving limbs, and a broad dome of leaf-cluster cards (alpha-tested quads)
-// for the canopy. A rope swing hangs from the lowest limb. Everything merges
-// into three draw calls (bark, canopy, swing) and sways via windify.
+// for the canopy. Trunk and canopy merge into a draw call each and sway via
+// windify. A rope swing hangs from the lowest limb, and that one is a rig of
+// its own (swing.js) because you can ride it.
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
@@ -10,8 +11,9 @@ import { subSeed } from '../core/seed.js';
 import {
   islandHeight, islandNormal, lagoonInfo, lagoonFreeboard, biomeAt, shoreRange, trailQuery,
 } from './island.js';
-import { figBarkTexture, leafClusterTexture, barkTexture } from '../core/textures.js';
+import { figBarkTexture, leafClusterTexture } from '../core/textures.js';
 import { MeshData, windify } from './palms.js';
+import { swingRig } from './swing.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -227,50 +229,15 @@ export function buildFig() {
   }
 
   // ---- rope swing from the low limb ----
-  const swing = new MeshData();
+  // The seat sits a step off the ground, so the rope is as long as the limb
+  // is high: a swing you can walk up to and ride (swing.js owns it from here,
+  // and draws its own sub-stream, so the tree above is untouched).
+  let swing = null;
   if (lowLimbTip) {
-    const hang = lowLimbTip.tip.clone().addScaledVector(
-      new THREE.Vector3(lowLimbTip.dir.x, 0, lowLimbTip.dir.y), -0.7);
-    const gy = islandHeight(hang.x, hang.z);
-    const seatY = gy + 0.55;
-    const dropTotal = hang.y - seatY;
-    if (dropTotal > 1.2) {
-      const sideways = new THREE.Vector3(-lowLimbTip.dir.y, 0, lowLimbTip.dir.x).multiplyScalar(0.28);
-      const ROPE_SEGS = 6;
-      for (const side of [-1, 1]) {
-        const top = hang.clone().addScaledVector(sideways, side);
-        const bot = top.clone(); bot.y = seatY + 0.02;
-        let prev = null;
-        for (let i = 0; i <= ROPE_SEGS; i++) {
-          const t = i / ROPE_SEGS;
-          const p = top.clone().lerp(bot, t);
-          const ring = [];
-          const flex = 0.06 + t * 0.30; // ropes swing more toward the seat
-          for (let k = 0; k <= 5; k++) {
-            const a = (k / 5) * Math.PI * 2;
-            ring.push(swing.vert(
-              new THREE.Vector3(p.x + Math.cos(a) * 0.016, p.y, p.z + Math.sin(a) * 0.016),
-              k / 5, t * 4, [0.72, 0.62, 0.45], flex, 1.7));
-          }
-          if (prev) for (let k = 0; k < 5; k++) swing.quad(prev[k], prev[k + 1], ring[k], ring[k + 1]);
-          prev = ring;
-        }
-      }
-      // plank seat
-      const c = hang.clone(); c.y = seatY;
-      const ax = sideways.clone().normalize().multiplyScalar(0.42);
-      const az = new THREE.Vector3(lowLimbTip.dir.x, 0, lowLimbTip.dir.y).multiplyScalar(0.15);
-      const corners = [
-        c.clone().sub(ax).sub(az), c.clone().add(ax).sub(az),
-        c.clone().sub(ax).add(az), c.clone().add(ax).add(az),
-      ];
-      const cv = corners.map((p, i) =>
-        swing.vert(p, i % 2, Math.floor(i / 2), [0.65, 0.5, 0.34], 0.34, 1.7));
-      swing.quad(cv[0], cv[1], cv[2], cv[3]);
-      const cvB = corners.map((p, i) =>
-        swing.vert(new THREE.Vector3(p.x, p.y - 0.05, p.z), i % 2, Math.floor(i / 2), [0.5, 0.38, 0.26], 0.34, 1.7));
-      swing.quad(cvB[1], cvB[0], cvB[3], cvB[2]);
-    }
+    const out = new THREE.Vector3(lowLimbTip.dir.x, 0, lowLimbTip.dir.y);
+    const hang = lowLimbTip.tip.clone().addScaledVector(out, -0.7);
+    const drop = hang.y - (islandHeight(hang.x, hang.z) + 0.55);
+    if (drop > 1.2) swing = swingRig({ pivot: hang, out, drop });
   }
 
   // ---- materials + meshes ----
@@ -287,20 +254,15 @@ export function buildFig() {
     roughness: 0.62,
     vertexColors: true,
   }), 'figleaf');
-  const swingMat = windify(new THREE.MeshStandardMaterial({
-    map: barkTexture(true),
-    roughness: 0.95,
-    vertexColors: true,
-  }), 'swing');
-
-  for (const [data, mat] of [[bark, barkMat], [canopy, leafMat], [swing, swingMat]]) {
+  for (const [data, mat] of [[bark, barkMat], [canopy, leafMat]]) {
     if (!data.pos.length) continue;
     const mesh = new THREE.Mesh(data.build(), mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  if (swing) group.add(swing.group);
 
   FIG_BASE = base.clone();
-  return { group, base: base.clone(), crown, canopyR };
+  return { group, base: base.clone(), crown, canopyR, swing };
 }

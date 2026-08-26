@@ -16,12 +16,17 @@ import {
 import { uwPatch } from '../world/underwater.js';
 import { MeshData, buildPalm, buildFrond, palmMaterials } from '../world/palms.js';
 import { buildFig } from '../world/fig.js';
+import { swingMotion } from '../world/swing.js';
 import { buildForestPlant } from '../world/forest.js';
 import { nutMesh } from '../world/coconuts.js';
+import { bottleMesh, paintNote } from '../world/bottles.js';
 import { hammockRig } from '../world/hammock.js';
 import { buildCampfire } from '../world/campfire.js';
 import { buildBoat } from '../world/boat.js';
 import { buildFootprints } from '../world/footprints.js';
+import {
+  castleRecipe, castleGeometry, castleMaterial, castleDamp,
+} from '../world/sandcastle.js';
 import { pondGeometry, pondMaterial } from '../world/pond.js';
 import {
   reefGeometry, reefMaterial, clamAssets, clamRig,
@@ -258,17 +263,42 @@ export const PROPS = [
     },
   },
 
-  windEntry('fig', 'grandmother fig', 'palms & trees', (rand) => {
-    reseedWorld(rand);
-    const fig = buildFig();
-    return {
-      object: sited(fig.group, {
-        x: fig.base.x, z: fig.base.z, r: fig.canopyR + 4,
-      }),
-      focus: fig.group,
-      floor: false,
-    };
-  }),
+  {
+    id: 'fig', label: 'grandmother fig', section: 'palms & trees', env: 'beach',
+    build(rand) {
+      reseedWorld(rand);
+      const fig = buildFig();
+      // Her rope swing runs on the same pendulum the island rides, so the
+      // fourth pose is a rider: the seat traces its arc under a weight, the
+      // rope stretches, the plank tips into the lean. Let go of the pose and
+      // the arc dies back down into the wind's own sway.
+      const rig = fig.swing;
+      const motion = rig ? swingMotion(rig.L, rig.phase) : null;
+      const state = { anim: 'breeze' };
+      const windState = { anim: 'breeze' };
+      let loadK = 0;
+      return {
+        object: sited(fig.group, {
+          x: fig.base.x, z: fig.base.z, r: fig.canopyR + 4,
+        }),
+        focus: fig.group,
+        floor: false,
+        anims: rig ? [...WIND_ANIMS, { id: 'swinging', label: 'swinging' }] : WIND_ANIMS,
+        state,
+        tick(t, dt) {
+          const riding = state.anim === 'swinging';
+          windState.anim = riding ? 'breeze' : state.anim;
+          windTick(windState, dt);
+          if (!motion) return;
+          // pump in rhythm up to an arc that stays on stage, then ride it
+          const lean = riding && motion.amp < 0.8 ? Math.sign(motion.omega || 1) : 0;
+          motion.step(dt, { t, lean, ridden: riding });
+          loadK += ((riding ? 1 : 0) - loadK) * Math.min(dt * 5, 1);
+          rig.setPose({ theta: motion.theta, load: loadK, lean, omega: motion.omega });
+        },
+      };
+    },
+  },
 
   // ------------------------------------------------------------ forest
   windEntry('kapok', 'kapok tree', 'forest', (rand) => ({
@@ -340,6 +370,53 @@ export const PROPS = [
             mesh.rotation.x = Math.sin(t * 1.1 + 1) * 0.12;
           } else {
             mesh.position.y = r * 0.8;
+          }
+        },
+      };
+    },
+  },
+
+  {
+    id: 'bottle', label: 'message in a bottle', section: 'beach', env: 'beach',
+    build(rand) {
+      const group = new THREE.Group();
+      const { group: bottle, R } = bottleMesh(rand);
+      bottle.rotation.order = 'YXZ';
+      group.add(bottle);
+      // the note it carries is a REAL island's: the same painted canvas the
+      // beach overlay shows, from a seed this specimen rolled for itself
+      const sender = 1 + Math.floor(rand() * 99999);
+      const tex = new THREE.CanvasTexture(paintNote(sender));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const paper = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.36, 0.475),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+      );
+      paper.position.set(0.33, 0.27, -0.14);
+      paper.rotation.y = 1.2; // face the studio's default camera bearing
+      paper.visible = false;
+      group.add(paper);
+      const state = { anim: 'stranded' };
+      return {
+        object: group,
+        anims: [
+          { id: 'stranded', label: 'stranded' },
+          { id: 'afloat', label: 'afloat' },
+          { id: 'open', label: 'note open' },
+        ],
+        state,
+        tick(t, dt) {
+          paper.visible = state.anim === 'open';
+          if (state.anim === 'afloat') {
+            // lying on the swell, nosing around like the real arrivals do
+            bottle.position.y = R * 0.6 + Math.sin(t * 1.3) * 0.03;
+            bottle.rotation.y += dt * 0.25;
+            bottle.rotation.x = Math.sin(t * 1.3 + 1) * 0.16;
+            bottle.rotation.z = Math.PI / 2 * 0.9;
+          } else {
+            bottle.position.y = R;
+            bottle.rotation.x = 0;
+            bottle.rotation.z = Math.PI / 2 * 0.985;
           }
         },
       };
@@ -430,6 +507,64 @@ export const PROPS = [
     mesh.receiveShadow = true;
     return mesh;
   }),
+
+  {
+    id: 'sandcastle', label: 'sandcastle', section: 'beach', env: 'beach',
+    // the sand maps are painted once and shared by every castle, so they
+    // must survive unloading this entry
+    shared: true,
+    build(rand) {
+      // the same recipe-plus-(grow, decay) generator the beach runs, with
+      // the studio floor standing in for the sand it would be packed on
+      const rc = castleRecipe(rand);
+      const mat = castleMaterial();
+      const mesh = new THREE.Mesh(castleGeometry(rc, { ground: FLAT }), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      const RUIN = 15, GAP = 2.5; // four soakings, then a beat of bare sand
+      // the ruin runs on accumulated dt, not the wall clock, so the speed
+      // slider drives it and a settled pose stays settled
+      const state = { anim: 'fresh', key: -1, age: 0 };
+      const shape = (decay) => {
+        const key = Math.round(decay * 40); // same visible notch the beach uses
+        if (key === state.key) return;
+        state.key = key;
+        mesh.geometry.dispose();
+        mesh.geometry = castleGeometry(rc, { decay, ground: FLAT });
+      };
+
+      return {
+        object: mesh,
+        anims: [
+          { id: 'fresh', label: 'fresh' },
+          { id: 'tide', label: 'tide coming in' },
+          { id: 'lump', label: 'a lump' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim === 'tide') {
+            state.age = (state.age + dt) % (RUIN + GAP);
+            const u = state.age;
+            // each soaking slumps it a stage and then holds, the way a wave
+            // does out there, so you can read one stage before the next
+            const q = Math.min(u / RUIN, 1) * 4;
+            const st = Math.min(Math.floor(q), 3);
+            shape(u >= RUIN ? 1 : (st + Math.min((q - st) / 0.4, 1)) / 4);
+            castleDamp(mat, 1);
+          } else if (state.anim === 'lump') {
+            state.age = 0;
+            shape(0.62);
+            castleDamp(mat, 0.8);
+          } else {
+            state.age = 0;
+            shape(0);
+            castleDamp(mat, 0.35);
+          }
+        },
+      };
+    },
+  },
 
   // ------------------------------------------------------------ camp
   stillEntry('cairn', 'walker cairn', 'camp', 'beach', (rand) => {

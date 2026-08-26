@@ -3,7 +3,7 @@
 // face, louder as you approach the waterline), a gentle lap rides the shore
 // everywhere, wind swells on the dune tops and in squalls, palms hiss when
 // you stand under a crown, rain drums during a squall, and gulls cry from
-// wherever they actually are.
+// wherever they actually are, and parrots squawk out of the kapok canopy.
 
 import { islandHeight, shoreRadius } from './world/island.js';
 import { ZONES } from './world/swash.js';
@@ -294,6 +294,70 @@ export class OceanAudio {
     }
   }
 
+  // A parrot's squawk out of the canopy: one to three rasping syllables,
+  // each a tone tearing downward with a hard tremolo buzzing through it (the
+  // rasp is what makes a macaw a macaw) over a breathy attack. Positional,
+  // like the gull, so a call places itself in the trees around you.
+  parrotSquawk(x, z) {
+    if (!this.ctx || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 130) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.3 / (1 + dist * 0.05);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const n = 1 + (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0);
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const dur = 0.15 + Math.random() * 0.13;
+      const f0 = 760 + Math.random() * 300;
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0 * 1.2, now + at);
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.6, now + at + dur);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2000, now + at);
+      bp.frequency.exponentialRampToValueAtTime(1050, now + at + dur);
+      bp.Q.value = 1.5;
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0, now + at);
+      og.gain.linearRampToValueAtTime(amp * 0.55, now + at + 0.025);
+      og.gain.setValueAtTime(amp * 0.55, now + at + dur - 0.06);
+      og.gain.linearRampToValueAtTime(0, now + at + dur);
+      // the rasp rides the same gain node, so the buzz fades with the tone
+      const rasp = ctx.createOscillator();
+      rasp.type = 'square';
+      rasp.frequency.value = 58 + Math.random() * 40;
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0, now + at);
+      rg.gain.linearRampToValueAtTime(amp * 0.42, now + at + 0.03);
+      rg.gain.linearRampToValueAtTime(0, now + at + dur);
+      rasp.connect(rg).connect(og.gain);
+      o.connect(bp).connect(og).connect(out);
+      o.start(now + at);
+      o.stop(now + at + dur + 0.03);
+      rasp.start(now + at);
+      rasp.stop(now + at + dur + 0.03);
+      // the breath behind the attack
+      const br = ctx.createBufferSource();
+      br.buffer = this.noiseBuf;
+      br.playbackRate.value = 1.5 + Math.random() * 0.6;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 2400 + Math.random() * 900;
+      hp.Q.value = 0.8;
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(amp * 0.3, now + at);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + at + 0.09);
+      br.connect(hp).connect(bg).connect(out);
+      br.start(now + at, Math.random() * 3, 0.12);
+      at += dur + 0.03 + Math.random() * 0.06;
+    }
+  }
+
   // the hollow knock of a booted coconut
   thock(x, z) {
     if (!this.ctx || this.muted) return;
@@ -314,6 +378,77 @@ export class OceanAudio {
     o.connect(g).connect(p).connect(this.fx);
     o.start(now);
     o.stop(now + 0.13);
+  }
+
+  // The blowhole. Two parts, the way it carries over water: the low pop of
+  // the flap opening, then the exhale itself — a burst of breath that dulls
+  // as the lungs empty.
+  //
+  // The shared noise bed is heavily pink (b0 = 0.997 * b0), so it has almost
+  // nothing left above a kilohertz; a bandpass up there passes silence and
+  // leaves you hearing the pop alone. So the breath is built the way the fire
+  // pops are: run the buffer fast to drag the spectrum up, high-pass the
+  // rumble out from under it, and shape it with a lowpass falling from bright
+  // to dull. A peaking filter parks a formant in the throat so it reads as an
+  // animal breathing rather than tape hiss. The falloff is gentle on purpose:
+  // a chuff crosses a hundred metres of flat water easily, which is exactly
+  // the range the pod is heard from.
+  chuff(x, z, k = 1) {
+    if (!this.ctx || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 180) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = (0.58 + 0.3 * k) / (1 + dist * 0.016);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+
+    // the exhale
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const rate = 2.4 + Math.random() * 0.7;   // drag the pink spectrum up
+    src.playbackRate.value = rate;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 650;                 // clear the mud out from under it
+    hp.Q.value = 0.6;
+    const throat = ctx.createBiquadFilter();
+    throat.type = 'peaking';
+    throat.frequency.value = 1000 + Math.random() * 260;
+    throat.Q.value = 1.2;
+    throat.gain.value = 7;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(8600 + Math.random() * 1600, now);
+    lp.frequency.exponentialRampToValueAtTime(2600, now + 0.30);
+    lp.Q.value = 0.6;
+    const g = ctx.createGain();
+    // explosive attack, then the breath running out
+    const tail = 0.34 + Math.random() * 0.1;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(amp, now + 0.010);
+    g.gain.exponentialRampToValueAtTime(amp * 0.45, now + 0.070);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + tail);
+    src.connect(hp).connect(throat).connect(lp).connect(g).connect(out);
+    // start()'s duration is measured in BUFFER seconds, so a source running at
+    // 2.7x needs 2.7x of it to cover the same stretch of wall clock. Passing
+    // the envelope length raw cut the exhale off a third of the way through.
+    src.start(now, Math.random() * 3, (tail + 0.12) * rate);
+
+    // and the flap: a click felt under the breath, not a tone competing with
+    // it. Held long enough to read as a body and no longer, or the low sine
+    // becomes the loudest thing in the whole sound.
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(215, now);
+    o.frequency.exponentialRampToValueAtTime(112, now + 0.03);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(amp * 0.1, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    o.connect(og).connect(out);
+    o.start(now);
+    o.stop(now + 0.06);
   }
 
   // how far under the player's head is (0 air → 1 submerged, pre-smoothed)

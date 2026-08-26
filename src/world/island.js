@@ -13,21 +13,30 @@
 import * as THREE from 'three';
 import { Simplex2, mulberry32 } from '../core/rng.js';
 import { uniforms } from '../core/env.js';
-import { subSeed } from '../core/seed.js';
+import { getSeed, subSeedOf } from '../core/seed.js';
 import { swashUniforms, SWASH_GLSL } from './swash.js';
 import {
   sandTextures, causticTexture, foamTexture, forestFloorTexture, rockTexture,
 } from '../core/textures.js';
 
-// Everything that defines this island's shape lives in these lets and is
-// regrown from the master seed by reseedIsland().
-let noise, BASE_R, LOBES, CAY_POS;
-let LAGOONS = []; // 1-2 interior freshwater ponds (sometimes the hunt fails)
-let ARCS = [];    // sea-cliff coast sectors: { az, half, cliffH, riseW }
-let PEAKS = [];   // mountains, summit first: { x, z, h, rx, rz, cosA, sinA, shelfR, bb }
-let GAPS = [];    // sandy coast gaps between cliff arcs: { center, half }
-let SHORE_RANGE = { min: 0, max: 0 };
-let HMAP_HALF_V = 360; // world half-extent the baked maps cover (per island)
+// Everything that defines this island's shape lives in one swappable state
+// object, regrown from the master seed by reseedIsland(). The live island
+// sits in S; peekIslandShape() briefly swaps in a foreign seed's shape (the
+// message bottles read other islands' geography through it) and puts the
+// live island back untouched.
+const blankShape = () => ({
+  noise: null,
+  BASE_R: 0,
+  LOBES: [],
+  CAY_POS: { x: 0, z: 0 },
+  LAGOONS: [],  // 1-2 interior freshwater ponds (sometimes the hunt fails)
+  ARCS: [],     // sea-cliff coast sectors: { az, half, cliffH, riseW }
+  PEAKS: [],    // mountains, summit first: { x, z, h, rx, rz, cosA, sinA, shelfR, bb }
+  GAPS: [],     // sandy coast gaps between cliff arcs: { center, half }
+  SHORE_RANGE: { min: 0, max: 0 },
+  HMAP_HALF: 360, // world half-extent the baked maps cover (per island)
+});
+let S = blankShape();
 
 const sstep = (a, b, x) => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
@@ -39,11 +48,11 @@ const angDist = (a, b) => Math.abs(wrapAng(a - b));
 // Lobed shoreline: nominal water's-edge radius for a given angle.
 export function shoreRadius(theta) {
   let k = 1;
-  for (const l of LOBES) k += l.a * Math.sin(l.n * theta + l.ph);
-  return BASE_R * k;
+  for (const l of S.LOBES) k += l.a * Math.sin(l.n * theta + l.ph);
+  return S.BASE_R * k;
 }
 
-export function cayCenter() { return { ...CAY_POS }; }
+export function cayCenter() { return { ...S.CAY_POS }; }
 
 // ------------------------------------------------------------------ coast
 // How cliff-y the coast is at an azimuth (0 = sandy beach, 1 = full sea
@@ -52,7 +61,7 @@ export function cayCenter() { return { ...CAY_POS }; }
 let _cH = 18, _cW = 12; // dominant arc params, set by cliffK()
 function cliffK(theta) {
   let k = 0;
-  for (const a of ARCS) {
+  for (const a of S.ARCS) {
     const f = 1 - sstep(a.half * 0.62, a.half, angDist(theta, a.az));
     if (f > k) { k = f; _cH = a.cliffH; _cW = a.riseW; }
   }
@@ -66,14 +75,18 @@ export function coastInfo(az) {
 
 export function isSandyShore(az) { return cliffK(az) < 0.35; }
 
+// The sea-cliff coast sectors themselves, as data ({ az, half, cliffH,
+// riseW }) — the bottle notes describe foreign coasts with them.
+export function coastArcs() { return S.ARCS.map((a) => ({ ...a })); }
+
 // The sandy gaps between cliff arcs, widest first.
 function computeGaps() {
-  if (!ARCS.length) {
-    GAPS = [{ center: 0, half: Math.PI }];
+  if (!S.ARCS.length) {
+    S.GAPS = [{ center: 0, half: Math.PI }];
     return;
   }
-  const sorted = [...ARCS].sort((a, b) => a.az - b.az);
-  GAPS = [];
+  const sorted = [...S.ARCS].sort((a, b) => a.az - b.az);
+  S.GAPS = [];
   for (let i = 0; i < sorted.length; i++) {
     const a = sorted[i];
     const b = sorted[(i + 1) % sorted.length];
@@ -81,14 +94,14 @@ function computeGaps() {
     let span = (b.az - b.half) - start;
     if (i === sorted.length - 1) span += Math.PI * 2;
     if (span <= 0.05) continue;
-    GAPS.push({ center: wrapAng(start + span / 2), half: span / 2 });
+    S.GAPS.push({ center: wrapAng(start + span / 2), half: span / 2 });
   }
-  GAPS.sort((a, b) => b.half - a.half);
-  if (!GAPS.length) GAPS = [{ center: 0, half: Math.PI }]; // can't happen, but never strand callers
+  S.GAPS.sort((a, b) => b.half - a.half);
+  if (!S.GAPS.length) S.GAPS = [{ center: 0, half: Math.PI }]; // can't happen, but never strand callers
 }
 
 // Widest sandy stretch of coast — where the spawn beach and swash zones live.
-export function primaryGap() { return { ...GAPS[0] }; }
+export function primaryGap() { return { ...S.GAPS[0] }; }
 
 // A seeded azimuth guaranteed (keep-best) to land on sandy coast, as far as
 // possible from cliff arcs and from any azimuths the caller wants avoided.
@@ -98,7 +111,7 @@ export function beachAz(rand, opts = {}) {
   for (let i = 0; i < 40; i++) {
     const az = rand() * Math.PI * 2;
     let clr = Infinity;
-    for (const a of ARCS) clr = Math.min(clr, angDist(az, a.az) - a.half);
+    for (const a of S.ARCS) clr = Math.min(clr, angDist(az, a.az) - a.half);
     let sepD = Infinity;
     for (const v of avoid) sepD = Math.min(sepD, angDist(az, v));
     const score = Math.min(clr - margin, sepD - sep);
@@ -108,15 +121,15 @@ export function beachAz(rand, opts = {}) {
 }
 
 // ------------------------------------------------------------------ peaks
-export function peaks() { return PEAKS.map((p) => ({ ...p })); }
+export function peaks() { return S.PEAKS.map((p) => ({ ...p })); }
 
 export function summitPos() {
-  const P = PEAKS[0];
+  const P = S.PEAKS[0];
   return { x: P.x, z: P.z, h: P.h };
 }
 
-export function shoreRange() { return { ...SHORE_RANGE }; }
-export function hmapHalf() { return HMAP_HALF_V; }
+export function shoreRange() { return { ...S.SHORE_RANGE }; }
+export function hmapHalf() { return S.HMAP_HALF; }
 
 // ------------------------------------------------------------------ trails
 // One seeded footpath crosses the island: beach trailhead → forest →
@@ -213,12 +226,12 @@ function peakEdgeRadius(P, worldAng) {
 function reseedTrails() {
   TRAILGRID = null; // islandHeight must run un-carved while we route
   TRAILS = { paths: [], lookouts: [], trailheadAz: 0 };
-  const tr = mulberry32(subSeed('trail'));
-  const P = PEAKS[0];
+  const tr = mulberry32(subSeedOf(getSeed(), 'trail'));
+  const P = S.PEAKS[0];
   const ridge = Math.atan2(P.sinA, P.cosA);
 
   // --- waypoints across the lowlands ---
-  const gap = GAPS[0];
+  const gap = S.GAPS[0];
   const thAz = gap.center + (tr() - 0.5) * gap.half * 0.5;
   TRAILS.trailheadAz = thAz;
   const thR = shoreRadius(thAz) - 12;
@@ -228,7 +241,7 @@ function reseedTrails() {
   // slid along the arc away from the summit crown when the peak leans so
   // hard into its cliff that the headland IS the upper flank (a lookout
   // inside the shelf ring makes the approach trench against the crown)
-  const arc = ARCS.reduce((w, a) => (a.half > w.half ? a : w), ARCS[0]);
+  const arc = S.ARCS.reduce((w, a) => (a.half > w.half ? a : w), S.ARCS[0]);
   let LO = null, loBest = -Infinity;
   for (let k = -2; k <= 2; k++) {
     const az = arc.az + k * arc.half * 0.35;
@@ -265,8 +278,8 @@ function reseedTrails() {
     way.push({ x: mx + (px / pl) * off, z: mz + (pz / pl) * off });
   }
   // the pond bank, when a pond exists and isn't a silly detour
-  if (LAGOONS.length) {
-    const L = LAGOONS[0];
+  if (S.LAGOONS.length) {
+    const L = S.LAGOONS[0];
     const direct = Math.hypot(LO.x - TH.x, LO.z - TH.z);
     const viaPond = Math.hypot(L.x - TH.x, L.z - TH.z) + Math.hypot(LO.x - L.x, LO.z - L.z);
     if (viaPond < direct * 1.75) {
@@ -285,7 +298,7 @@ function reseedTrails() {
   // a canyon across the crown (legs that merely END near a peak, like the
   // lookout approach, are the climb's business and stay)
   for (let pass = 0; pass < 2; pass++) {
-    for (const PK of PEAKS) {
+    for (const PK of S.PEAKS) {
       const clearR = ((PK.rx + PK.rz) / 2) * 0.8;
       for (let i = 0; i < way.length - 1; i++) {
         const a = way[i], b = way[i + 1];
@@ -435,7 +448,7 @@ function reseedTrails() {
 
   // --- spatial grid so islandHeight can ask "am I on the path?" cheaply ---
   const cell = 8;
-  const half = Math.ceil(SHORE_RANGE.max + 8);
+  const half = Math.ceil(S.SHORE_RANGE.max + 8);
   const cols = Math.ceil((2 * half) / cell);
   const bins = new Array(cols * cols);
   const segs = [];
@@ -463,20 +476,17 @@ function reseedTrails() {
   TRAILGRID = { cell, half, cols, bins, segs };
 }
 
-// Regrow shoreline lobes, coast sectors, mountains, terrain noise and the
-// offshore cay. The cay is a bare dome ~38m past the shoreline whose crown
-// pokes ~0.35m above mean sea level: low tide bares a walkable islet, high
-// tide drowns it back to a shimmer of shallows.
-export function reseedIsland() {
-  // the OLD island's trail carve must not deform a single height sample of
-  // the new one (the lagoon hunt reads islandHeight before reseedTrails
-  // runs — with a stale grid live, the pond, and then the whole route,
-  // depended on which island you regrew FROM)
-  TRAILGRID = null;
-  noise = new Simplex2(subSeed('terrain'));
-  const r = mulberry32(subSeed('shore'));
-  BASE_R = 240 + r() * 40;
-  LOBES = [
+// Grow shoreline lobes, coast sectors, mountains, terrain noise and the
+// offshore cay for `seed`, into whatever shape object S currently points at
+// (assumed blank, with TRAILGRID already nulled). The cay is a bare dome
+// ~38m past the shoreline whose crown pokes ~0.35m above mean sea level:
+// low tide bares a walkable islet, high tide drowns it back to a shimmer
+// of shallows.
+function deriveShape(seed) {
+  S.noise = new Simplex2(subSeedOf(seed, 'terrain'));
+  const r = mulberry32(subSeedOf(seed, 'shore'));
+  S.BASE_R = 240 + r() * 40;
+  S.LOBES = [
     { n: 2, a: 0.10 + r() * 0.06, ph: r() * Math.PI * 2 },
     { n: 3, a: 0.05 + r() * 0.04, ph: r() * Math.PI * 2 },
     { n: 5, a: 0.025 + r() * 0.025, ph: r() * Math.PI * 2 },
@@ -486,27 +496,26 @@ export function reseedIsland() {
   // sea-cliff coast arcs: 1-3, kept far enough apart that at least two wide
   // sandy gaps always survive between them
   {
-    const cr = mulberry32(subSeed('coast'));
-    ARCS = [];
+    const cr = mulberry32(subSeedOf(seed, 'coast'));
     const nArc = 1 + (cr() < 0.55 ? 1 : 0) + (cr() < 0.2 ? 1 : 0);
     for (let a = 0; a < nArc; a++) {
       const half = 0.35 + cr() * 0.5;
       const cliffH = 15 + cr() * 14;
       const riseW = 9 + cr() * 6;
-      if (!ARCS.length) {
-        ARCS.push({ az: cr() * Math.PI * 2, half, cliffH, riseW });
+      if (!S.ARCS.length) {
+        S.ARCS.push({ az: cr() * Math.PI * 2, half, cliffH, riseW });
         continue;
       }
       let bAz = 0, bGap = -Infinity;
       for (let i = 0; i < 40; i++) {
         const az = cr() * Math.PI * 2;
         let gap = Infinity;
-        for (const arc of ARCS) gap = Math.min(gap, angDist(az, arc.az) - half - arc.half);
+        for (const arc of S.ARCS) gap = Math.min(gap, angDist(az, arc.az) - half - arc.half);
         if (gap > bGap) { bGap = gap; bAz = az; }
       }
       // an arc that can't keep a real beach between itself and its
       // neighbours simply doesn't grow on this island
-      if (bGap >= 1.15) ARCS.push({ az: bAz, half, cliffH, riseW });
+      if (bGap >= 1.15) S.ARCS.push({ az: bAz, half, cliffH, riseW });
     }
     computeGaps();
   }
@@ -519,9 +528,9 @@ export function reseedIsland() {
     if (s > cayScore) { cayScore = s; cayAz = a; }
   }
   const cayR = shoreRadius(cayAz) + 35 + r() * 6;
-  CAY_POS = { x: Math.cos(cayAz) * cayR, z: Math.sin(cayAz) * cayR };
+  S.CAY_POS = { x: Math.cos(cayAz) * cayR, z: Math.sin(cayAz) * cayR };
 
-  reseedPeaks();
+  reseedPeaks(seed);
 
   // world extents for the baked maps + ocean bands
   let mn = Infinity, mx = 0;
@@ -530,20 +539,58 @@ export function reseedIsland() {
     if (s < mn) mn = s;
     if (s > mx) mx = s;
   }
-  SHORE_RANGE = { min: mn, max: mx };
-  HMAP_HALF_V = Math.ceil(mx + 100);
+  S.SHORE_RANGE = { min: mn, max: mx };
+  S.HMAP_HALF = Math.ceil(mx + 100);
 
-  reseedLagoons();
+  reseedLagoons(seed);
+}
+
+// The interior ponds feed the sand/pond shaders through shared uniforms —
+// live island only, never a peeked one.
+function syncLagoonUniforms() {
+  const A = S.LAGOONS[0], B = S.LAGOONS[1];
+  uniforms.uLagoon.value.set(A ? A.x : 0, A ? A.z : 0, A ? A.rOuter : 0, A ? A.level : 0);
+  uniforms.uLagoon2.value.set(B ? B.x : 0, B ? B.z : 0, B ? B.rOuter : 0, B ? B.level : 0);
+}
+
+// Regrow the live island from the master seed.
+export function reseedIsland() {
+  // the OLD island's trail carve must not deform a single height sample of
+  // the new one (the lagoon hunt reads islandHeight before reseedTrails
+  // runs — with a stale grid live, the pond, and then the whole route,
+  // depended on which island you regrew FROM)
+  TRAILGRID = null;
+  S = blankShape();
+  deriveShape(getSeed());
+  syncLagoonUniforms();
   reseedTrails(); // after the ponds: the route reads their banks
+}
+
+// Pure look at ANOTHER island: grow `seed`'s shape off to the side, hand the
+// caller the normal read API (peaks(), lagoonsInfo(), coastArcs(),
+// cayCenter(), shoreRadius(), islandHeight()… all answer for the foreign
+// island inside the callback), then put the live island back byte-identical.
+// No uniforms, no trails, no meshes — just the analytic derivations, so the
+// message bottles can tell the truth about the islands their notes name.
+export function peekIslandShape(seed, reader) {
+  const liveS = S, liveGrid = TRAILGRID;
+  S = blankShape();
+  TRAILGRID = null; // the live trail carve must not dent the foreign island
+  try {
+    deriveShape(seed >>> 0);
+    return reader();
+  } finally {
+    S = liveS;
+    TRAILGRID = liveGrid;
+  }
 }
 
 // Mountains. The primary peak leans into the widest cliff arc so the range
 // meets the sea in rock; every candidate is scored by how much sandy-shore
 // clearance it leaves (keep-best, never unplaced), so the beaches and their
 // forest fringe always fit between mountain foot and sand.
-function reseedPeaks() {
-  const pr = mulberry32(subSeed('peaks'));
-  PEAKS = [];
+function reseedPeaks(seed) {
+  const pr = mulberry32(subSeedOf(seed, 'peaks'));
   const n = 2 + (pr() < 0.5 ? 1 : 0);
 
   const sandyClearance = (px, pz) => {
@@ -571,7 +618,7 @@ function reseedPeaks() {
   const hP = 55 + pr() * 20;
   const rxP = (1.35 + pr() * 0.65) * hP;
   const rzP = (0.70 + pr() * 0.25) * rxP;
-  const arc = ARCS.reduce((w, a) => (a.half > w.half ? a : w), ARCS[0]);
+  const arc = S.ARCS.reduce((w, a) => (a.half > w.half ? a : w), S.ARCS[0]);
   let bx = 0, bz = 0, bAng = arc.az, bScore = -Infinity;
   for (let i = 0; i < 40; i++) {
     const azC = arc.az + (pr() - 0.5) * arc.half * 1.2;
@@ -584,7 +631,7 @@ function reseedPeaks() {
     if (score > bScore) { bScore = score; bx = px; bz = pz; bAng = azC; }
   }
   const ridgeAng = bAng + (pr() - 0.5) * 0.6;
-  PEAKS.push(finishPeak(bx, bz, hP, rxP, rzP, ridgeAng, 7));
+  S.PEAKS.push(finishPeak(bx, bz, hP, rxP, rzP, ridgeAng, 7));
 
   // secondary: shoulders off along the ridge, toward the interior
   {
@@ -596,7 +643,7 @@ function reseedPeaks() {
     const ca = Math.cos(ridgeAng), sa = Math.sin(ridgeAng);
     const sgn = Math.hypot(bx + ca * dist, bz + sa * dist)
       < Math.hypot(bx - ca * dist, bz - sa * dist) ? 1 : -1;
-    PEAKS.push(finishPeak(
+    S.PEAKS.push(finishPeak(
       bx + ca * dist * sgn, bz + sa * dist * sgn,
       h2, rx2, rz2, ridgeAng + (pr() - 0.5) * 0.5, 0
     ));
@@ -610,16 +657,16 @@ function reseedPeaks() {
     let tx = 0, tz = 0, tAng = 0, tScore = -Infinity;
     for (let i = 0; i < 40; i++) {
       const a = pr() * Math.PI * 2;
-      const rr = (0.30 + pr() * 0.35) * BASE_R;
+      const rr = (0.30 + pr() * 0.35) * S.BASE_R;
       const px = Math.cos(a) * rr, pz = Math.sin(a) * rr;
       let crowd = Infinity;
-      for (const P of PEAKS) {
+      for (const P of S.PEAKS) {
         crowd = Math.min(crowd, Math.hypot(px - P.x, pz - P.z) - (P.rx + rx3) * 0.55);
       }
       const score = Math.min(crowd, sandyClearance(px, pz) - (rx3 * 0.75 + 30));
       if (score > tScore) { tScore = score; tx = px; tz = pz; tAng = a; }
     }
-    PEAKS.push(finishPeak(tx, tz, h3, rx3, rz3, tAng + Math.PI / 2, 0));
+    S.PEAKS.push(finishPeak(tx, tz, h3, rx3, rz3, tAng + Math.PI / 2, 0));
   }
 }
 
@@ -627,9 +674,10 @@ function reseedPeaks() {
 // out of a low hollow, ringed by a low berm. The hunt samples the whole
 // interior and keeps the lowest qualifying spot — never a mountain flank,
 // never inside a peak's footprint.
-function reseedLagoons() {
-  LAGOONS = []; // islandHeight() must run un-carved while we scout for sites
-  const lr = mulberry32(subSeed('lagoon'));
+function reseedLagoons(seed) {
+  // islandHeight() must run un-carved while we scout for sites (S.LAGOONS
+  // starts empty in the blank shape)
+  const lr = mulberry32(subSeedOf(seed, 'lagoon'));
 
   const hunt = (rOuter) => {
     let best = null;
@@ -639,9 +687,9 @@ function reseedLagoons() {
       const x = Math.cos(az) * rr, z = Math.sin(az) * rr;
       const inland = shoreRadius(Math.atan2(z, x)) - Math.hypot(x, z);
       if (inland < rOuter + 10) continue;
-      if (LAGOONS.some((P) => Math.hypot(x - P.x, z - P.z) < P.rOuter + rOuter + 7)) continue;
+      if (S.LAGOONS.some((P) => Math.hypot(x - P.x, z - P.z) < P.rOuter + rOuter + 7)) continue;
       let nearPeak = false;
-      for (const P of PEAKS) {
+      for (const P of S.PEAKS) {
         if (Math.hypot(x - P.x, z - P.z) < Math.max(P.rx, P.rz) * 1.05) { nearPeak = true; break; }
       }
       if (nearPeak) continue;
@@ -657,7 +705,7 @@ function reseedLagoons() {
     const rOuter = rW * 1.75;         // dish + berm footprint
     const best = hunt(rOuter);
     if (!best) return false;
-    LAGOONS.push({
+    S.LAGOONS.push({
       x: best.x, z: best.z, rW, rOuter,
       level: best.h - 0.05,
       depth, w1, w2,
@@ -674,28 +722,24 @@ function reseedLagoons() {
   if (lr() < 0.45) {
     dig(4.0 + lr() * 1.8, 0.55 + lr() * 0.25, lr() * Math.PI * 2, lr() * Math.PI * 2);
   }
-
-  const A = LAGOONS[0], B = LAGOONS[1];
-  uniforms.uLagoon.value.set(A ? A.x : 0, A ? A.z : 0, A ? A.rOuter : 0, A ? A.level : 0);
-  uniforms.uLagoon2.value.set(B ? B.x : 0, B ? B.z : 0, B ? B.rOuter : 0, B ? B.level : 0);
 }
 reseedIsland();
 
 // The primary pond — { x, z, rW, rOuter, level, depth } or null. The fig
 // and the debug pondside view anchor to this one.
 export function lagoonInfo() {
-  return LAGOONS.length ? { ...LAGOONS[0] } : null;
+  return S.LAGOONS.length ? { ...S.LAGOONS[0] } : null;
 }
 
 // Every pond on this island (possibly empty).
 export function lagoonsInfo() {
-  return LAGOONS.map((L) => ({ ...L }));
+  return S.LAGOONS.map((L) => ({ ...L }));
 }
 
 // Depth of standing fresh water at (x, z) — 0 outside every pond.
 export function lagoonDepth(x, z) {
   let d = 0;
-  for (const L of LAGOONS) {
+  for (const L of S.LAGOONS) {
     if (Math.hypot(x - L.x, z - L.z) > L.rOuter) continue;
     d = Math.max(d, L.level - islandHeight(x, z));
   }
@@ -707,7 +751,7 @@ export function lagoonDepth(x, z) {
 // out of the ponds (or, for reeds, to hug their margins).
 export function lagoonFreeboard(x, z) {
   let fb = Infinity;
-  for (const L of LAGOONS) {
+  for (const L of S.LAGOONS) {
     if (Math.hypot(x - L.x, z - L.z) > L.rOuter) continue;
     fb = Math.min(fb, islandHeight(x, z) - L.level);
   }
@@ -719,7 +763,7 @@ export function lagoonFreeboard(x, z) {
 // ponds wade and block exactly like the sea does.
 export function waterLevelAt(x, z) {
   let level = uniforms.uTide.value;
-  for (const L of LAGOONS) {
+  for (const L of S.LAGOONS) {
     if (Math.hypot(x - L.x, z - L.z) > L.rOuter) continue;
     level = Math.max(level, L.level);
   }
@@ -737,11 +781,12 @@ function smin(a, b, k) { return -smax(-a, -b, k); }
 
 // Rolling hills + mountains — the island interior, past the beach apron.
 function interiorField(x, z) {
+  const noise = S.noise;
   const H01 = 0.5 + 0.5 * noise.fbm(x * 0.010, z * 0.010, 4);
   let h = 3.2 + 12.5 * Math.pow(Math.max(H01, 0), 1.35)
     + 1.6 * noise.fbm(x * 0.045, z * 0.045, 3);
-  for (let i = 0; i < PEAKS.length; i++) {
-    const P = PEAKS[i];
+  for (let i = 0; i < S.PEAKS.length; i++) {
+    const P = S.PEAKS[i];
     const dx = x - P.x, dz = z - P.z;
     if (Math.abs(dx) > P.bb || Math.abs(dz) > P.bb) continue;
     const xr = (dx * P.cosA + dz * P.sinA) / P.rx;
@@ -759,6 +804,7 @@ function interiorField(x, z) {
 
 // World-space terrain height (y) at (x, z). Water level is y = 0.
 export function islandHeight(x, z) {
+  const noise = S.noise;
   const r = Math.hypot(x, z);
   const theta = Math.atan2(z, x);
   const d = r - shoreRadius(theta); // signed dist to shoreline: - inland, + offshore
@@ -804,7 +850,7 @@ export function islandHeight(x, z) {
   }
 
   // the sandbar cay rises smoothly out of the shelf
-  const dc = Math.hypot(x - CAY_POS.x, z - CAY_POS.z);
+  const dc = Math.hypot(x - S.CAY_POS.x, z - S.CAY_POS.z);
   if (dc < 26) {
     const p = 0.38 - 3.0 * (dc / 20) * (dc / 20);
     h = smax(h, p, 0.5);
@@ -812,8 +858,8 @@ export function islandHeight(x, z) {
 
   // the interior ponds: dishes scooped out with smooth-min so their banks
   // blend into the ground instead of cutting crater lips
-  for (let li = 0; li < LAGOONS.length; li++) {
-    const L = LAGOONS[li];
+  for (let li = 0; li < S.LAGOONS.length; li++) {
+    const L = S.LAGOONS[li];
     const dx = x - L.x, dz = z - L.z;
     const dl = Math.hypot(dx, dz);
     if (dl < L.rOuter * 1.8) {
@@ -838,8 +884,8 @@ export function islandHeight(x, z) {
   // the summit shelf: a guaranteed-flat crown on the tallest peak, so the
   // cairn and campfire always have level ground with a view
   let shelfM = 0;
-  if (PEAKS.length) {
-    const P = PEAKS[0];
+  if (S.PEAKS.length) {
+    const P = S.PEAKS[0];
     const dx = x - P.x, dz = z - P.z;
     const d2 = dx * dx + dz * dz;
     const rOut = P.shelfR + 6;
@@ -902,13 +948,13 @@ function classifyWeights(x, z, h, slopeY, out) {
   } else {
     sand = (1 - sstep(28, 55, t)) * (1 - cK * 0.85);
   }
-  for (const L of LAGOONS) {
+  for (const L of S.LAGOONS) {
     const dl = Math.hypot(x - L.x, z - L.z);
     if (dl < L.rOuter * 1.35) {
       sand = Math.max(sand, 1 - sstep(L.rOuter * 0.95, L.rOuter * 1.35, dl));
     }
   }
-  const dc = Math.hypot(x - CAY_POS.x, z - CAY_POS.z);
+  const dc = Math.hypot(x - S.CAY_POS.x, z - S.CAY_POS.z);
   if (dc < 26) sand = Math.max(sand, 1 - sstep(14, 24, dc));
 
   // the dirt ribbon paints the walkable bench, not its cut walls
@@ -961,7 +1007,7 @@ export function biomeAt(x, z, pre) {
 // water shader samples for depth, and an RGBA biome mask (R sand, G trail,
 // B rock, A forest) the ground shader blends by. Both cover ±hmapHalf().
 export function bakeMaps(size = 1024) {
-  const HH = HMAP_HALF_V;
+  const HH = S.HMAP_HALF;
   const hs = new Float32Array(size * size);
   const hdata = new Uint16Array(size * size);
   for (let j = 0; j < size; j++) {
@@ -1111,7 +1157,7 @@ export function buildTerrain(maps) {
   const group = new THREE.Group();
   group.name = 'terrain';
 
-  const reach = SHORE_RANGE.max + 90; // last chunk ring: seabed flattening out
+  const reach = S.SHORE_RANGE.max + 90; // last chunk ring: seabed flattening out
   const half = Math.ceil(reach / CHUNK);
   for (let cj = -half; cj < half; cj++) {
     for (let ci = -half; ci < half; ci++) {
@@ -1127,7 +1173,7 @@ export function buildTerrain(maps) {
       }
       if (dMin > 90) continue; // flat deep floor: the ocean covers it
       // the cay is a walkable islet — keep it on the fine grid
-      const ccx = x0 + CHUNK / 2 - CAY_POS.x, ccz = z0 + CHUNK / 2 - CAY_POS.z;
+      const ccx = x0 + CHUNK / 2 - S.CAY_POS.x, ccz = z0 + CHUNK / 2 - S.CAY_POS.z;
       const nearCay = Math.hypot(ccx, ccz) < 26 + CHUNK * 0.75;
       const fine = dMin < 35 || nearCay;
 
@@ -1146,6 +1192,23 @@ export function buildTerrain(maps) {
   return group;
 }
 
+// The terrain's detail maps carry no seed: every one of them is painted from
+// a fixed RNG, so the same four canvases come out for every island. They also
+// live only inside the shader closure below, where the rebuild's disposeDeep
+// walk can't reach them — so bake them once and lend them to each new island.
+let _detail = null;
+function detailMaps() {
+  if (!_detail) {
+    _detail = {
+      caustics: causticTexture(),
+      breakup: foamTexture(), // reused as a generic tileable noise mask
+      grassMap: forestFloorTexture(),
+      rockMap: rockTexture(),
+    };
+  }
+  return _detail;
+}
+
 function buildTerrainMaterial(maps) {
   const { map, normalMap } = sandTextures();
   const TILE = 5.2; // meters per texture repeat
@@ -1162,10 +1225,7 @@ function buildTerrainMaterial(maps) {
     metalness: 0.0,
   });
 
-  const caustics = causticTexture();
-  const breakup = foamTexture(); // reused as a generic tileable noise mask
-  const grassMap = forestFloorTexture();
-  const rockMap = rockTexture();
+  const { caustics, breakup, grassMap, rockMap } = detailMaps();
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
