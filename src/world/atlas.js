@@ -450,6 +450,12 @@ const GLYPH = {
   },
 };
 
+// Where drawFrame() lays its two rules, as fractions of the sheet and of the
+// margin. Named up here because the cartouche tucks up against the inner one,
+// and a title block that drifted off the rule would read as a mistake.
+const FRAME_M = 0.44;      // of pad, out to the outer rule
+const FRAME_GAP = 0.008;   // of size, from that rule in to the second
+
 // ------------------------------------------------------------------ paint
 export function drawAtlas(canvas, opts = {}) {
   const seed = opts.seed === undefined ? getSeed() : opts.seed >>> 0;
@@ -773,11 +779,17 @@ export function drawAtlas(canvas, opts = {}) {
     }
     return n ? land / n : 0;
   };
-  const CART = { w: inner * 0.385 * ftk, h: inner * 0.172 * ftk, m: inner * 0.014 };
+  // The title block is a note in the margin, not a second subject: it is
+  // drawn small, and it rides the frame's inner rule rather than the map's
+  // margin, so it sits out on the border instead of over the island's
+  // shoulder. ck takes the scrap's own hand down with it.
+  const ck = 0.78;
+  const CART = { w: inner * 0.3 * ftk, h: inner * 0.134 * ftk, m: size * 0.009 };
   const ROSE = { r: inner * 0.086 * ftk, mx: inner * 0.048, my: inner * 0.058 };
+  const rule = pad * FRAME_M + size * FRAME_GAP; // the frame's inner rule
   const boxes = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([cx, cy]) => {
-    const bx = cx ? pad + inner - CART.w - CART.m : pad + CART.m;
-    const by = cy ? pad + inner - CART.h - CART.m : pad + CART.m;
+    const bx = cx ? size - rule - CART.m - CART.w : rule + CART.m;
+    const by = cy ? size - rule - CART.m - CART.h : rule + CART.m;
     const rx = cx ? pad + inner - ROSE.r - ROSE.mx : pad + ROSE.r + ROSE.mx;
     const ry = cy ? pad + inner - ROSE.r - ROSE.my : pad + ROSE.r + ROSE.my;
     return {
@@ -888,7 +900,7 @@ export function drawAtlas(canvas, opts = {}) {
   // ---- 7. the furniture --------------------------------------------------
   drawFrame(ctx, size, pad, ink, rand);
   drawCartouche(ctx, {
-    size, x: cart.bx, y: cart.by, w: CART.w, h: CART.h, title, subtitle, ink, rand, pxPerM, INK, tk,
+    size, x: cart.bx, y: cart.by, w: CART.w, h: CART.h, title, subtitle, ink, rand, pxPerM, INK, tk, ck,
   });
   drawRose(ctx, { size, cx: rose.rx, cy: rose.ry, R: ROSE.r, ink, rand, INK, tk });
 
@@ -948,14 +960,15 @@ export function drawAtlas(canvas, opts = {}) {
 
 // ------------------------------------------------------------------ furniture
 function drawFrame(ctx, size, pad, ink, rand) {
-  const m = pad * 0.44;
+  const m = pad * FRAME_M;
   ctx.save();
   ctx.strokeStyle = ink(0.55);
   ctx.lineWidth = size * 0.0022;
   ctx.strokeRect(m, m, size - 2 * m, size - 2 * m);
   ctx.strokeStyle = ink(0.32);
   ctx.lineWidth = size * 0.0011;
-  ctx.strokeRect(m + size * 0.008, m + size * 0.008, size - 2 * m - size * 0.016, size - 2 * m - size * 0.016);
+  const g = size * FRAME_GAP;
+  ctx.strokeRect(m + g, m + g, size - 2 * m - 2 * g, size - 2 * m - 2 * g);
   // corner ticks, hand set and never quite square
   ctx.strokeStyle = ink(0.4);
   ctx.lineWidth = size * 0.0014;
@@ -973,11 +986,11 @@ function drawFrame(ctx, size, pad, ink, rand) {
 
 // the title banner, with the scale bar tucked under it the way charts do
 function drawCartouche(ctx, o) {
-  const { size, x, y, w, h, title, subtitle, ink, rand, pxPerM, INK, tk = 1 } = o;
+  const { size, x, y, w, h, title, subtitle, ink, rand, pxPerM, INK, tk = 1, ck = 1 } = o;
   ctx.save();
   // a scrap of paper laid over the chart, edges rolled
   ctx.beginPath();
-  const r = size * 0.012;
+  const r = size * 0.012 * ck;
   ctx.moveTo(x + r, y);
   ctx.lineTo(x + w - r, y);
   ctx.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -995,7 +1008,8 @@ function drawCartouche(ctx, o) {
   ctx.stroke();
   ctx.strokeStyle = ink(0.24);
   ctx.lineWidth = size * 0.001;
-  ctx.strokeRect(x + size * 0.007, y + size * 0.007, w - size * 0.014, h - size * 0.014);
+  const gi = size * 0.007 * ck;
+  ctx.strokeRect(x + gi, y + gi, w - 2 * gi, h - 2 * gi);
 
   const cx = x + w / 2;
   // a long seed must not run off the scrap: measure, then take the hand down
@@ -1005,22 +1019,22 @@ function drawCartouche(ctx, o) {
     const need = ctx.measureText(text).width + spacing * text.length;
     return need > w * 0.86 ? want * ((w * 0.86) / need) : want;
   };
-  const tSp = size * 0.0024 * tk;
+  const tSp = size * 0.0024 * tk * ck;
   letter(ctx, title, cx, y + h * 0.34, {
-    size: fit(title, size * 0.033 * tk, tSp), spacing: tSp, alpha: 0.88, rand, ink: INK,
+    size: fit(title, size * 0.033 * tk * ck, tSp), spacing: tSp, alpha: 0.88, rand, ink: INK,
   });
   // the little swell the notes use, so both hands read as the same one
   ctx.strokeStyle = ink(0.45);
   ctx.lineWidth = size * 0.0016;
   ctx.beginPath();
   for (let u = -w * 0.24; u <= w * 0.24; u += w * 0.012) {
-    const yy = y + h * 0.44 + Math.sin(u * 0.14) * size * 0.0035;
+    const yy = y + h * 0.44 + Math.sin(u * 0.14) * size * 0.0035 * ck;
     if (u <= -w * 0.24) ctx.moveTo(cx + u, yy); else ctx.lineTo(cx + u, yy);
   }
   ctx.stroke();
   if (subtitle) {
     letter(ctx, subtitle, cx, y + h * 0.6, {
-      size: fit(subtitle, size * 0.0145 * tk, 1.2), alpha: 0.6, rand, ink: INK, shake: 0.8,
+      size: fit(subtitle, size * 0.0145 * tk * ck, 1.2), alpha: 0.6, rand, ink: INK, shake: 0.8,
     });
   }
 
@@ -1030,7 +1044,7 @@ function drawCartouche(ctx, o) {
   const unit = [1, 2, 5, 10].map((k) => k * pow).filter((v) => v <= want).pop() || pow;
   const barPx = unit * pxPerM;
   const bx = cx - barPx / 2, by = y + h * 0.7;
-  const bh = size * 0.0075;
+  const bh = size * 0.0075 * ck;
   ctx.strokeStyle = ink(0.7);
   ctx.lineWidth = size * 0.0014;
   for (let i = 0; i < 4; i++) {
@@ -1040,10 +1054,11 @@ function drawCartouche(ctx, o) {
     if (i % 2 === 0) { ctx.fillStyle = ink(0.62); ctx.fill(); }
     ctx.stroke();
   }
-  const numY = by + bh + size * 0.0135 * tk;
-  letter(ctx, '0', bx, numY, { size: size * 0.0115 * tk, alpha: 0.55, rand, ink: INK, shake: 0.6 });
+  const numY = by + bh + size * 0.0135 * tk * ck;
+  const numSize = size * 0.0115 * tk * ck;
+  letter(ctx, '0', bx, numY, { size: numSize, alpha: 0.55, rand, ink: INK, shake: 0.6 });
   letter(ctx, `${unit} m`, bx + barPx, numY, {
-    size: size * 0.0115 * tk, alpha: 0.55, rand, ink: INK, shake: 0.6,
+    size: numSize, alpha: 0.55, rand, ink: INK, shake: 0.6,
   });
   ctx.restore();
 }
