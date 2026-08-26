@@ -23,8 +23,9 @@ carries the four you need to get going (`W A S D`, mouse, `shift`, `H`);
 `H` or the `?` button top-right opens the full guide below.
 
 Every island is grown from a seed — shoreline, palms, surge zones, reefs,
-**and the moment you arrive**: the time of day, the tide that goes with it,
-and the weather (some islands greet you mid-squall). The title screen shows
+**and the moment you arrive**: the time of day, the night of the lunar month,
+the tide that goes with both, and the weather (some islands greet you
+mid-squall). The title screen shows
 the current one (`island #2281`, a curated golden afternoon, by default).
 Hit the ⟳ button (or `R`) to regrow a brand-new island live, or pin a
 favorite with `http://localhost:5173/?seed=12345`.
@@ -41,9 +42,11 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `W` / `S` | on the swing: lean forward / back to pump the arc up |
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
+| `Tab` / `I` | unfold the island chart, a hand-drawn parchment map of this island (same as the 🗺 button bottom-right; `Tab`, `I` or `esc` folds it away) |
+| `P` | **postcard**: compose the view into a framed PNG and download it (same as the 📷 button top-right) |
 | `M` | toggle ocean sound |
 | `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
-| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean |
+| touch | 📱 on-screen joystick + JUMP + a latching RUN toggle, drag the world to look (auto-enables on first touch); contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The 🗺 button bottom-right unfolds the island chart (tap the dim, or the pill, to fold it away); the 📷 button top-right takes a postcard |
 
 ## What's inside
 
@@ -91,20 +94,41 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Wet & dry sand** — sand darkens hard where water has recently been,
   turns glossy, then dries back over ~35 s in a visible gradient, with
   fizzing foam residue left behind each retreating wave.
-- **Tides** — the sea level breathes ±0.45 m twice per day. Low tide bares
-  wide, slow-drying wet flats (and the offshore sandbar); high tide narrows
-  the beach, erases low-tide footprints and cuts the cay off.
+- **Tides** — the sea level breathes twice per day, and how far it breathes
+  is the moon's business. Spring (king) tides at new and full moon swing
+  ±1.15 m: low water bares wide, slow-drying flats and walks you out to the
+  sandbar, high water drowns the cay outright and pushes the swash into the
+  first row of dune grass. Neaps at the quarters barely move it at all
+  (±0.18 m). One amplitude, one source of truth: the water surface, the
+  wet-sand line, footprint washout, the crabs, the hermits' drift line and
+  the cay channel all read the same number.
 - **Offshore cay** — a bare sandbar islet past the shelf, ringed by its own
-  swash: wade across the channel at low tide, watch it drown at high.
+  swash: wade across the channel at low tide, watch it drown at high. On a
+  spring tide there is no crown left to stand on.
 - **Wave push** — standing in a surge, the bore physically carries you up
   the beach and the backwash tugs you back out. Jump to escape.
 - **Day/night cycle** — a 12-minute day: golden afternoon, sunset palette,
   starfield + moonlit night (one light plays sun and moon), dawn. The
   ambient light is rebaked live from the sky as it changes.
+- **Moon phases** — the moon keeps a calendar. An eight-day lunation (about
+  an hour and a half of play) runs new → crescent → quarter → gibbous →
+  full and back, and the disc shows it: a sunlit hemisphere evaluated per
+  pixel, so the terminator is the true ellipse, waxing on the right and
+  waning on the left, with maria across the lit face and earthshine keeping
+  the dark limb from going flat black. The phase is not decoration. Moonlight
+  scales as the lit fraction squared, the way it really does, so a full moon
+  is worth ten quarter moons: the night ambient lifts, the glitter path lies
+  silver across the water and the faintest stars wash out of the sky. A new
+  moon takes all of it away, and gives you the darkest sky, the deepest
+  starfield and the brightest plankton of the month. Which night of the month
+  you arrive on is the island seed's to decide.
 - **Nights worth staying for** — bioluminescent plankton set the breaking
-  surf glowing electric blue-green and trace the retreating swash line on
-  the sand; shooting stars streak the dome; a masthead light rounds the
-  horizon.
+  surf glowing electric blue-green, trace the retreating swash line on the
+  sand and hang as sparks in the water under a snorkel mask; shooting stars
+  streak the dome; a masthead light rounds the horizon. All three glows are
+  measured against the moon, not the clock: they are washed out under a full
+  one and blaze at better than twice their strength on a moonless night, so
+  the darkest week of the lunar month is the one worth swimming in.
 - **Weather** — eight skies roll on a seeded forecast: clear trade-wind days
   most of all, but also fresh blows, gray lids, sea mists, drizzle, squalls,
   thunderstorms and sunshowers trailing a rainbow. When a squall builds the
@@ -286,6 +310,50 @@ Everything is generated at startup from seeded noise — geometry, textures
   off to the side without disturbing the island you're standing on. `Enter`
   (or a tap) sails you there — and the facts are waiting on the sand. The
   same island always receives the same bottles.
+- **The island chart** — `Tab` (or `I`, or the 🗺 button) unfolds a
+  hand-drawn parchment atlas of the island you are standing on, painted on a
+  `<canvas>` from the very data the world was grown from. The coastline *is*
+  `shoreRadius()`, laid down as a confident ink line with a hatched surf
+  fringe outside the sand and the standard comb of hachures inside the sea
+  cliffs. The contour lines are marching squares run over the height map
+  baked at startup (one every 5 m, an index line every 25 m, thinning out
+  where the ground gets too steep to carry them). The muted watercolour
+  washes — sand, forest, rock, open meadow, and a paler turquoise over the
+  shelf than over the drop-off — are the same biome mask the ground shader
+  blends by, so the map and the island can never disagree. The footpath is
+  the real trail polyline as a dotted ink path; the fig, the two camps, the
+  cairn, the wreck's ribs, the reef, the ponds, the cay, the clifftop
+  lookout and the trailhead each get a tiny ink glyph on their true world
+  position, and anything that would be drawn on top of something else steps
+  aside and keeps a hairline back to where it really is. Animals appear only
+  where the seed actually fixes a home: the parrots' kapok roost, the bat
+  colony's cliff notch, the robber crab's den and the gecko's boulder. The
+  dolphin pod (it works whatever bearing the sun is on), the gulls and the
+  nesting turtle (she picks her beach on the night) are wanderers, so they
+  are not on the chart. Then a compass rose, a scale bar in round metres, a
+  banner reading `island #2281`, fold creases, paper fibre, age blotches and
+  a stained rim. Both the cartouche and the rose are dropped into whichever
+  corner has the least coast under them, so nothing important is ever
+  covered. **"You are here"** is earned: a chart is a survey and a survey is
+  taken from the high ground, so the red fix (with your heading) only starts
+  appearing once you have stood on the summit — until then the sheet reads
+  *no fix yet · stand on the summit and the chart will place you*, and a new
+  island means a new climb. The renderer is a plain `drawAtlas(canvas, opts)`
+  with `aged` (0..1) and `torn` style knobs, ready for a future treasure map
+  to reuse the same hand (`__beach.atlasSheet({ aged: 1, torn: true })`).
+- **Postcards** — `P` (or the 📷 button) turns whatever you are looking at
+  into a real postcard. The frame is re-rendered off the clock at up to 2.5x
+  and resolved back down, so the picture comes out cleaner than the screen it
+  was taken from, then it is composed on an offscreen canvas: warm deckled
+  card stock whose torn edge is a function of the island's own seed, a
+  hairline-bordered photograph carrying the warm grade, lifted ink-black
+  floor and vignette of a real print, a script *Greetings from island #2281*,
+  a stamped caption of the seed, your coordinates, the hour by the sun's own
+  elevation and the sky you are standing under, and a little palm in the
+  corner. It downloads as `island-2281-postcard.png`, and the seed is printed
+  on the card itself, so the island it came from travels with the picture.
+  Nothing in it touches a seeded stream: the deckle rolls off its own private
+  sub-seed, and the same seed still regrows the identical island.
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
   zones, cay bearing, lagoon, big fig, landmarks, palms, scatter and fauna
   homes. Same seed, same island, every time — and the ⟳ / `R` button pins
@@ -388,7 +456,10 @@ __beach.teleport(x, z, yaw, pitch)
 __beach.info()                  // { calls, tris, fps }
 __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.86 night
 __beach.warp(30)                // fast-forward the world clock (30s; a day is 720s)
-__beach.tide()                  // { level, rising }
+__beach.tide()                  // { level, rising, amp, kind: spring|middling|neap }
+__beach.moon()                  // { phase, name, illum, moonlight, tideAmp, bio, day, ... }
+__beach.moon(0)                 // force a new moon (0.5 = full, 0.25 = first quarter)
+__beach.moon(null)              // hand the phase back to the world calendar
 __beach.rain()                  // summon a squall (rain(false) clears it)
 __beach.weather.set('thunder')  // roll any of the eight skies in now
 __beach.bolt()                  // strike now: bolt(az) aims it out to sea on a
@@ -426,8 +497,17 @@ __beach.campview('summit')      // stand by a campfire ('beach' is the default)
 __beach.crabden()               // stand off the coconut crab in its forest den
 __beach.parrotroost()           // stand under the parrots and send them across
 __beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
+__beach.postcard()              // compose the view into a postcard and download it
+__beach.postcard({save:false})  // ...leave it on window.__card instead, no file
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
 __beach.flyingfish()            // put a school of flying fish up right now
 __beach.flyingfish('boat')      // ...off the sloop's bow instead
+__beach.atlas()                 // unfold the island chart (atlas(false) folds it away);
+                                // answers with what the chart claims, landmark by
+                                // landmark, in world coordinates — walk to one and check
+__beach.atlasSheet({aged: 1, torn: true})  // paint a one-off sheet with the treasure-map
+                                // knobs and hand back the canvas
+__beach.snap()                  // grab the frame to window.__cap (the unfolded chart
+                                // is composited in, so it catches the atlas too)
 ```
