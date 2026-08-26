@@ -214,6 +214,17 @@ Everything is generated at startup from seeded noise — geometry, textures
   blowhole chuff carrying in from the lane. Now and then the pod cuts the
   corner to meet the sloop, rides the pressure wave off her bow for half a
   lap and peels away. The whole pod is one draw call.
+- **Flying fish** — sprint (`Shift`) along the surface over deep water and a
+  handful of them erupt ahead of you: a leap out of the swell, wing-fins
+  snapping open, a flat glide of 10-20 m about a metre over the water, the odd
+  tail-tap on a crest to buy another few metres, then a nose-down splash back
+  in. Every arc is closed-form and measured against the Gerstner surface, so
+  the school rides the swell exactly. Then a 45-second silence, because the
+  point is that it surprises you. One school, one draw call, none at all
+  between bursts. Now and then a school flushes off the sloop's bow as well,
+  with nobody out there to watch it: the sloop rounds the island hull-down at
+  780 m, well past the swim limit, so that one is the world carrying on
+  without you (`__beach.flyingfish('boat')` if you want to go and look).
 - **The edge of the cove** — you can snorkel the whole reef, but past it a
   firm current turns you back ("you can't swim any further").
 - **Messages in bottles** — every few in-game days a corked glass bottle
@@ -238,7 +249,8 @@ the island in isolation, each on a lit stage:
 - **Animals** — gull, ghost crab, gecko, hermit crab (amble / tuck in /
   moving house, the last one staged between the shell it is leaving and the
   one it is moving into), turtles, butterflies, all the reef fish, the
-  shark, the dolphin, the ray, the moon jelly and the moray, with their
+  shark, the dolphin, the ray, the flying fish (wings stowed / snapping open
+  / locked flat for the glide), the moon jelly and the moray, with their
   poses on buttons (fly / fold / crawl / dig / burst / breach / bow ride…).
 - **Forest** — the coconut crab (patrolling, working a nut, frozen still)
   and a parrot flying the same instanced card the canopy sees, crossing,
@@ -327,4 +339,6 @@ __beach.parrotroost()           // stand under the parrots and send them across
 __beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
+__beach.flyingfish()            // put a school of flying fish up right now
+__beach.flyingfish('boat')      // ...off the sloop's bow instead
 ```

@@ -26,6 +26,7 @@ import { buildShark } from '../creatures/shark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { silversideAsset } from '../creatures/shorefish.js';
+import { flyingFishAsset, flightAttribute } from '../creatures/flyingfish.js';
 import { nutMesh } from '../world/coconuts.js';
 import { PROPS } from './props.js';
 import { WEATHER_EXHIBITS } from './weathers.js';
@@ -684,6 +685,47 @@ export const CREATURES = [
           parts.group.position.y = 1.0 + Math.sin(t * 0.8) * 0.05;
           parts.group.rotation.z = Math.sin(t * 0.5) * 0.05;
         },
+      };
+    },
+  },
+  {
+    id: 'flyingfish', label: 'flying fish', section: 'open water', env: 'water',
+    build(rand) {
+      const asset = flyingFishAsset();
+      wigAttribute(asset.geo, 1, rand);
+      const wig = asset.geo.getAttribute('aWig');
+      const { flight, attr: flightAttr } = flightAttribute(asset.geo, 1);
+      const inst = new THREE.InstancedMesh(asset.geo, asset.mat, 1);
+      inst.customDepthMaterial = asset.depth; // the studio shadow folds too
+      inst.frustumCulled = false;
+      const state = { anim: 'swim', air: 0 };
+      return {
+        object: inst,
+        anims: [
+          { id: 'swim', label: 'swim' },
+          { id: 'burst', label: 'burst' },
+          { id: 'glide', label: 'glide' },
+        ],
+        state,
+        tick(t, dt) {
+          // the three moments world/flyingfish.js strings together: wings
+          // stowed under the water, thrown open on the way out, locked flat
+          // over the swell with the tail gone quiet
+          const gliding = state.anim === 'glide';
+          const bursting = state.anim === 'burst';
+          const target = gliding ? 1 : bursting ? 0.85 : 0;
+          state.air += (target - state.air) * Math.min(dt * 4, 1);
+          flight[0] = state.air;
+          flightAttr.needsUpdate = true;
+          wig.setY(0, gliding ? 0.08 : bursting ? 2.0 : 1.0);
+          wig.needsUpdate = true;
+          const y = gliding ? 1.35 : bursting ? 1.1 : 0.85;
+          const pitch = bursting ? 0.42 : gliding ? 0.02 : 0;
+          composeAt(inst, 0, y + Math.sin(t * 0.9) * 0.03, 0,
+            Math.sin(t * 0.35) * 0.3, pitch,
+            gliding ? Math.sin(t * 0.6) * 0.1 : 0, 1);
+        },
+        dispose: [asset.geo, asset.mat, asset.depth],
       };
     },
   },
