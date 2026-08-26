@@ -198,7 +198,8 @@
     #jumpBtn {
       position: absolute;
       right: calc(28px + env(safe-area-inset-right));
-      bottom: calc(40px + env(safe-area-inset-bottom));
+      /* clear of the chart / sound buttons in the HUD below (top edge 46px) */
+      bottom: calc(56px + env(safe-area-inset-bottom));
       width: 88px; height: 88px; border-radius: 50%;
       font-size: 15px; letter-spacing: 0.12em;
       font-family: ui-monospace, Menlo, monospace;
@@ -213,7 +214,7 @@
     #diveBtn {
       position: absolute;
       right: calc(28px + env(safe-area-inset-right));
-      bottom: calc(148px + env(safe-area-inset-bottom));
+      bottom: calc(158px + env(safe-area-inset-bottom));
       width: 88px; height: 88px; border-radius: 50%;
       font-size: 15px; letter-spacing: 0.12em;
       font-family: ui-monospace, Menlo, monospace;
@@ -231,7 +232,7 @@
     #letGoBtn {
       position: absolute;
       right: calc(28px + env(safe-area-inset-right));
-      bottom: calc(40px + env(safe-area-inset-bottom));
+      bottom: calc(56px + env(safe-area-inset-bottom));
       width: 88px; height: 88px; border-radius: 50%;
       font-size: 13px; letter-spacing: 0.1em;
       font-family: ui-monospace, Menlo, monospace;
@@ -424,11 +425,20 @@
       padding: 2px 7px; font-weight: normal;
     }
     .guideList dd { opacity: 0.8; line-height: 1.45; }
-    /* ⟳ / 🔊 read as a smudge at the row font size */
+    /* ⟳ reads as a smudge at the row font size */
     #guideCard .gl { font-size: 15px; line-height: 1; vertical-align: -2px; }
+    /* the on-screen buttons are drawn, not typed: the guide shows the very
+       same glyphs the HUD does rather than an emoji that only looks like them */
+    #guideCard .gi {
+      display: inline-block; width: 15px; height: 15px; vertical-align: -3px;
+    }
     #guideCard .foot {
       font-family: ui-monospace, Menlo, monospace; font-size: 11.5px;
       opacity: 0.48; margin-top: 20px; line-height: 1.5;
+    }
+    #guideCard .guideNote {
+      font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
+      opacity: 0.62; margin-top: 16px; line-height: 1.5;
     }
     /* keyboard bindings on a desktop, thumb controls once the joystick is up */
     #guide .tcOnly { display: none; }
@@ -531,7 +541,7 @@
           <dt><b>B</b></dt><dd>hold to build a sandcastle</dd>
           <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
           <dt><b>tab</b></dt><dd>unfold the island chart (<b>I</b> too)</dd>
-          <dt><b>P</b></dt><dd>postcard PNG of the view (the 📷 button)</dd>
+          <dt><b>P</b></dt><dd>postcard PNG of the view (the <svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg> button)</dd>
           <dt><b>M</b></dt><dd>toggle world sounds</dd>
           <dt><b>H</b></dt><dd>this guide (the ? button)</dd>
         </dl>
@@ -541,14 +551,14 @@
           <dt><b>drag</b></dt><dd>look · underwater, swim where you look</dd>
           <dt><b>RUN</b></dt><dd>latch a sprint on · off</dd>
           <dt><b>JUMP</b></dt><dd>jump · FLOAT up in the water</dd>
-          <dt><b>DIVE</b></dt><dd>dive</dd>
-          <dt><b>LET GO</b></dt><dd>off the rope swing</dd>
-          <dt><b>a pill</b></dt><dd>interact with the world · hold to build</dd>
           <dt><b><span class="gl">⟳</span></b></dt><dd>new island (top left)</dd>
-          <dt><b><span class="gl">🗺</span></b></dt><dd>the island chart (bottom right)</dd>
-          <dt><b><span class="gl">📷</span></b></dt><dd>postcard PNG of the view (top right)</dd>
-          <dt><b><span class="gl">🔊</span></b></dt><dd>toggle world sounds (bottom right)</dd>
+          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/><path d="M9 4.2v13.2M15 6.6v13.2"/></svg></b></dt><dd>the island chart (bottom right)</dd>
+          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg></b></dt><dd>postcard PNG of the view (top right)</dd>
+          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.6 6.8a8 8 0 0 1 0 10.4"/></svg></b></dt><dd>toggle world sounds (bottom right)</dd>
         </dl>
+
+        <p class="guideNote tcOnly">more buttons appear beside these whenever
+          the island has something for you to do</p>
 
         <p class="foot kbOnly">esc or H closes this · on a touchscreen, tap the world and thumb controls appear</p>
         <p class="foot tcOnly">tap the dim to close this</p>
