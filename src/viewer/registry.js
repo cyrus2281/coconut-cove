@@ -27,7 +27,7 @@ import { buildEel } from '../creatures/eel.js';
 import { buildShark } from '../creatures/shark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
-import { buildBatWings } from '../creatures/bat.js';
+import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
 import { silversideAsset } from '../creatures/shorefish.js';
 import { flyingFishAsset, flightAttribute } from '../creatures/flyingfish.js';
 import { nutMesh } from '../world/coconuts.js';
@@ -570,7 +570,7 @@ export const CREATURES = [
         const gr = 0.72 + rand() * 0.3;
         inst.setColorAt(i, new THREE.Color(gr, gr * 0.9, gr * 0.84));
         bats.push({
-          slot: (i - (N - 1) / 2) * 0.17, // hang spacing under the unseen eave
+          slot: (i - (N - 1) / 2) * 0.20, // hang spacing under the unseen eave
           ph: rand() * Math.PI * 2,
           w: 0.55 + rand() * 0.5,
           launch: 0.5 + i * 0.42,         // the stream: one peels off after another
@@ -579,14 +579,31 @@ export const CREATURES = [
       }
       const state = { anim: 'hawk', prev: '', t0: 0 };
       const SC = 1.5;
+      const PERCH = 1.75; // the eave the claws close on
       const sm = (a, b, x) => {
         const k = Math.min(Math.max((x - a) / (b - a), 0), 1);
         return k * k * (3 - 2 * k);
+      };
+      // A hanging bat pivots on its claws, not on its middle: swing the
+      // instance about BAT_FOOT so the grip stays put and the body sways.
+      // YXZ, so the facing turns about the world's up and the pitch that
+      // stands the bat on its head comes after it — XYZ would lay the
+      // hanging bat over on the diagonal instead.
+      const bq = new THREE.Euler(0, 0, 0, 'YXZ');
+      const foot = new THREE.Vector3();
+      const hangAt = (b, t, x, lean) => {
+        const sway = Math.sin(t * 0.7 + b.ph) * 0.10 * lean;
+        bq.set(BAT_HANG_PITCH + sway * 0.35, b.ph, sway * 0.8);
+        _q.setFromEuler(bq);
+        foot.copy(BAT_FOOT).multiplyScalar(SC).applyQuaternion(_q);
+        _v.set(x - foot.x, PERCH - foot.y, -foot.z);
+        return _v;
       };
       return {
         object: inst,
         anims: [
           { id: 'hawk', label: 'hawking' },
+          { id: 'roost', label: 'roosting' },
           { id: 'burst', label: 'roost burst' },
         ],
         state,
@@ -594,38 +611,58 @@ export const CREATURES = [
           if (state.anim !== state.prev) { state.prev = state.anim; state.t0 = t; }
           for (let i = 0; i < N; i++) {
             const b = bats[i];
-            let x, y, z, fold, roll;
+            let fold = 0;
+            if (state.anim === 'roost') {
+              // the day shift: head-down on the claws, wings folded away,
+              // stirring a little in the draught
+              folds[i] += (1 - folds[i]) * Math.min(dt * 6, 1);
+              _m.compose(hangAt(b, t, b.slot, 1), _q, _s.setScalar(SC));
+              inst.setMatrixAt(i, _m);
+              b.px = b.slot; b.pz = 0; // so the first beat out is not a spin
+              continue;
+            }
+            let x, y, z, roll;
             if (state.anim === 'burst') {
-              // hang wrapped shut, peel off one by one, loop the stage and
+              // hang folded shut, peel off one by one, loop the stage and
               // swing back up into the roost; the cycle repeats
               const cyc = (t - state.t0) % 9;
               const m = sm(b.launch, b.launch + 0.5, cyc) * (1 - sm(6.6, 7.8, cyc));
+              if (m < 0.001) { // still hanging, waiting its turn
+                folds[i] += (1 - folds[i]) * Math.min(dt * 6, 1);
+                _m.compose(hangAt(b, t, b.slot, 1), _q, _s.setScalar(SC));
+                inst.setMatrixAt(i, _m);
+                b.px = b.slot; b.pz = 0;
+                continue;
+              }
               const k = Math.max(cyc - b.launch, 0);
               const ang = b.ph + k * (2.0 + b.w);
               const rad = 0.35 + Math.min(k * 0.5, 0.85);
               const fx = Math.sin(ang) * rad;
               const fz = Math.cos(ang) * rad * 0.7;
               const fy = 0.95 + Math.sin(k * 2.1 + b.ph) * 0.3;
-              x = b.slot * (1 - m) + fx * m;
-              y = 1.55 * (1 - m) + fy * m;
-              z = fz * m;
+              // the drop out of the roost: the pivot slides off the claws
+              // and onto the wing as the bat lets go
+              const h = hangAt(b, t, b.slot, 1 - m);
+              x = h.x * (1 - m) + fx * m;
+              y = h.y * (1 - m) + fy * m;
+              z = h.z * (1 - m) + fz * m;
               fold = 1 - m;
-              roll = Math.PI * (1 - m); // hanging head-down, rolling out level
+              roll = 0;
             } else {
               // hawking: a fast jinking beat around the stage
               const ang = b.ph + t * (1.8 + b.w) + Math.sin(t * 3.1 + b.ph) * 1.2;
               x = Math.sin(ang) * (0.75 + Math.sin(t * 0.7 + b.ph) * 0.3);
               z = Math.cos(ang) * (0.6 + Math.cos(t * 0.5 + b.ph * 2) * 0.25);
               y = 1.05 + Math.sin(t * 2.3 + b.ph * 2) * 0.3 + Math.sin(t * 5.1 + b.ph) * 0.1;
-              fold = 0;
               roll = Math.sin(t * 3.1 + b.ph) * -0.4;
             }
             const dx = x - b.px, dz = z - b.pz;
             if (dx * dx + dz * dz > 1e-8) b.yaw = Math.atan2(dx, dz);
             b.px = x; b.pz = z;
             folds[i] += (fold - folds[i]) * Math.min(dt * 6, 1);
-            _e.set(0, b.yaw, roll);
-            _q.setFromEuler(_e);
+            // the pitch rolls out of the head-down hang as the fold lets go
+            bq.set(BAT_HANG_PITCH * folds[i], b.yaw, roll * (1 - folds[i]));
+            _q.setFromEuler(bq);
             _v.set(x, y, z);
             _s.setScalar(SC);
             _m.compose(_v, _q, _s);

@@ -15,7 +15,7 @@ import {
   islandHeight, shoreRadius, coastInfo, lagoonInfo, primaryGap, biomeAt,
 } from './island.js';
 import { SUNSET_TOD } from './sky.js';
-import { buildBatWings } from '../creatures/bat.js';
+import { buildBatWings, BAT_HANG_PITCH } from '../creatures/bat.js';
 
 // The whole twilight ramp is ~20s of a 12-minute day, so the window opens
 // well BEFORE sunset: the colony streams out in the last warm light, owns
@@ -167,7 +167,11 @@ export function buildBats(player, audio, sky) {
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(),
-    _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+    // YXZ: the heading turns about the world's up and the pitch follows it,
+    // so a bat still folded into the hang stands on its head rather than
+    // lying over on the diagonal
+    _e = new THREE.Euler(0, 0, 0, 'YXZ'),
+    _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
   let forceT = 0;   // __beach.bats(): replay the roost-burst right now
   let lastTod = -1;
@@ -324,7 +328,14 @@ export function buildBats(player, audio, sky) {
 
       const roll = THREE.MathUtils.clamp(b.turn * 0.09, -0.7, 0.7);
       const pitch = THREE.MathUtils.clamp(-Math.atan2(b.vy, b.speed) * 0.6, -0.6, 0.6);
-      _e.set(pitch, b.yaw, roll);
+      // the fold also swings the bat head-down: what you catch at the notch
+      // is a bat letting go of its grip and rolling out of the hang, not one
+      // fading in already flying
+      _e.set(
+        pitch * (1 - b.fold) + BAT_HANG_PITCH * b.fold,
+        b.yaw,
+        roll * (1 - b.fold)
+      );
       _q.setFromEuler(_e);
       _v.set(b.x, b.y, b.z);
       _s.setScalar(Math.max(b.scale * vis, 0.001));
