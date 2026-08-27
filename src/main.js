@@ -70,6 +70,11 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.66;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// The 4096² map re-renders only when something it shows can have changed —
+// the follow point moved, the light swung a visible amount, a caster that
+// moves actually moved — instead of unconditionally every frame. stepFrame
+// raises needsUpdate through shadowSceneMoved() below.
+renderer.shadowMap.autoUpdate = false;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.08, 42000);
@@ -230,7 +235,32 @@ function worldPhases(w) {
   ];
 }
 
+// Nothing in these groups ever moves after build (vegetation sway and waves
+// live in vertex shaders), yet every frame walked them re-composing local
+// matrices. Compose once, then freeze — ~500 objects out of the per-frame
+// scene-graph walk. Animated groups (animals, clams, the fig's swing rig,
+// horizon plumes) are deliberately absent from this list.
+function freezeStatic(w) {
+  const freeze = (root) => {
+    if (!root) return;
+    root.updateMatrixWorld(true);
+    root.traverse((o) => { o.matrixAutoUpdate = false; });
+  };
+  freeze(w.terrain);
+  freeze(w.forest.group);
+  freeze(w.scatterG);
+  freeze(w.palms.group);
+  freeze(w.pond.group);
+  freeze(w.ocean.group);
+  // the reef's instanced gardens are write-once; the clam groups beside
+  // them keep their lids animating, so only the instanced meshes freeze
+  for (const o of w.reef.group.children) {
+    if (o.isInstancedMesh) { o.updateMatrixWorld(true); o.matrixAutoUpdate = false; }
+  }
+}
+
 function finishWorld(w, t0) {
+  freezeStatic(w);
   w.buildMs = Math.round(performance.now() - t0);
   console.info(`[cove] island #${getSeed()} grown in ${w.buildMs}ms`);
   return w;
@@ -359,6 +389,7 @@ function afterRebuild() {
   updateSeedTag();
   summitReached = false; // a new island, a new climb
   atlasUI.invalidate();
+  rebuildShadowTrackers(); // fresh island, fresh set of casters that move
 }
 
 // The synchronous regrow, kept for tooling (__beach.reseed, auditMany): one
@@ -406,6 +437,75 @@ function setLoad(label, frac) {
   loadFill.style.width = (frac * 100).toFixed(1) + '%';
 }
 
+// ---- shadow refresh policy ----
+// With shadowMap.autoUpdate off, something has to say when the map is stale.
+// Three things can change what it shows: the texel-snapped box follows the
+// player, the light itself swings, and the casters that move (animals, nuts,
+// the boat, growing sandcastles) actually move. The first two are cheap
+// scalar checks; the movers are summed into one running hash over their
+// roots' transforms plus the version counters of their instanced attributes,
+// which their updates only bump on frames they really write. Everything
+// static — the entire island — no longer costs a shadow pass while you stand
+// still. A clock jump (sleep, setTod, warp) swings the light and is caught
+// by the direction check without any extra wiring.
+let _shadowRoots = [];      // roots of casters that walk/fly/roll (world coords)
+let _shadowAnchors = [];    // instanced casters that animate in place: { attr, x, z }
+let _shadowHash = NaN;
+const _prevSunDir = new THREE.Vector3();
+const _prevCamPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+const SHADOW_SWING = 0.0005; // rad; a ~20mm step at a 40m shadow, under the PCF blur
+const SHADOW_REACH2 = 130 * 130; // the 110m box + margin: movers beyond it can't show
+
+function rebuildShadowTrackers() {
+  _shadowRoots = [];
+  _shadowAnchors = [];
+  _shadowHash = NaN; // force a refresh on the first frame after any rebuild
+  // only families whose meshes actually cast — gulls, crabs, hermits,
+  // turtles ashore, the fallen nuts, the robber crab, the gecko
+  const roots = (g) => { if (g) for (const c of g.children) _shadowRoots.push(c); };
+  roots(world.birds.group);
+  roots(world.crabs.group);
+  roots(world.hermits.group);
+  roots(world.turtles.group);
+  roots(world.coconuts.group);
+  roots(world.coconutCrab.group);
+  roots(world.gecko.group);
+  // parrots animate their instance matrices in place up in the roost; the
+  // version counter only ticks on frames their update really writes
+  const pr = world.parrots;
+  if (pr.center && pr.group) {
+    pr.group.traverse((o) => {
+      if (o.isInstancedMesh) _shadowAnchors.push({ attr: o.instanceMatrix, x: pr.center.x, z: pr.center.z });
+    });
+  }
+}
+
+function shadowSceneMoved() {
+  const cx = camera.position.x, cz = camera.position.z;
+  let h = 0;
+  for (const o of _shadowRoots) {
+    const p = o.position;
+    const dx = p.x - cx, dz = p.z - cz;
+    if (dx * dx + dz * dz > SHADOW_REACH2) continue; // outside the box; crossing in changes the sum
+    h += p.x * 3 + p.y * 5 + p.z * 7 + o.rotation.y * 11;
+  }
+  for (const a of _shadowAnchors) {
+    const dx = a.x - cx, dz = a.z - cz;
+    if (dx * dx + dz * dz > SHADOW_REACH2) continue;
+    h += a.attr.version;
+  }
+  const dirSwung = _prevSunDir.angleTo(uniforms.uSunDir.value) > SHADOW_SWING;
+  const camMoved = _prevCamPos.distanceToSquared(camera.position) > 0.0016; // ~4cm
+  const riding = world && (world.swing.riding() || player.resting);
+  const moved = h !== _shadowHash || dirSwung || camMoved || riding;
+  if (moved) {
+    _shadowHash = h;
+    _prevSunDir.copy(uniforms.uSunDir.value);
+    _prevCamPos.copy(camera.position);
+  }
+  return moved;
+}
+
 // Every material compiles the first time it is rendered, and half the island
 // starts unseen: rain, bolts, the bow, the pod, the night sky. One pass with
 // everything forced visible compiles the lot behind the title screen, so the
@@ -419,6 +519,7 @@ async function warmShaders() {
     console.warn('[cove] shader warm-up skipped:', e);
   }
   for (const o of hidden) o.visible = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera); // first shadow pass + texture uploads, off the clock
 }
 
@@ -451,6 +552,8 @@ async function boot() {
   postcard = buildPostcard({
     renderer, scene, camera, player, sky, weather, getSeed,
   });
+
+  rebuildShadowTrackers();
 
   setLoad('warming the light', 0.99);
   await yieldPaint();
@@ -721,6 +824,7 @@ function stepFrame(dt, render = true) {
   audio.update(t);
 
   if (!render) return;
+  if (shadowSceneMoved()) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
 
   // one-shot frame grab for tooling/screenshots (__beach.snap())
