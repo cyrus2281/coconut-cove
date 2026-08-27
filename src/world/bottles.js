@@ -65,7 +65,14 @@ export function islandFacts(seed) {
     // how many turtles call it home (in lockstep with main.js)
     const turtles = 1 + (mulberry32(subSeedOf(seed, 'turtleCount'))() < 0.35 ? 1 : 0);
 
-    return { seed, peaks: P, summit, ponds, arcs, cay, cayTop, gap, range, spawnAz, tod, turtles };
+    // the cave, as the sender's island grew it (peekIslandShape derives the
+    // shape, cave and all, so a note can name it honestly)
+    const cave = caveInfo();
+
+    return {
+      seed, peaks: P, summit, ponds, arcs, cay, cayTop, gap, range, spawnAz, tod,
+      turtles, cave,
+    };
   });
 }
 
@@ -127,6 +134,23 @@ export function composeNote(seed) {
   pool.push(f.turtles === 2
     ? 'two green turtles haul out on its nights'
     : 'one green turtle hauls out on its nights');
+
+  // the cave, which is the one thing on any of these islands a sailor would
+  // actually want written down
+  if (f.cave) {
+    const C = f.cave;
+    const where = C.wall === 'sea cliff' ? 'in the sea cliff' : 'in the mountain';
+    if (C.size === 'cavern') {
+      pool.push(C.aven
+        ? `a cavern runs deep ${where} · daylight falls through its roof`
+        : `a cavern runs deep ${where} · take a light and count your turns`);
+    } else if (C.size === 'cave') {
+      pool.push(`a cave bites ${where} · the bats hang at the back of it`);
+    } else {
+      pool.push(`a rock shelter opens ${where} · dry, and full of bats`);
+    }
+    if (C.pool) pool.push('there is still water in the dark there · something pale lives in it');
+  }
 
   pool.push(`sail now and you will land ${arrivalPhrase(f.tod)}`);
 

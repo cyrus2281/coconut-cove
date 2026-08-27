@@ -136,6 +136,14 @@ export const foamTexture = () => shared('foam', paintFoamTexture);
 export const waterNormalTexture = () => shared('waternrm', paintWaterNormalTexture);
 export const causticTexture = () => shared('caustic', paintCausticTexture);
 export const cloudTexture = (seed = 71) => shared('cloud:' + seed, () => paintCloudTexture(seed));
+// The cave's own limestone, and the wet flowstone that runs down it. Session
+// shared: the same rock serves every island's cave, and the sweep leaves them.
+export const caveRockTextures = () => {
+  const map = shared('caverock', paintCaveRockTexture);
+  const normalMap = shared('caverock:n', () => track(tex(canvasToNormal(paintCaveRockHeight(), 2.6), { srgb: false })));
+  return { map, normalMap };
+};
+export const guanoTexture = () => shared('guano', paintGuanoTexture);
 
 // ---------------------------------------------------------------- sand
 export function sandTextures() {
@@ -307,6 +315,130 @@ export function rockTexture() {
     ctx.globalAlpha = 0.16 + rand() * 0.2;
     ctx.fillStyle = rand() < 0.6 ? '#9aa06a' : '#c9c4a4';
     const s = 1 + rand() * 2;
+    ctx.fillRect(rand() * S, rand() * S, s, s);
+  }
+  ctx.globalAlpha = 1;
+  return track(tex(c));
+}
+
+// ------------------------------------------------------------------- the cave
+// Cave limestone: paler and cooler than the cliff rock outside, bedded in
+// near-horizontal seams, freckled with the darker mineral staining that runs
+// wherever water has come down the wall. The height pass paints the same
+// seams and the same solution pockets, so the normal map agrees with every
+// band the albedo shows.
+const CAVE_SEED = 311;
+function caveRockFeatures(ctx, S, rand, height) {
+  // solution pockets: shallow scallops the water left in the rock
+  for (let i = 0; i < 190; i++) {
+    const x = rand() * S, y = rand() * S;
+    const r = 3 + rand() * 16;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const dark = height ? '#4a4a4a' : 'rgba(58,52,46,0.5)';
+    const edge = height ? 'rgba(120,120,120,0)' : 'rgba(58,52,46,0)';
+    g.addColorStop(0, dark);
+    g.addColorStop(1, edge);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * (0.5 + rand() * 0.5), rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // flowstone: pale wet ribbons running DOWN the wall (v is up on the cards).
+  // Sparse and faint on purpose — tiled over a whole ceiling, a strong ribbon
+  // set reads as wood grain rather than as rock.
+  for (let i = 0; i < 13; i++) {
+    ctx.globalAlpha = 0.08 + rand() * 0.13;
+    ctx.strokeStyle = height ? '#c8c8c8' : '#c6bcaa';
+    ctx.lineWidth = 3 + rand() * 11;
+    let x = rand() * S;
+    ctx.beginPath();
+    ctx.moveTo(x, -10);
+    for (let y = 0; y < S + 20; y += 24) {
+      x += (rand() - 0.5) * 16;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function paintCaveRockTexture() {
+  const S = 512;
+  const rand = mulberry32(CAVE_SEED);
+  const macro = noiseField(S, CAVE_SEED + 1, 5, 4);
+  const warp = noiseField(S, CAVE_SEED + 2, 3, 3);
+  const [c, ctx] = makeCanvas(S, S);
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      // bedding seams, wobbled, plus a broad blotchy stain
+      const band = Math.sin(((y + warp[i] * 180) / S) * Math.PI * 2 * 3);
+      const tone = 118 + macro[i] * 52 - 26 + band * 6;
+      img.data[i * 4] = tone * 1.02;
+      img.data[i * 4 + 1] = tone;
+      img.data[i * 4 + 2] = tone * 0.97;
+      img.data[i * 4 + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  caveRockFeatures(ctx, S, rand, false);
+  // mineral staining: rust and manganese black, in soft washes
+  for (let i = 0; i < 60; i++) {
+    ctx.globalAlpha = 0.05 + rand() * 0.11;
+    ctx.fillStyle = rand() < 0.55 ? '#6b4a2c' : '#2a2622';
+    const x = rand() * S, y = rand() * S, r = 10 + rand() * 60;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * (0.3 + rand() * 0.6), rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  return track(tex(c));
+}
+
+function paintCaveRockHeight() {
+  const S = 512;
+  const rand = mulberry32(CAVE_SEED);
+  const macro = noiseField(S, CAVE_SEED + 1, 5, 4);
+  const warp = noiseField(S, CAVE_SEED + 2, 3, 3);
+  const [c, ctx] = makeCanvas(S, S);
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      const band = Math.sin(((y + warp[i] * 180) / S) * Math.PI * 2 * 3);
+      const v = 128 + macro[i] * 70 - 35 + band * 11;
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+      img.data[i * 4 + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  caveRockFeatures(ctx, S, rand, true);
+  return c;
+}
+
+// Guano: the pale crusted floor under a roost, granular and streaked.
+function paintGuanoTexture() {
+  const S = 256;
+  const rand = mulberry32(CAVE_SEED + 7);
+  const macro = noiseField(S, CAVE_SEED + 8, 4, 5);
+  const [c, ctx] = makeCanvas(S, S);
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      const t = 128 + macro[i] * 90 - 30;
+      img.data[i * 4] = t * 1.03;
+      img.data[i * 4 + 1] = t * 0.99;
+      img.data[i * 4 + 2] = t * 0.86;
+      img.data[i * 4 + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  for (let i = 0; i < 2600; i++) {
+    ctx.globalAlpha = 0.2 + rand() * 0.5;
+    ctx.fillStyle = rand() < 0.5 ? '#efe6cd' : '#7a6f58';
+    const s = 0.8 + rand() * 2.2;
     ctx.fillRect(rand() * S, rand() * S, s, s);
   }
   ctx.globalAlpha = 1;

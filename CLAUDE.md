@@ -62,6 +62,79 @@ it names. The measured analysis behind the performance rules is PR #22.
   in main.js and the bottle's despawn already do); a sweep that doesn't
   strips the bark off the next island.
 
+## The cave (island.js `reseedCave` + cave.js + player.js)
+
+The cave is the only place on the island where the ground is not a function of
+(x, z), and every rule here exists because of that.
+
+- **Two owners, one shape.** `islandHeight` carves the ground onto the cave's
+  floor (so the floor is real terrain: it collides, bakes, paints, and keeps
+  props out for free); cave.js draws the shell over it — ceiling and walls
+  underneath, the untouched hill (`islandHeightRaw`) on top. Where the hill
+  drops below the arch the shell pinches shut, and that curve IS the mouth and
+  the aven's oculus. Neither is special-cased anywhere.
+- **Two grounds.** Over a cave there are two: use `standHeight(x, z, feetY)`,
+  never `islandHeight`, for anything a person or animal stands on. The split is
+  the midpoint between ceiling and roof (`CAVE_LAYERED`), never the ceiling
+  itself — at the walls the arch closes onto the floor, and a floor-walker
+  there would read as being above the ceiling and get snapped onto the hill.
+- **The walls are `caveFits`, the roof is `caveCeil`.** Both go through the
+  player's `tryMove` and jump clamp. `caveFits` must never be able to *only*
+  say no: if the spot you are already in fails it, the rule switches off until
+  you are out (`boxedIn` in player.js). Nothing on this island may be a place
+  you cannot walk out of.
+- **The terrain leaves a hole.** `caveSkipsTerrain` drops every terrain cell
+  touching the carve. The carve's own wall climbs 30m inside one 1.5m cell, and
+  the terrain drew it as bright sawtooth spikes facing into the cave; no amount
+  of tracing it with the shell is reliable, because the two meshes fold their
+  cells differently. The shell's 3.6m lap (`SEAM`) is what fills the hole —
+  keep it wider than a terrain cell.
+- **Floors blend, ceilings max.** `caveAt` takes a weighted MEAN of the
+  segments' floors, because picking the nearest is discontinuous and the spine
+  has a deliberate kink at the mouth: a hard switch there put a 1.5m step
+  across the cave's own doorway. The ceiling is a max of domes, which is
+  continuous already.
+- **The cave and the footpath keep apart.** The cave is placed before the
+  trails and keeps `PEAK_KEEP` clear of the primary peak (the summit shelf is
+  immovable ground and the switchback ladder is right below it); the summit
+  track is then routed AROUND the cave's bounding disc — every point pushed
+  onto the circle, every chord that dips inside replaced by an arc. Nudging
+  crossing points aside does not work: two points on opposite sides of a
+  corridor still have a corridor between them.
+- **Nothing under a ceiling goes anywhere without `roofed()`.** The plan reaches
+  out past the arch and up through the aven, where the void is open to the sky;
+  a stalactite placed there hangs in mid-air off the cliff.
+- **The cave's dark is baked, not lit.** Every cave surface carries an `aDark`
+  vertex attribute the material reads. Adding a light would recompile every
+  material on the island — use `uCaveGlow` (the glowworms) for local light.
+- **The shell's lattice pitch must divide 1.5** (the terrain's fine grid), or
+  its bottom sheet cannot reproduce the drawn terrain surface it has to hide.
+- **The cave rock is `DoubleSide`, and that is load-bearing.** The shell's
+  underside is a height field: where it climbs a wall it turns near-vertical,
+  and a downward normal on a vertical surface points out of the cave.
+- Prove a change: `__beach.auditMany([...])` clean AND the cave still walkable
+  end to end. `__beach.cave()`, `caveRoom`, `stand`, `caveFits` and
+  `__beach.caveview('outside'|'mouth'|'deep'|'aven'|'roof')` are the hooks.
+  Note that `__beach.reseed` refuses while `building` — wait for the loading
+  screen's `done` class before sweeping seeds, or you will measure the boot
+  island and believe it.
+
+## Bats (bats.js)
+
+- The roost IS the cave: `caveInfo().roost` gives the anchors, and the colony
+  hangs from the low ceiling near them (a low ceiling on purpose — it is the
+  only way the roost is something you can walk up to).
+- Bats never fly through rock. Every trip in or out walks `path`, the cave's
+  own spine at mid-height, one station at a time. Only the `out` state consults
+  the ground.
+- Three envelopes decide how much of the colony is up — the hour
+  (`envelope(tod)`), the fright (`panic`), and the debug burst (`forceT`) — and
+  the largest wins. Duty is per-bat against its own threshold, so every
+  transition is a stream and never a switch.
+- A settle has a timer as well as a target (`settleT`): a bat that has been
+  trying for four seconds is put on its hook, because a colony that never lands
+  is a colony that never sleeps.
+
 ## Mesh structure
 
 - Never merge a scattered family into one island-spanning mesh: its

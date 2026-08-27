@@ -31,6 +31,7 @@ const blankShape = () => ({
   CAY_POS: { x: 0, z: 0 },
   LAGOONS: [],  // 1-2 interior freshwater ponds (sometimes the hunt fails)
   ARCS: [],     // sea-cliff coast sectors: { az, half, cliffH, riseW }
+  CAVE: null,   // the one cave: spine stations + chambers (see reseedCave)
   PEAKS: [],    // mountains, summit first: { x, z, h, rx, rz, cosA, sinA, shelfR, bb }
   GAPS: [],     // sandy coast gaps between cliff arcs: { center, half }
   SHORE_RANGE: { min: 0, max: 0 },
@@ -216,6 +217,134 @@ function catmullChain(pts, step = 6) {
   return out;
 }
 
+// Resample a polyline at a fixed spacing WITHOUT smoothing it. Catmull-Rom
+// through a hairpin blows its tangents up and throws the curve hundreds of
+// metres off the island, so a route that zigzags on purpose gets this instead
+// and lets the contour slide do the rounding.
+function linearChain(pts, step = 6) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const n = Math.max(Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / step), 1);
+    for (let k = 0; k < n; k++) {
+      const u = k / n;
+      out.push({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u });
+    }
+  }
+  out.push({ x: pts[pts.length - 1].x, z: pts[pts.length - 1].z });
+  return out;
+}
+
+// A route from A to B long enough to be WALKED: when the climb needs more
+// horizontal run than the direct line has, the line zigzags across the slope
+// until it does. `need` is that run; n hairpins of lateral amplitude A give
+// n * hypot(L/n, 2A) of path, which is solved for A here. The contour slide
+// and the grade relax downstream then turn it into a real bench.
+function paddedRoute(from, to, need, tr) {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const L = Math.hypot(dx, dz);
+  const pts = [{ x: from.x, z: from.z }];
+  if (L > 1 && need > L * 1.06) {
+    // more hairpins, not wider ones: an amplitude much bigger than the
+    // forward step per leg is a corner no bench can turn
+    const n = Math.min(Math.max(Math.ceil(need / Math.max(L, 8)) + 1, 2), 12);
+    const A = Math.min(
+      Math.sqrt(Math.max((need / n) ** 2 - (L / n) ** 2, 0)) / 2,
+      (L / n) * 1.6
+    );
+    const ux = dx / L, uz = dz / L;
+    const flip = tr() < 0.5 ? -1 : 1;
+    for (let i = 1; i < n; i++) {
+      const u = i / n;
+      const side = (i % 2 ? 1 : -1) * flip * A;
+      pts.push({
+        x: from.x + dx * u - uz * side,
+        z: from.z + dz * u + ux * side,
+      });
+    }
+  }
+  pts.push({ x: to.x, z: to.z });
+  return pts;
+}
+
+// Slide every bend sideways onto ground that matches its neighbours' height,
+// so a route curls around a hillock instead of demanding a cutting through
+// it. Shared by the lowland track and the cave spur.
+function contourSlide(pts, reach = 8, iters = 3) {
+  for (let it = 0; it < iters; it++) {
+    for (let i = 1; i < pts.length - 1; i++) {
+      const prev = pts[i - 1], next = pts[i + 1], p = pts[i];
+      const tx = next.x - prev.x, tz = next.z - prev.z;
+      const tl = Math.hypot(tx, tz) || 1;
+      const nx = -tz / tl, nz = tx / tl;
+      const hMid = (islandHeight(prev.x, prev.z) + islandHeight(next.x, next.z)) / 2;
+      let bestOff = 0;
+      let bestCost = Math.abs(islandHeight(p.x, p.z) - hMid);
+      for (const off of [-reach, reach]) {
+        const c = Math.abs(islandHeight(p.x + nx * off, p.z + nz * off) - hMid) + 0.35;
+        if (c < bestCost) { bestCost = c; bestOff = off; }
+      }
+      p.x += nx * bestOff;
+      p.z += nz * bestOff;
+    }
+  }
+  return pts;
+}
+
+// Push a route point clear of the cave's footprint. Inside the cave's plan the
+// CAVE carve outranks the trail's (see islandHeight), so a path that crosses it
+// keeps its profile while the ground under it drops away to the cave floor —
+// which is a cliff in the middle of a footpath. The cave spur is the one route
+// that is allowed in, and it stops relaxing before it gets there.
+function pushOffCave(p) {
+  const C = S.CAVE;
+  if (!C || !caveAt(p.x, p.z)) return p;
+  // The shortest way out of the PLAN, not out of the bounding disc: a disc big
+  // enough to hold a cavern is 70m across, and shoving a footpath that far
+  // bends it into something worse than what it was avoiding. Four bearings are
+  // tried together — away from the cave's centre and the two ways across it —
+  // because a point deep in a long corridor is nearest the side, not the end.
+  const dx = p.x - C.cx, dz = p.z - C.cz;
+  const d = Math.hypot(dx, dz) || 1;
+  const ux = dx / d, uz = dz / d;
+  const bearings = [[ux, uz], [-uz, ux], [uz, -ux], [-ux, -uz]];
+  for (let k = 1; k <= 20; k++) {
+    for (const [bx, bz] of bearings) {
+      const x = p.x + bx * 1.5 * k, z = p.z + bz * 1.5 * k;
+      if (!caveAt(x, z)) { p.x = x; p.z = z; return p; }
+    }
+  }
+  // A point deep in a long corridor can be thirty metres from every edge along
+  // all four of those. The bounding disc always clears it, and a route that has
+  // to swing that wide around a cavern is still a route — a route with a cliff
+  // across it is not.
+  const need = C.rad + 4;
+  p.x = C.cx + ux * need;
+  p.z = C.cz + uz * need;
+  return p;
+}
+
+// Relax a route's height profile to the grade bound, both ends pinned. The
+// summit track runs its own version with the shelf floor folded in.
+function relaxProfile(pts, passes = 6) {
+  const y0 = pts[0].y, yN = pts[pts.length - 1].y;
+  for (let pass = 0; pass < passes; pass++) {
+    pts[0].y = y0;
+    for (let i = 1; i < pts.length; i++) {
+      const ds = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      const lim = MAX_GRADE * Math.max(ds, 0.5);
+      pts[i].y = Math.min(Math.max(pts[i].y, pts[i - 1].y - lim), pts[i - 1].y + lim);
+    }
+    pts[pts.length - 1].y = yN;
+    for (let i = pts.length - 2; i >= 0; i--) {
+      const ds = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+      const lim = MAX_GRADE * Math.max(ds, 0.5);
+      pts[i].y = Math.min(Math.max(pts[i].y, pts[i + 1].y - lim), pts[i + 1].y + lim);
+    }
+  }
+  return pts;
+}
+
 // The elliptical radius of a peak's footprint along a world-space bearing.
 function peakEdgeRadius(P, worldAng) {
   const ca = Math.cos(worldAng - Math.atan2(P.sinA, P.cosA));
@@ -319,6 +448,7 @@ function reseedTrails() {
     }
   }
 
+  for (const w of way) pushOffCave(w);
   const pts = catmullChain(way, 6);
   // never let a lowland bend stray onto the wet sand
   for (const p of pts) {
@@ -329,26 +459,11 @@ function reseedTrails() {
       p.x *= k; p.z *= k;
     }
   }
-  // paths follow contours: slide each bend sideways toward ground that
-  // matches its neighbours' height, so the route curls around hillocks
-  // instead of demanding a 10m cutting straight through them
-  for (let it = 0; it < 3; it++) {
-    for (let i = 1; i < pts.length - 1; i++) {
-      const prev = pts[i - 1], next = pts[i + 1], p = pts[i];
-      const tx = next.x - prev.x, tz = next.z - prev.z;
-      const tl = Math.hypot(tx, tz) || 1;
-      const nx = -tz / tl, nz = tx / tl;
-      const hMid = (islandHeight(prev.x, prev.z) + islandHeight(next.x, next.z)) / 2;
-      let bestOff = 0;
-      let bestCost = Math.abs(islandHeight(p.x, p.z) - hMid);
-      for (const off of [-8, 8]) {
-        const c = Math.abs(islandHeight(p.x + nx * off, p.z + nz * off) - hMid) + 0.35;
-        if (c < bestCost) { bestCost = c; bestOff = off; }
-      }
-      p.x += nx * bestOff;
-      p.z += nz * bestOff;
-    }
-  }
+  // paths follow contours, so the route curls around hillocks instead of
+  // demanding a 10m cutting straight through them
+  contourSlide(pts, 8, 3);
+  // and clear of the cave, whose carve outranks theirs
+  for (const p of pts) pushOffCave(p);
 
   // --- switchbacks up the flank, grade-true by construction ---
   const climb = [];
@@ -379,11 +494,11 @@ function reseedTrails() {
       // height through would carve walls against it — the relax spreads
       // whatever climb remains over the rungs below instead
       if (rHere < P.shelfR + 9) break;
-      climb.push({
+      climb.push(pushOffCave({
         x: P.x + ex * P.cosA - ez * P.sinA,
         z: P.z + ex * P.sinA + ez * P.cosA,
         y: h,
-      });
+      }));
       if (spiral || rHere < 22) spiral++;
       if (spiral > 60) break; // never lap over the ladder below
       phi += (6 / rHere) * dirPhi;          // ~6m of arc sideways…
@@ -408,10 +523,65 @@ function reseedTrails() {
   // --- one profile over the whole route, relaxed to the grade bound ---
   const all = pts.map((p) => ({ x: p.x, z: p.z, y: islandHeight(p.x, p.z) }));
   for (const c of climb) all.push(c);
-  for (let i = 0; i < all.length; i++) {
-    if (!Number.isFinite(all[i].x) || !Number.isFinite(all[i].z) || !Number.isFinite(all[i].y)) {
-      console.warn('[trail] non-finite route point', i, 'of', all.length, all[i]);
-      break;
+  // Pushing the route's POINTS clear of the cave is not enough: a six-metre
+  // stride between two points that are both outside the plan can still cut the
+  // corner between them, and the ground under that stride drops to the cave
+  // floor. So any segment whose middle is inside gets a point of its own,
+  // pushed out, and the route bends around instead of over.
+  // --- the cave is an obstacle the route goes AROUND, not over ---
+  // Inside the cave's plan the CAVE carve outranks the trail's, so the ground
+  // under a path that crosses it drops thirty metres to the cave floor. Nudging
+  // the crossing points aside does not settle it: two points on opposite sides
+  // of a corridor still have a corridor between them, whatever you do to the
+  // ones in the middle. So the route is taken around the cave's bounding DISC
+  // instead — every point pushed out onto the circle, and every chord that
+  // still dips inside replaced by an arc along it. A chord between two points
+  // on a circle never re-enters it, so this cannot fail however the plan is
+  // shaped, and the extra length only ever helps the grade.
+  if (S.CAVE) {
+    const C = S.CAVE;
+    const R = C.rad + 4;
+    const clampShore = (p) => {
+      const r = Math.hypot(p.x, p.z);
+      const sr = shoreRadius(Math.atan2(p.z, p.x));
+      if (r > sr - 7) { const k = (sr - 7) / r; p.x *= k; p.z *= k; }
+      return p;
+    };
+    // the two ends stay put: the trailhead is on its beach and the last point
+    // is the summit shelf's edge (the cave is kept well clear of both)
+    for (let i = 1; i < all.length - 1; i++) {
+      const p = all[i];
+      const dx = p.x - C.cx, dz = p.z - C.cz;
+      const d = Math.hypot(dx, dz);
+      if (d >= R) continue;
+      const k = R / (d || 1);
+      p.x = C.cx + dx * k;
+      p.z = C.cz + dz * k;
+      clampShore(p);
+      p.y = islandHeight(p.x, p.z);
+    }
+    for (let i = 0; i < all.length - 1; i++) {
+      const a = all[i], b = all[i + 1];
+      const abx = b.x - a.x, abz = b.z - a.z;
+      const len2 = abx * abx + abz * abz;
+      if (len2 < 1e-6) continue;
+      let t = ((C.cx - a.x) * abx + (C.cz - a.z) * abz) / len2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const nx = a.x + abx * t, nz = a.z + abz * t;
+      if (Math.hypot(nx - C.cx, nz - C.cz) >= R - 0.02) continue;
+      const a0 = Math.atan2(a.z - C.cz, a.x - C.cx);
+      const a1 = Math.atan2(b.z - C.cz, b.x - C.cx);
+      const sweep = wrapAng(a1 - a0); // the short way round
+      const n = Math.max(Math.ceil((Math.abs(sweep) * R) / 6), 2);
+      const add = [];
+      for (let k = 1; k < n; k++) {
+        const ang = a0 + sweep * (k / n);
+        const q = clampShore({ x: C.cx + Math.cos(ang) * R, z: C.cz + Math.sin(ang) * R, y: 0 });
+        q.y = islandHeight(q.x, q.z);
+        add.push(q);
+      }
+      all.splice(i + 1, 0, ...add);
+      i += add.length;
     }
   }
   // the summit shelf is immovable ground (the carve yields to it), so the
@@ -441,6 +611,64 @@ function reseedTrails() {
   }
 
   TRAILS.paths.push({ kind: 'summit-track', pts: all });
+
+  // --- the cave spur: however high in the face the cave sits, you can walk
+  // to it. The spur leaves the summit track at whichever of its points is
+  // nearest the cave's apron, and if the climb needs more run than the
+  // direct line has, it zigzags until it does — then the same contour slide
+  // and grade relax the main route gets makes it a bench.
+  if (S.CAVE) {
+    const A = S.CAVE.approach;
+    // Where the spur leaves the main track is chosen by WALKING cost, not by
+    // distance: the summit track passes through every height on the island, so
+    // the point that is nearest in metres is usually the wrong one, and the
+    // one that is nearest in climbing is a short easy spur instead of a
+    // switchback ladder up a face.
+    let J = all[0], bd = Infinity, bDist = Infinity;
+    for (const q of all) {
+      const d = Math.hypot(q.x - A.x, q.z - A.z);
+      const cost = d + Math.abs(q.y - A.y) / MAX_GRADE;
+      if (cost < bd) { bd = cost; J = q; bDist = d; }
+    }
+    if (bDist > 9) {
+      const need = (Math.abs(S.CAVE.mouth.y - J.y) / MAX_GRADE) * 1.45;
+      const way = paddedRoute(J, A, need, tr);
+      // never let a bend stray off the island while it traverses the face
+      for (const q of way) {
+        const r = Math.hypot(q.x, q.z);
+        const sr = shoreRadius(Math.atan2(q.z, q.x));
+        if (r > sr - 6) { const k = (sr - 6) / r; q.x *= k; q.z *= k; }
+      }
+      const sp = linearChain(way, 6).map((q) => ({ x: q.x, z: q.z, y: islandHeight(q.x, q.z) }));
+      // the traverse is free to curl onto the contours, but only as far as the
+      // landing: past that it must run down the entrance ravine's own axis,
+      // because a bench cut through the ravine's WALL is a step, not a path
+      contourSlide(sp, 7, 2);
+      for (const q of sp) {
+        // the slide is free to move a bend, but never off the island
+        const r = Math.hypot(q.x, q.z);
+        const sr = shoreRadius(Math.atan2(q.z, q.x));
+        if (r > sr - 6) { const k = (sr - 6) / r; q.x *= k; q.z *= k; }
+        q.y = islandHeight(q.x, q.z);
+      }
+      // The traverse is relaxed as far as the landing, and no further. Past
+      // that the path runs down the entrance ravine, whose floor the CAVE
+      // carve owns outright — a trail profile in there would be a bench
+      // hanging in mid-air over the ravine's own grade. The ravine is already
+      // graded to be walked (see reseedCave), so its points simply take the
+      // ground as it is.
+      sp[0].y = J.y;
+      sp[sp.length - 1].y = A.y;
+      relaxProfile(sp, 8);
+      const MO = S.CAVE.mouth;
+      for (let k = 1; k <= 5; k++) {
+        const u = 1 - k / 5;
+        const x = MO.x + (A.x - MO.x) * u, z = MO.z + (A.z - MO.z) * u;
+        sp.push({ x, z, y: islandHeight(x, z) });
+      }
+      TRAILS.paths.push({ kind: 'cave-spur', pts: sp });
+    }
+  }
   TRAILS.lookouts.push(
     { x: LO.x, z: LO.z, y: all.length ? islandHeight(LO.x, LO.z) : 0, name: 'clifftop' },
     { x: P.x, z: P.z, y: P.h, name: 'summit' },
@@ -542,6 +770,7 @@ function deriveShape(seed) {
   S.SHORE_RANGE = { min: mn, max: mx };
   S.HMAP_HALF = Math.ceil(mx + 100);
 
+  reseedCave(seed);    // before the ponds: no pond is dug into the cave floor
   reseedLagoons(seed);
 }
 
@@ -670,6 +899,659 @@ function reseedPeaks(seed) {
   }
 }
 
+// -------------------------------------------------------------------- the cave
+// One cave per island, and it is the bat roost. Its whole shape is a SPINE:
+// a chain of stations biting into a rock face and snaking in, each carrying a
+// floor height, a half-width and an arch height. Two analytic surfaces fall
+// out of that — the floor F, and a ceiling C that arches over it as a half
+// ellipse and shuts back down onto the floor at the walls — and the void you
+// walk in is everything between them.
+//
+// A height field holds exactly ONE surface per (x, z), so the cave is split
+// between two owners, and the split is exact:
+//
+//   * islandHeight carves the ground down onto F. The cave FLOOR is therefore
+//     real terrain: it collides, it bakes, it paints, it keeps props out, all
+//     for free, with no second system to keep in step.
+//   * cave.js draws the shell over the top: the ceiling and walls underneath,
+//     the untouched hill (islandHeightRaw) above. Rock over your head is the
+//     one thing a height field cannot be, so it is the only thing that had to
+//     become a mesh.
+//
+// The two meet on a curve neither of them has to be told about. The carve
+// eases to exactly zero at the plan boundary (a fixed CAVE_LIP past the wall,
+// a distance and not a height, so the boundary is a clean outline), and where
+// the hill surface drops BELOW the arch the shell pinches shut and stops.
+// That pinch is the mouth — and, on the big caves, the skylight rim — and it
+// needs no special case anywhere in either owner.
+//
+// Everything here draws from its own 'cave' stream, so no other family's
+// draw order moved when the cave arrived.
+const CAVE_LIP = 1.5;   // metres of floor kept flat past the wall: it buries
+                        // the shell's wall foot, and it is what makes the
+                        // carve boundary an outline instead of a contour
+
+// Cave scratch, filled by caveAt(): the floor under (x, z), the ceiling over
+// it, the plan weight (1 inside the void, 0 at the carve boundary) and how
+// many metres into the dark the point lies.
+let _cvF = 0, _cvC = 0, _cvK = 0, _cvS = 0, _cvFdry = 0;
+
+// The cave's plan at (x, z), into the scratch above. false when the point is
+// outside the plan entirely, in which case the scratch is stale — every
+// caller checks the return first.
+function caveAt(x, z) {
+  const C = S.CAVE;
+  if (!C) return false;
+  const dx = x - C.cx, dz = z - C.cz;
+  if (dx * dx + dz * dz > C.rad2) return false;
+  const st = C.st;
+  // The floor is BLENDED across the segments, not taken from the nearest one.
+  // Picking a winner is discontinuous, and the spine has a deliberate kink in
+  // it (the entrance ravine aims at the landing, the corridor aims inland), so
+  // the switch there put a metre-and-a-half step across the cave's doorway —
+  // a wall in the one place the player has to walk through. A weighted mean,
+  // weighted by how far inside each segment's own cross-section the point sits,
+  // is continuous everywhere and turns every kink into a short ramp.
+  let k = 0, ceil = -Infinity, wSum = 0, fSum = 0, sSum = 0;
+  for (let i = 0; i < st.length - 1; i++) {
+    const a = st[i], b = st[i + 1];
+    let t = ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / a.len2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
+    const d = Math.hypot(x - px, z - pz);
+    const w = a.w + (b.w - a.w) * t;
+    if (d > w + CAVE_LIP) continue;
+    const f = a.f + (b.f - a.f) * t;
+    const kk = 1 - sstep(w, w + CAVE_LIP, d);
+    if (kk > k) k = kk;
+    // the void's cross-section: a half ellipse standing on the floor, shut
+    // at the wall (u = 1), so wall and ceiling are one surface. A max of
+    // domes is continuous wherever they overlap, so this one needs no blend.
+    if (w > 0.02) {
+      const u = d / w;
+      if (u < 1) {
+        const c = f + (a.h + (b.h - a.h) * t) * Math.sqrt(1 - u * u);
+        if (c > ceil) ceil = c;
+      }
+    }
+    const wt = (w + CAVE_LIP - d) ** 2 + 1e-4;
+    wSum += wt;
+    fSum += f * wt;
+    sSum += (a.s + (b.s - a.s) * t) * wt;
+  }
+  // the aven: a chimney standing on one chamber, its own little dome rather
+  // than a station on the chain (a chain has to be CONNECTED — a stub bolted
+  // onto the end of the spine would carve a swath across the rock between)
+  const A = C.aven;
+  if (A) {
+    const ad = Math.hypot(x - A.x, z - A.z);
+    if (ad < A.r + CAVE_LIP) {
+      const kk = 1 - sstep(A.r, A.r + CAVE_LIP, ad);
+      if (kk > k) k = kk;
+      if (ad < A.r) {
+        const u = ad / A.r;
+        const c = A.f + A.h * Math.sqrt(1 - u * u);
+        if (c > ceil) ceil = c;
+      }
+      const wt = (A.r + CAVE_LIP - ad) ** 2 + 1e-4;
+      wSum += wt;
+      fSum += A.f * wt;
+      sSum += A.s * wt;
+    }
+  }
+  if (k <= 0 || wSum <= 0) return false;
+  let floor = fSum / wSum;
+  const sAt = sSum / wSum;
+  // rubble and flowstone: the carve lands the floor on exactly this value
+  // inside the void, so whatever roughness a cave floor has, it has here
+  floor += S.noise.fbm(x * 0.30, z * 0.30, 3) * 0.10
+    + S.noise.fbm(x * 0.11, z * 0.11, 2) * 0.15;
+  _cvC = ceil < floor ? floor : ceil; // the lip band is solid rock, not a void
+  _cvFdry = floor;
+  // the pool's dish, scooped after the arch is measured so the ceiling does
+  // not dip with it. Flat-topped at the rim, so the bank has no crease.
+  if (C.pool) {
+    const u = Math.hypot(x - C.pool.x, z - C.pool.z) / C.pool.r;
+    if (u < 1) {
+      const b = 1 - u * u;
+      floor -= C.pool.depth * b * b;
+    }
+  }
+  _cvK = k;
+  _cvF = floor;
+  _cvS = sAt;
+  return true;
+}
+
+// islandHeight's last word inside the plan: the ground drops onto the cave
+// floor, full weight inside the void and easing to nothing exactly at the
+// boundary. Out in front of the mouth the floor stands ABOVE the ground, and
+// there is nothing to carve — which is also what opens the mouth.
+function caveCarve(x, z, h) {
+  if (!caveAt(x, z)) return h;
+  if (_cvF >= h) return h;
+  return h + (_cvF - h) * _cvK;
+}
+
+// The cave as data: what cave.js draws, what bats.js roosts in, what the
+// chart marks. A copy, so no caller can reshape the island by editing it.
+export function caveInfo() {
+  const C = S.CAVE;
+  if (!C) return null;
+  return {
+    size: C.size, depth: C.depth, wall: C.wall,
+    mouth: { ...C.mouth },
+    approach: { ...C.approach },
+    st: C.st.map((s) => ({ ...s })),
+    chambers: C.chambers.map((c) => ({ ...c })),
+    aven: C.aven ? { ...C.aven } : null,
+    pool: C.pool ? { ...C.pool } : null,
+    roost: C.roost.map((r) => ({ ...r })),
+    x: C.cx, z: C.cz, rad: C.rad,
+  };
+}
+
+// The void over (x, z): floor, ceiling, headroom and how deep into the dark,
+// or null outside the plan. The player's collision, the bats' panic radius
+// and cave.js's dressing all ask through this.
+export function caveRoom(x, z, out) {
+  if (!caveAt(x, z)) return null;
+  const o = out || {};
+  o.floor = _cvF;
+  o.dry = _cvFdry;
+  o.ceil = _cvC;
+  o.headroom = _cvC - _cvF;
+  o.depth = _cvS;
+  o.k = _cvK;
+  return o;
+}
+
+// Over a cave the ground is TWO surfaces — the carved floor inside it, and the
+// untouched hill on its roof — and this decides which one a pair of feet at
+// feetY belongs to. The split is the midpoint between the ceiling and the roof
+// (never the ceiling itself: at the walls the arch closes down ONTO the floor,
+// and a walker standing on that floor would read as being above the ceiling
+// and get snapped up onto the hill). Halfway up the rock, both grounds are
+// unambiguously on their own side of the line, so the answer cannot flicker.
+// Returns -Infinity where there is only one ground: outside the plan, and
+// wherever the hill has dropped below the arch — the mouth, and the aven you
+// fall through.
+// How much rock has to stand over a spot before it counts as ROOFED. A person
+// is 1.85m tall, and this has to be at least that: the entrance ravine is
+// carved a metre below the un-carved hill, and with a small margin here that
+// ravine read as being under rock — which made every step along it a step into
+// stone, and walled the player into the cave's own doorway.
+const CAVE_LAYERED = 2.0;
+function caveRoofAt(x, z, feetY) {
+  const ceil = _cvC;
+  const roof = islandHeightRaw(x, z);
+  if (roof <= ceil + CAVE_LAYERED) return -Infinity;
+  return feetY > (ceil + roof) * 0.5 ? roof : -Infinity;
+}
+
+// The surface holding you up at (x, z) — the one place on this island where
+// that is not a function of (x, z) alone.
+export function standHeight(x, z, feetY) {
+  const h = islandHeight(x, z);
+  if (!caveAt(x, z)) return h;
+  const roof = caveRoofAt(x, z, feetY);
+  return roof === -Infinity ? h : roof;
+}
+
+// Can a person's body be at (x, z) with their feet at feetY? Under rock the
+// walls are the void's own cross-section — the arch shuts down onto the floor,
+// and anywhere it leaves less than standing room is rock. Nothing outside the
+// cave, and nothing up on its roof, is ever constrained by this.
+export function caveFits(x, z, feetY) {
+  if (!caveAt(x, z)) return true;
+  if (islandHeightRaw(x, z) <= _cvC + CAVE_LAYERED) return true; // open sky here
+  if (caveRoofAt(x, z, feetY) !== -Infinity) return true;        // up on the roof
+  return _cvC - _cvF > 1.85;
+}
+
+// Where the terrain mesh must not draw. Inside the cave's carve the ground is
+// a WALL — it climbs thirty metres inside one 1.5m cell — and a wall drawn by
+// the terrain is lit like open hillside and faces straight into the cave. No
+// amount of tracing it with the cave's own shell is reliable, because the two
+// meshes fold their cells differently and the fold is metres deep on a slope
+// that steep. So the terrain simply leaves the hole, and cave.js's shell (which
+// laps 3.6m past this boundary, top and bottom both) is what fills it.
+export function caveSkipsTerrain(x, z) {
+  return caveAt(x, z);
+}
+
+// Does the cave come anywhere near this box? The terrain's cell-by-cell skip
+// test is only worth running for the handful of chunks it can possibly touch.
+export function caveNearBox(x0, z0, x1, z1) {
+  const C = S.CAVE;
+  if (!C) return false;
+  const dx = Math.max(x0 - C.cx, 0, C.cx - x1);
+  const dz = Math.max(z0 - C.cz, 0, C.cz - z1);
+  return dx * dx + dz * dz < C.rad2;
+}
+
+// The rock over your head at (x, z), or Infinity under open sky. Keeps a jump
+// inside the cave under the ceiling instead of through it.
+export function caveCeil(x, z, feetY) {
+  if (!caveAt(x, z)) return Infinity;
+  if (islandHeightRaw(x, z) <= _cvC + CAVE_LAYERED) return Infinity;
+  return caveRoofAt(x, z, feetY) === -Infinity ? _cvC : Infinity;
+}
+
+// Grow this island's cave. The mouth wants a real rock face with a hill
+// standing behind it, so the hunt scores candidates on how steep the ground
+// is, how much rock a corridor driven inland would have over it, and how
+// close it stays to the widest cliff arc (where the primary peak leans into
+// the sea, and where the footpath already goes — the spur off it is then a
+// short one). Keep-best over a fixed number of tries, so a cave is never
+// simply missing.
+function reseedCave(seed) {
+  const cr = mulberry32(subSeedOf(seed, 'cave'));
+  S.CAVE = null;
+
+  // how big a cave this island grew. A shelter is a bite out of the face you
+  // can see the back of from the mouth; a cavern is worth exploring.
+  const roll = cr();
+  const size = roll < 0.22 ? 'shelter' : roll < 0.66 ? 'cave' : 'cavern';
+  const DEPTH = size === 'shelter' ? 13 + cr() * 7
+    : size === 'cave' ? 26 + cr() * 12
+      : 44 + cr() * 22;
+  const CORR_W = size === 'shelter' ? 2.9 + cr() * 1.1 : 2.4 + cr() * 1.2;
+  const CORR_H = 3.0 + cr() * 1.3;
+
+  const arc = S.ARCS.reduce((w, a) => (a.half > w.half ? a : w), S.ARCS[0]);
+  const P = S.PEAKS[0];
+  // How far off the primary peak's centre the cave has to stay. The crown is
+  // immovable ground (the summit shelf outranks every carve) and the footpath's
+  // switchback LADDER zigzags up the flank inside it — and a ladder and a cave
+  // in the same rock means a bench with a thirty-metre wall across it. The
+  // trail is built after the cave and can only bend so far around, so the
+  // separation is settled here, once, by not putting them together.
+  const PEAK_KEEP = Math.max(P.shelfR + 20, Math.min(P.rx * 0.55, 58));
+
+  // Two things the seed decides before the hunt starts, because they are what
+  // makes one island's cave a different PLACE from another's: roughly how high
+  // up its mouth wants to be, and whether it is a hole in the sea cliff or a
+  // hole in the mountain. Without them every hunt converges on the same spot
+  // — the foot of the biggest cliff, which scores best on every other term.
+  const hWant = 5 + cr() * 32;
+  const wantCliff = cr() < 0.55;
+
+  // ---- candidate mouths, best first ----
+  // Scored, not gated, on everything that is a matter of degree, and kept as a
+  // SHORTLIST rather than a winner: whether a mouth really works is only known
+  // once its corridor has been driven, so the shortlist is walked in order
+  // until one of them turns into a cave with a roof on it.
+  const shortlist = [];
+  const consider = (c) => {
+    for (let i = 0; i <= shortlist.length; i++) {
+      if (i === shortlist.length || c.score > shortlist[i].score) {
+        shortlist.splice(i, 0, c);
+        break;
+      }
+    }
+    if (shortlist.length > 8) shortlist.length = 8;
+  };
+  for (let i = 0; i < 340; i++) {
+    // most tries look where this island's cave wants to be, the rest keep an
+    // eye on the other kind of ground, so the hunt is never stranded
+    let x, z;
+    if (cr() < (wantCliff ? 0.78 : 0.24)) {
+      const az = arc.az + (cr() - 0.5) * arc.half * 1.7;
+      const rr = shoreRadius(az) - (2 + cr() * 26);
+      x = Math.cos(az) * rr; z = Math.sin(az) * rr;
+    } else {
+      const a = cr() * Math.PI * 2;
+      const rr = (0.35 + cr() * 0.6) * Math.max(P.rx, P.rz);
+      x = P.x + Math.cos(a) * rr; z = P.z + Math.sin(a) * rr;
+    }
+    const h = islandHeight(x, z);
+    if (h < 5.5 || h > 46) continue;      // not drowned, and still climbable to
+    const sy = islandSlopeY(x, z, 1.3);
+    if (sy > 0.80) continue;              // a cave wants a face, not a lawn
+    // uphill is into the hill: the corridor starts up the fall line
+    const gx = islandHeight(x + 1.3, z) - islandHeight(x - 1.3, z);
+    const gz = islandHeight(x, z + 1.3) - islandHeight(x, z - 1.3);
+    const gl = Math.hypot(gx, gz);
+    if (gl < 0.5) continue;
+    const inx = gx / gl, inz = gz / gl;
+    // never bore through the summit shelf: that crown is immovable ground
+    if (Math.hypot(x - P.x, z - P.z) < Math.max(PEAK_KEEP, DEPTH * 0.5)) continue;
+    // How much rock stands over the FIRST stretch of a corridor driven this
+    // way — only the near part has to hold, since the spine walk hunts its own
+    // way inland from here and a cave that runs out of hill early is a shorter
+    // cave, not a failed one.
+    const reach = Math.min(DEPTH * 0.45, 20);
+    let cover = 0, ok = true;
+    for (let k = 1; k <= 5; k++) {
+      const f = (k / 5) * reach;
+      const px = x + inx * f, pz = z + inz * f;
+      if (Math.hypot(px, pz) > shoreRadius(Math.atan2(pz, px)) - 4) { ok = false; break; }
+      // the cover that matters is how thick the hill GETS, not how thin it is
+      // at the arch — right at the mouth it is zero by definition
+      cover = islandHeight(px, pz) - h;
+    }
+    if (!ok || cover < CORR_H + 6) continue;
+    // how far the ground has fallen away 6m out in front. A sheer face is
+    // allowed — the spur builds its own ledge across it — but a natural bench
+    // is worth a lot more than one that has to be carved.
+    const drop = h - islandHeight(x - inx * 6, z - inz * 6);
+    if (drop > 8) continue;               // a cave, not a hole in mid-air
+    const azH = Math.atan2(z, x);
+    const cK = cliffK(azH);
+    const score = Math.min(cover, 34) * 1.2 + (1 - sy) * 22
+      - Math.abs(h - hWant) * 1.35
+      - Math.max(drop - 3, 0) * 1.1
+      + (wantCliff
+        ? cK * 12 - Math.max(angDist(azH, arc.az) - arc.half, 0) * 6
+        : (1 - cK) * 8);
+    consider({ x, z, y: h, inx, inz, cover, score });
+  }
+  // Every island has a cave, because every island's bats have to roost
+  // somewhere. If the hunt came up short, the mountain always has more rock
+  // behind it than a cave needs: walk in toward the summit from the flank.
+  if (shortlist.length < 3) {
+    for (let i = 0; i < 200; i++) {
+      const a = cr() * Math.PI * 2;
+      const rr = (0.30 + cr() * 0.55) * Math.max(P.rx, P.rz);
+      const x = P.x + Math.cos(a) * rr, z = P.z + Math.sin(a) * rr;
+      const h = islandHeight(x, z);
+      if (h < 4 || Math.hypot(x - P.x, z - P.z) < PEAK_KEEP) continue;
+      const ix = P.x - x, iz = P.z - z;
+      const il = Math.hypot(ix, iz) || 1;
+      const inx = ix / il, inz = iz / il;
+      const f = Math.min(DEPTH * 0.45, 20);
+      const cover = islandHeight(x + inx * f, z + inz * f) - h;
+      if (cover < CORR_H + 4) continue;
+      consider({ x, z, y: h, inx, inz, cover, score: cover });
+    }
+  }
+  if (!shortlist.length) return; // an island with no hill anywhere: impossible
+
+  // ---- drive a corridor from a candidate mouth ----
+  // Returns the whole shape, plus how many metres of it end up with real rock
+  // overhead, which is the only test of a cave that matters.
+  function growSpine(M) {
+    // The landing: straight out in front of a cave in a sea-cliff face is thin
+    // air, so the apron is HUNTED for — a ring around the mouth, scored on
+    // standing at the mouth's own height, on flat-enough ground, on the open
+    // side. That is the ledge the footpath's spur traverses the face to reach.
+    let approach = null, aScore = -Infinity;
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      const out = -(Math.cos(a) * M.inx + Math.sin(a) * M.inz); // 1 = dead ahead
+      // Roughly in FRONT of the arch, not just anywhere outside it. The ravine
+      // runs from here to the mouth, so a landing off to one side puts the
+      // arch round a bend: you walk into a defile and cannot see what it leads
+      // to until you are in it. Within about 70° of dead ahead keeps the mouth
+      // in view from the moment the footpath drops you off.
+      if (out < 0.34) continue;
+      for (const rr of [6.5, 10, 14]) {
+        const x = M.x + Math.cos(a) * rr, z = M.z + Math.sin(a) * rr;
+        if (Math.hypot(x, z) > shoreRadius(Math.atan2(z, x)) - 5) continue;
+        const h = islandHeight(x, z);
+        // a ravine can only ever CUT, so a landing below the mouth leaves a
+        // sheer step the cave cannot fix — uphill of the arch is worth a lot
+        const sc = -Math.abs(h - M.y) * 1.2 - Math.max(M.y - h, 0) * 5
+          + out * 9 + islandSlopeY(x, z, 1.1) * 9 - rr * 0.2;
+        if (sc > aScore) { aScore = sc; approach = { x, z, y: h }; }
+      }
+    }
+    if (!approach) approach = { x: M.x - M.inx * 7, z: M.z - M.inz * 7, y: M.y };
+    // How far below the arch the best standing room in front of it lies. The
+    // ravine can only CUT, and the spur can only build a bench on ground that
+    // exists, so a mouth whose whole apron is thin air over the sea is not a
+    // cave anybody can reach — and the shortlist has more candidates.
+    const landDrop = M.y - islandHeight(approach.x, approach.z);
+
+    const st = [];
+    const chambers = [];
+    const push = (x, z, f, w, h) => st.push({ x, z, f, w, h });
+
+    // The entrance ravine runs from the landing down to the arch, and the cave
+    // cuts it itself: a defile at a grade you can walk, aimed at the landing
+    // rather than straight down the fall line (in a sea-cliff face the fall
+    // line points at thin air). The footpath's spur therefore only ever has to
+    // reach ordinary ground — the last stretch in is the cave's own work.
+    const aL = Math.max(Math.hypot(approach.x - M.x, approach.z - M.z), 5);
+    const aox = (approach.x - M.x) / aL, aoz = (approach.z - M.z) / aL;
+    const rampUp = Math.min(Math.max(approach.y - M.y, 0), aL * 0.25);
+    approach = { x: M.x + aox * aL, z: M.z + aoz * aL, y: M.y + rampUp };
+    // The entrance FLARES: an arch the size of the passage behind it is a
+    // hole you have to be told about, while a mouth half again as wide and
+    // half again as tall reads as a cave from across the valley — which is
+    // also what water does to an entrance over a few thousand years.
+    push(M.x + aox * (aL + 3.0), M.z + aoz * (aL + 3.0), M.y + rampUp + 0.5,
+      0.3, Math.max(CORR_H * 0.7, 2.2));
+    push(M.x + aox * aL * 0.55, M.z + aoz * aL * 0.55, M.y + rampUp * 0.55,
+      CORR_W * 1.65, CORR_H * 1.35);
+    push(M.x, M.z, M.y, CORR_W * 1.5, CORR_H * 1.45);
+
+    // where along the spine the chambers open out
+    const nCham = size === 'shelter' ? 1 : size === 'cave' ? 1 + (cr() < 0.5 ? 1 : 0) : 2;
+    const chamAt = [];
+    for (let i = 0; i < nCham; i++) {
+      chamAt.push(DEPTH * (nCham === 1 ? 0.82 : 0.46 + i * 0.42) + (cr() - 0.5) * 4);
+    }
+
+    let cx = M.x, cz = M.z, cf = M.y;
+    let dir = Math.atan2(M.inz, M.inx);
+    let s = 0;
+    const STEP = 4.0;
+    const MAXDROP = STEP * 0.26; // the floor never steps more than a walk can
+                                 // take back: a bigger drop is a one-way trip
+    const bendAmp = size === 'shelter' ? 0.10 : 0.30;
+    const FAN = [0, 0.30, -0.30, 0.62, -0.62, 1.00, -1.00];
+    let thin = 0;   // consecutive steps with too little rock overhead
+    let guard = 60;
+    while (s < DEPTH && guard-- > 0) {
+      s += STEP;
+      // The corridor snakes, but it never leaves itself without rock overhead.
+      // It holds its line while the hill allows, bears uphill when the cover
+      // thins, and buys the last of its headroom by diving — which is what
+      // water does, and what puts the roost properly in the dark.
+      const wob = (cr() - 0.5) * bendAmp;
+      let nf = cf - Math.min(STEP * (0.035 + cr() * 0.055), MAXDROP);
+      let bDir = null, bRoom = -Infinity;
+      for (let k = 0; k < FAN.length; k++) {
+        const d2 = dir + wob + FAN[k];
+        const px = cx + Math.cos(d2) * STEP, pz = cz + Math.sin(d2) * STEP;
+        if (Math.hypot(px, pz) > shoreRadius(Math.atan2(pz, px)) - 6) continue;
+        // The corridor bears UPHILL by design, and on a flank that means at
+        // the summit — where the crown and the switchback ladder both are.
+        if (Math.hypot(px - P.x, pz - P.z) < PEAK_KEEP) continue;
+        const room = islandHeight(px, pz) - nf;
+        if (k === 0 && room >= CORR_H + 3.0) { bDir = d2; bRoom = room; break; }
+        if (room > bRoom) { bRoom = room; bDir = d2; }
+      }
+      // every heading walked off the island or into the summit's keep-out:
+      // there is nowhere left to drive, and the corridor stops HERE. (Carrying
+      // on with the fallback heading is what once let a corridor bore straight
+      // through the crown while every candidate step was being rejected.)
+      if (bDir === null) break;
+      if (bRoom < CORR_H + 2.4) {
+        const dive = Math.max(Math.min(CORR_H + 3.0 - bRoom, MAXDROP - (cf - nf)), 0);
+        if (nf - dive < 2.6) break;       // the floor has come down to the sea
+        nf -= dive;
+        bRoom += dive;
+        // A thin step is not a failure. The first stretch in has thin rock
+        // over it BY DEFINITION — that is the entrance defile, open to the
+        // sky — so the walk keeps going while the hill is still thickening,
+        // and only gives up once it plainly is not.
+        if (bRoom < CORR_H + 2.4 && ++thin > 4) break;
+      } else thin = 0;
+      dir = bDir;
+      cf = nf;
+      cx += Math.cos(dir) * STEP;
+      cz += Math.sin(dir) * STEP;
+
+      // a chamber, when the spine reaches one of its marks
+      const ci = chamAt.findIndex((mk) => Math.abs(mk - s) < STEP * 0.5);
+      if (ci >= 0 && size !== 'shelter') {
+        const cover = islandHeight(cx, cz) - cf;
+        const rW = Math.min(
+          (size === 'cavern' ? 6.5 + cr() * 4.5 : 5.0 + cr() * 2.5),
+          Math.max(cover * 0.9, CORR_W + 1)
+        );
+        const rH = Math.max(
+          Math.min(CORR_H + 1.6 + cr() * (size === 'cavern' ? 4.2 : 2.0), cover - 2.2),
+          CORR_H * 0.92
+        );
+        push(cx, cz, cf, rW, rH);
+        chambers.push({ x: cx, z: cz, r: rW, floor: cf, arch: cf + rH, s, cover });
+        continue;
+      }
+      push(cx, cz, cf, CORR_W * (0.9 + cr() * 0.3), CORR_H * (0.92 + cr() * 0.2));
+    }
+
+    // the shelter's one chamber is the end of its own short corridor
+    if (!chambers.length) {
+      const last = st[st.length - 1];
+      const cover = islandHeight(last.x, last.z) - last.f;
+      last.w = Math.min(CORR_W + 1.6 + cr() * 1.4, Math.max(cover * 0.9, CORR_W + 1));
+      last.h = Math.max(Math.min(CORR_H + 1.0 + cr() * 1.2, cover - 2.0), CORR_H * 0.92);
+      chambers.push({
+        x: last.x, z: last.z, r: last.w, floor: last.f, arch: last.f + last.h,
+        s, cover,
+      });
+    }
+
+    // shut the far end: the arch narrows to nothing over the last few metres
+    {
+      const last = st[st.length - 1];
+      const bx = Math.cos(dir), bz = Math.sin(dir);
+      push(last.x + bx * 2.6, last.z + bz * 2.6, last.f - 0.1,
+        last.w * 0.45, Math.max(last.h * 0.55, 2.0));
+      push(last.x + bx * 4.4, last.z + bz * 4.4, last.f - 0.15, 0.3, 0.15);
+    }
+
+    // how much of this corridor ends up with real rock over it — the one test
+    // of a cave that matters, and the reason the shortlist exists
+    let roofed = 0;
+    for (let i = 1; i < st.length - 2; i++) {
+      const a = st[i], b = st[i + 1];
+      const L = Math.hypot(b.x - a.x, b.z - a.z);
+      const n = Math.max(Math.ceil(L / 2), 1);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+        const f = a.f + (b.f - a.f) * t, hh = a.h + (b.h - a.h) * t;
+        if (islandHeightRaw(x, z) > f + hh + 0.4) roofed += L / n;
+      }
+    }
+    return { st, chambers, approach, M, roofed, dir, landDrop };
+  }
+
+  // walk the shortlist until one of them is a cave; keep the deepest tried
+  // A cave has to be two things at once: roofed, and reachable. Score both,
+  // and stop at the first candidate that is plainly both.
+  const grade = (g) => Math.min(g.roofed, 40) - Math.max(g.landDrop - 2, 0) * 6;
+  let best = null;
+  for (const c of shortlist) {
+    const g = growSpine(c);
+    if (!best || grade(g) > grade(best)) best = g;
+    if (g.roofed >= (size === 'shelter' ? 9 : 14) && g.landDrop <= 3.5) break;
+  }
+  const { st, chambers, approach, M, dir } = best;
+
+  // ---- an aven, on the caverns only: a chimney out of the biggest chamber.
+  // It is nothing but a tall narrow dome stacked on that chamber — its arch
+  // simply reaches past the hill surface, and the shell opens where it does,
+  // so both the shaft's walls and its oculus come out of the same one rule as
+  // the mouth. It has to be its own dome rather than a station on the chain,
+  // because a chain is CONNECTED: a stub bolted onto the end of the spine
+  // would carve a swath through the rock in between.
+  let aven = null;
+  if (size === 'cavern') {
+    const big = chambers.reduce((a, b) => (b.cover < a.cover ? b : a));
+    const ax = big.x + (cr() - 0.5) * big.r * 0.5;
+    const az2 = big.z + (cr() - 0.5) * big.r * 0.5;
+    const rise = islandHeightRaw(ax, az2) - big.floor;
+    if (rise > 9 && rise < 44) {
+      const r = 4.4 + cr() * 1.8;
+      aven = {
+        x: ax, z: az2, r, f: big.floor,
+        h: rise + 3.6,          // reaches past the hill: the shell opens itself
+        s: big.s,               // as deep in the dark as its chamber
+        top: islandHeightRaw(ax, az2),
+      };
+    }
+  }
+
+  // ---- a still pool on the floor of one chamber, on the bigger caves ----
+  let pool = null;
+  if (size !== 'shelter' && cr() < 0.72) {
+    const c = chambers[chambers.length - 1];
+    const r = Math.min(c.r * (0.34 + cr() * 0.2), 3.6);
+    pool = {
+      x: c.x + (cr() - 0.5) * c.r * 0.4,
+      z: c.z + (cr() - 0.5) * c.r * 0.4,
+      r, depth: 0.62 + cr() * 0.30,
+    };
+  }
+
+  // ---- segment cache + the plan's bounding disc ----
+  let sAcc = 0;
+  for (let i = 0; i < st.length; i++) {
+    st[i].s = sAcc;
+    if (i < st.length - 1) {
+      const dx = st[i + 1].x - st[i].x, dz = st[i + 1].z - st[i].z;
+      st[i].len2 = Math.max(dx * dx + dz * dz, 1e-6);
+      sAcc += Math.hypot(dx, dz);
+    } else {
+      st[i].len2 = 1;
+    }
+  }
+  let cX = 0, cZ = 0;
+  for (const q of st) { cX += q.x; cZ += q.z; }
+  cX /= st.length; cZ /= st.length;
+  let rad = 0;
+  for (const q of st) rad = Math.max(rad, Math.hypot(q.x - cX, q.z - cZ) + q.w + CAVE_LIP);
+  if (aven) rad = Math.max(rad, Math.hypot(aven.x - cX, aven.z - cZ) + aven.r + CAVE_LIP);
+
+  // a hole in the sea cliff, or a hole in the mountain: cliffK answers for a
+  // BEARING, so the face band has to be checked too, or every inland site on
+  // a cliff arc's azimuth would call itself a sea cave
+  const azM = Math.atan2(M.z, M.x);
+  const ci = coastInfo(azM);
+  const seaCliff = ci.cliffK > 0.5
+    && shoreRadius(azM) - Math.hypot(M.x, M.z) < ci.riseW + 14;
+
+  // ---- where the colony hangs: the deepest chamber's ceiling ----
+  const roostCham = chambers[chambers.length - 1];
+  const roost = [];
+  for (let i = 0; i < 3; i++) {
+    const a = cr() * Math.PI * 2;
+    const rr = roostCham.r * (0.15 + cr() * 0.45);
+    roost.push({ x: roostCham.x + Math.cos(a) * rr, z: roostCham.z + Math.sin(a) * rr });
+  }
+
+  S.CAVE = {
+    size, st, chambers, aven, pool, roost,
+    depth: sAcc,
+    wall: seaCliff ? 'sea cliff' : 'mountain flank',
+    mouth: { x: M.x, z: M.z, y: M.y, inx: M.inx, inz: M.inz },
+    approach: { ...approach },
+    cx: cX, cz: cZ, rad, rad2: rad * rad,
+  };
+
+  // the roost anchors and the pool both want the FINISHED ground, so they are
+  // measured with the carve already in force
+  for (const rp of S.CAVE.roost) {
+    const room = caveRoom(rp.x, rp.z);
+    rp.y = room ? room.ceil - 0.18 : roostCham.arch - 0.18;
+    rp.floor = room ? room.floor : roostCham.floor;
+  }
+  if (S.CAVE.pool) {
+    // the surface sits just under the dry floor around it, so the bank is
+    // bank and the dish holds real depth (the carve lands the floor on the
+    // analytic value, roughness and all, so this is exact)
+    const p = S.CAVE.pool;
+    caveAt(p.x, p.z);
+    p.level = _cvFdry - 0.05;
+  }
+}
+
 // Freshwater ponds in the island's interior valleys: each one a dish scooped
 // out of a low hollow, ringed by a low berm. The hunt samples the whole
 // interior and keeps the lowest qualifying spot — never a mountain flank,
@@ -688,6 +1570,9 @@ function reseedLagoons(seed) {
       const inland = shoreRadius(Math.atan2(z, x)) - Math.hypot(x, z);
       if (inland < rOuter + 10) continue;
       if (S.LAGOONS.some((P) => Math.hypot(x - P.x, z - P.z) < P.rOuter + rOuter + 7)) continue;
+      // never scoop a basin out of the cave's pit (its floor is the lowest
+      // ground for a long way, so the hunt would head straight for it)
+      if (S.CAVE && Math.hypot(x - S.CAVE.cx, z - S.CAVE.cz) < S.CAVE.rad + rOuter + 8) continue;
       let nearPeak = false;
       for (const P of S.PEAKS) {
         if (Math.hypot(x - P.x, z - P.z) < Math.max(P.rx, P.rz) * 1.05) { nearPeak = true; break; }
@@ -767,6 +1652,10 @@ export function waterLevelAt(x, z) {
     if (Math.hypot(x - L.x, z - L.z) > L.rOuter) continue;
     level = Math.max(level, L.level);
   }
+  const C = S.CAVE;
+  if (C && C.pool && Math.hypot(x - C.pool.x, z - C.pool.z) < C.pool.r) {
+    level = Math.max(level, C.pool.level);
+  }
   return level;
 }
 
@@ -802,8 +1691,15 @@ function interiorField(x, z) {
   return h;
 }
 
-// World-space terrain height (y) at (x, z). Water level is y = 0.
+// World-space terrain height (y) at (x, z). Water level is y = 0. This is the
+// ground the whole island is built on, cave floor included: islandHeightRaw
+// is the same field with the cave carve left out, which is what the shell
+// cave.js hangs over the pit needs for its top surface.
 export function islandHeight(x, z) {
+  return caveCarve(x, z, islandHeightRaw(x, z));
+}
+
+export function islandHeightRaw(x, z) {
   const noise = S.noise;
   const r = Math.hypot(x, z);
   const theta = Math.atan2(z, x);
@@ -931,15 +1827,27 @@ export function islandHeight(x, z) {
 // cell split a→c→b / b→c→d, i.e. along the anti-diagonal. Coarse offshore
 // chunks use a 6m pitch, but nothing that needs this is ever out there.
 export function terrainHeight(x, z) {
+  return drawnHeight(x, z, islandHeight);
+}
+
+// The same drawn surface for the UN-carved field. The cave shell's top sheet
+// is built on this, not on islandHeightRaw: it puts the shell exactly in the
+// plane of the terrain triangles it has to meet, so the seam around the cave
+// closes to the last bit no matter what lattice the shell itself uses.
+export function terrainHeightRaw(x, z) {
+  return drawnHeight(x, z, islandHeightRaw);
+}
+
+function drawnHeight(x, z, hf) {
   const pitch = CHUNK / 32; // local: CHUNK is declared further down the file
   const x0 = Math.floor(x / pitch) * pitch;
   const z0 = Math.floor(z / pitch) * pitch;
   const u = (x - x0) / pitch, v = (z - z0) / pitch;
-  const hA = islandHeight(x0, z0);
-  const hB = islandHeight(x0 + pitch, z0);
-  const hC = islandHeight(x0, z0 + pitch);
+  const hA = hf(x0, z0);
+  const hB = hf(x0 + pitch, z0);
+  const hC = hf(x0, z0 + pitch);
   if (u + v <= 1) return hA + u * (hB - hA) + v * (hC - hA);
-  const hD = islandHeight(x0 + pitch, z0 + pitch);
+  const hD = hf(x0 + pitch, z0 + pitch);
   return hD + (1 - u) * (hC - hD) + (1 - v) * (hB - hD);
 }
 
@@ -988,15 +1896,20 @@ function classifyWeights(x, z, h, slopeY, out) {
   const dc = Math.hypot(x - S.CAY_POS.x, z - S.CAY_POS.z);
   if (dc < 26) sand = Math.max(sand, 1 - sstep(14, 24, dc));
 
+  // the cave: bare rock, floor to brow. The shell cave.js draws over the pit
+  // samples this very mask for its top surface, so the outcrop above the cave
+  // and the hill around it are one continuous piece of ground.
+  const caveW = caveAt(x, z) ? _cvK : 0;
+
   // the dirt ribbon paints the walkable bench, not its cut walls
-  const trail = trailMask(x, z) * (1 - sstep(0.35, 0.55, 1 - slopeY));
+  const trail = trailMask(x, z) * (1 - sstep(0.35, 0.55, 1 - slopeY)) * (1 - caveW);
   const steep = sstep(0.13, 0.34, 1 - slopeY);                 // rock from ~30°
   // the cliff-face band goes full rock only where the ground actually
   // tilts — the flat headland shelf keeps a heathy mix
   const face = cK * sstep(2, 8, t) * (1 - sstep(_cW + 20, _cW + 60, t))
     * (0.4 + 0.6 * sstep(0.05, 0.18, 1 - slopeY));
   const alt = sstep(26, 34, h) * (0.55 + 0.45 * sstep(0.04, 0.15, 1 - slopeY));
-  const rock = Math.min(Math.max(steep, Math.max(face, alt)), 1) * (1 - trail);
+  const rock = Math.min(Math.max(Math.max(steep, Math.max(face, alt)), caveW), 1) * (1 - trail);
 
   const forest = sstep(38, 58, t)
     * sstep(3.0, 5.0, h) * (1 - sstep(22, 28, h))
@@ -1117,6 +2030,8 @@ const CHUNK = 48;
 function chunkGeometry(x0, z0, segs, skirt) {
   const pitch = CHUNK / segs;
   const n = segs + 1;
+  // the cave's hole: only the few chunks it reaches pay for the test
+  const hole = caveNearBox(x0 - pitch, z0 - pitch, x0 + CHUNK + pitch, z0 + CHUNK + pitch);
   // sample a lattice one ring wider than the chunk for seam-exact normals
   const ln = segs + 3;
   const lat = new Float32Array(ln * ln);
@@ -1161,6 +2076,14 @@ function chunkGeometry(x0, z0, segs, skirt) {
   for (let j = 0; j < segs; j++) {
     for (let i = 0; i < segs; i++) {
       const a = j * n + i, b = a + 1, c = a + n, dd = c + 1;
+      if (hole) {
+        // a cell with ANY corner inside the cave's carve is left out: the hole
+        // is generous by up to a cell, and the shell's lap is wider than that
+        const px0 = x0 + i * pitch, pz0 = z0 + j * pitch;
+        if (caveSkipsTerrain(px0, pz0) || caveSkipsTerrain(px0 + pitch, pz0)
+          || caveSkipsTerrain(px0, pz0 + pitch)
+          || caveSkipsTerrain(px0 + pitch, pz0 + pitch)) continue;
+      }
       // wound to face +Y
       idx[ic++] = a; idx[ic++] = c; idx[ic++] = b;
       idx[ic++] = b; idx[ic++] = c; idx[ic++] = dd;
@@ -1206,7 +2129,9 @@ function chunkGeometry(x0, z0, segs, skirt) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  // the cave's hole leaves the tail of the index buffer unwritten; a chunk that
+  // skipped nothing hands over the whole array, as it always did
+  geo.setIndex(new THREE.BufferAttribute(ic === idx.length ? idx : idx.subarray(0, ic), 1));
   geo.computeBoundingSphere();
   return geo;
 }

@@ -28,6 +28,8 @@ import { buildShark } from '../creatures/shark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
+import { buildOlmMesh } from '../creatures/olm.js';
+import { buildCricketMesh } from '../creatures/cricket.js';
 import { silversideAsset } from '../creatures/shorefish.js';
 import { flyingFishAsset, flightAttribute } from '../creatures/flyingfish.js';
 import { nutMesh } from '../world/coconuts.js';
@@ -559,7 +561,7 @@ export const CREATURES = [
     },
   },
   {
-    id: 'bat', label: 'dusk bat', section: 'interior', env: 'beach',
+    id: 'bat', label: 'dusk bat', section: 'cave', env: 'beach',
     build(rand) {
       const N = 5; // a handful, so the burst reads as a stream
       const { geo, mat, folds, foldAttr } = buildBatWings(N, rand);
@@ -670,6 +672,114 @@ export const CREATURES = [
           }
           foldAttr.needsUpdate = true;
           inst.instanceMatrix.needsUpdate = true;
+        },
+      };
+    },
+  },
+
+  {
+    id: 'olm', label: 'blind olm', section: 'cave', env: 'water',
+    build(rand) {
+      const parts = buildOlmMesh(rand);
+      const g = parts.group;
+      g.scale.setScalar(4.5); // it is 20cm long: the bench shows it life-size × 4.5
+      g.position.y = 1.05;
+      const state = { anim: 'hold' };
+      return {
+        object: g,
+        anims: [
+          { id: 'hold', label: 'holding station' },
+          { id: 'scull', label: 'sculling' },
+          { id: 'flare', label: 'flaring its gills' },
+        ],
+        state,
+        tick(t) {
+          const sculling = state.anim === 'scull';
+          // the whole animal is the tail: everything it does, it does with that
+          parts.body.rotation.y = Math.sin(t * (sculling ? 5.5 : 1.5))
+            * (sculling ? 0.55 : 0.07);
+          g.rotation.z = Math.sin(t * (sculling ? 5.5 : 1.5) + 0.6)
+            * (sculling ? 0.16 : 0.03);
+          g.position.y = 1.05 + Math.sin(t * 0.6) * 0.03;
+          g.rotation.y = sculling ? (t * 0.35) % (Math.PI * 2) : Math.sin(t * 0.2) * 0.5;
+          // the gills are how it breathes, so they never stop entirely
+          const flare = state.anim === 'flare'
+            ? 0.5 + 0.5 * Math.sin(t * 1.6)
+            : 0.5 + 0.5 * Math.sin(t * 0.42);
+          parts.ruff.scale.setScalar(0.88 + flare * (state.anim === 'flare' ? 0.4 : 0.2));
+        },
+      };
+    },
+  },
+  {
+    id: 'cricket', label: 'cave cricket', section: 'cave', env: 'beach',
+    build(rand) {
+      const N = 6; // a few, because they are never alone on a wall
+      const { geo, mat } = buildCricketMesh(N, rand);
+      const inst = new THREE.InstancedMesh(geo, mat, N);
+      inst.frustumCulled = false;
+      const SC = 22; // 2.6cm of cricket, shown at something you can look at
+      const bugs = [];
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2 + rand() * 0.6;
+        bugs.push({
+          hx: Math.cos(a) * (0.4 + rand() * 0.5),
+          hz: Math.sin(a) * (0.4 + rand() * 0.5),
+          x: 0, z: 0, y: 0, yaw: rand() * Math.PI * 2,
+          ph: rand() * Math.PI * 2, hop: 0, hx2: 0, hz2: 0,
+          wait: rand() * 2,
+        });
+      }
+      const state = { anim: 'perch' };
+      const place = () => {
+        for (let i = 0; i < N; i++) {
+          const b = bugs[i];
+          _e.set(0, b.yaw, 0);
+          _q.setFromEuler(_e);
+          _v.set(b.hx + b.x, 0.9 + b.y, b.hz + b.z);
+          _s.setScalar(SC);
+          _m.compose(_v, _q, _s);
+          inst.setMatrixAt(i, _m);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+      };
+      place();
+      return {
+        object: inst,
+        anims: [
+          { id: 'perch', label: 'perched' },
+          { id: 'scatter', label: 'scattering' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim === 'scatter') {
+            for (const b of bugs) {
+              if (b.hop > 0) {
+                b.hop -= dt;
+                b.x += b.hx2 * dt; b.z += b.hz2 * dt;
+                b.y = Math.sin((1 - Math.max(b.hop, 0) / 0.42) * Math.PI) * 0.55;
+                if (b.hop <= 0) { b.y = 0; b.wait = 0.5 + Math.random() * 1.4; }
+              } else if ((b.wait -= dt) <= 0) {
+                // back toward its own patch of wall, then off again
+                const home = Math.hypot(b.x, b.z) > 1.6;
+                const a = home ? Math.atan2(-b.z, -b.x) : Math.random() * Math.PI * 2;
+                const sp = 1.4 + Math.random() * 1.6;
+                b.hx2 = Math.cos(a) * sp; b.hz2 = Math.sin(a) * sp;
+                b.yaw = Math.atan2(b.hx2, b.hz2);
+                b.hop = 0.42;
+              }
+            }
+          } else {
+            for (const b of bugs) {
+              b.x += (0 - b.x) * Math.min(dt * 2, 1);
+              b.z += (0 - b.z) * Math.min(dt * 2, 1);
+              b.y += (0 - b.y) * Math.min(dt * 3, 1);
+              // perched is not still: the antennae sweep (in the shader) and
+              // the whole animal rocks a little on its legs
+              b.yaw += Math.sin(t * 0.7 + b.ph) * dt * 0.5;
+            }
+          }
+          place();
         },
       };
     },

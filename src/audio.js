@@ -343,6 +343,151 @@ export class OceanAudio {
     }
   }
 
+  // A whole roost going off at once: not a chitter but a ROAR of wings, dozens
+  // of leathery beats an inch apart, dry and close and rushing. Built as
+  // filtered noise gated by a fast tremolo at wingbeat rate (the beats are what
+  // make it wings rather than wind), with a breath of higher air over the top.
+  // Called in short overlapping bursts while the panic lasts, so it swells and
+  // thins with how much of the colony is actually up.
+  wingStorm(x, z, k = 1) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 70) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.16 * Math.min(k, 1) / (1 + dist * 0.05);
+    if (amp < 0.0015) return;
+    const dur = 0.42;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    src.playbackRate.value = 0.85 + Math.random() * 0.3;
+
+    // the body of it: a broad mid band, since a wing is a big soft thing
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 700 + Math.random() * 400;
+    bp.Q.value = 0.7;
+
+    // the beats. ~9Hz is a small bat's wingbeat; the colony is not in step, so
+    // the tremolo is deliberately shallow and the bursts overlap into a churn.
+    const trem = ctx.createGain();
+    trem.gain.value = 1;
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sawtooth';
+    lfo.frequency.value = 8 + Math.random() * 5;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.42;
+    lfo.connect(lfoGain).connect(trem.gain);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(amp, now + 0.06);
+    env.gain.linearRampToValueAtTime(0.0001, now + dur);
+
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    src.connect(bp).connect(trem).connect(env).connect(out);
+    out.connect(this.fx);
+
+    // and the thin high hiss of air off the membranes
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 3200;
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(0.0001, now);
+    hg.gain.linearRampToValueAtTime(amp * 0.35, now + 0.08);
+    hg.gain.linearRampToValueAtTime(0.0001, now + dur);
+    src.connect(hp).connect(hg).connect(out);
+
+    lfo.start(now);
+    src.start(now);
+    src.stop(now + dur + 0.05);
+    lfo.stop(now + dur + 0.05);
+  }
+
+  // One drip finding the pool, thirty metres inside a hill: a short wet plink
+  // with the ring of the chamber behind it. The pitch is the drop's size and
+  // the ring's length is the cave's, so a big cavern plinks lower and longer.
+  drip(x, z, size = 0.5, room = 0.5) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 26) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.09 / (1 + dist * 0.22);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+
+    // the plink: a sine whose pitch RISES, which is what a drop into standing
+    // water does (the bubble it traps shrinks as it collapses)
+    const f0 = 1500 - size * 700;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f0, now);
+    o.frequency.exponentialRampToValueAtTime(f0 * 1.9, now + 0.055);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(amp, now + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+    o.connect(g).connect(out);
+    o.start(now);
+    o.stop(now + 0.16);
+
+    // the chamber answering: two soft delayed copies, quieter and duller
+    for (let i = 1; i <= 2; i++) {
+      const at = now + (0.09 + room * 0.16) * i;
+      const e = ctx.createOscillator();
+      e.type = 'sine';
+      e.frequency.setValueAtTime(f0 * 0.94, at);
+      e.frequency.exponentialRampToValueAtTime(f0 * 1.6, at + 0.06);
+      const eg = ctx.createGain();
+      eg.gain.setValueAtTime(0.0001, at);
+      eg.gain.exponentialRampToValueAtTime(amp * (0.3 / i), at + 0.006);
+      eg.gain.exponentialRampToValueAtTime(0.0001, at + 0.15);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2400;
+      e.connect(eg).connect(lp).connect(out);
+      e.start(at);
+      e.stop(at + 0.2);
+    }
+  }
+
+  // A cave cricket, somewhere on the wall behind you: a dry rasping tick, two
+  // or three of them, and nothing else for a while.
+  cricket(x, z) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 18) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.045 / (1 + dist * 0.3);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const at = now + i * (0.055 + Math.random() * 0.03);
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.playbackRate.value = 1.4 + Math.random() * 0.5;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 5200 + Math.random() * 2600;
+      bp.Q.value = 6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(amp, at + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.022);
+      src.connect(bp).connect(g).connect(out);
+      src.start(at);
+      src.stop(at + 0.05);
+    }
+  }
+
   // A parrot's squawk out of the canopy: one to three rasping syllables,
   // each a tone tearing downward with a hard tremolo buzzing through it (the
   // rasp is what makes a macaw a macaw) over a breathy attack. Positional,

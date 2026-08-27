@@ -32,6 +32,7 @@ import {
   castleRecipe, castleGeometry, castleMaterial, castleDamp,
 } from '../world/sandcastle.js';
 import { pondGeometry, pondMaterial } from '../world/pond.js';
+import { caveSpecimens } from '../world/cave.js';
 import {
   reefGeometry, reefMaterial, clamAssets, clamRig,
   FAN_TINTS, SPONGE_TINTS, STAR_TINTS, ANEM_TINTS,
@@ -750,6 +751,59 @@ export const PROPS = [
           mantle.scale.z = 0.55 * Math.max(state.open * 1.6, 0.05);
           mantle.visible = state.open > 0.1;
         },
+      };
+    },
+  },
+
+  // ---------------------------------------------------------------- the cave
+  {
+    id: 'dripstone', label: 'dripstone & flowstone', section: 'cavescape', env: 'beach',
+    build(rand) {
+      // The cave dresses itself off its own geometry, so the bench borrows a
+      // real cave to build from: regrow islands until one grows a chamber with
+      // headroom, then lift a specimen out of it onto the studio floor.
+      const spec = caveSpecimens(rand, reseedWorld, 'dripstone');
+      const state = { anim: 'lit' };
+      return {
+        object: spec.group,
+        anims: [
+          { id: 'lit', label: 'at the arch' },
+          { id: 'dark', label: 'deep in' },
+        ],
+        state,
+        tick() { spec.setDark(state.anim === 'dark' ? 1 : 0); },
+      };
+    },
+  },
+  {
+    id: 'glowworms', label: 'glowworm colony', section: 'cavescape', env: 'beach',
+    build(rand) {
+      const spec = caveSpecimens(rand, reseedWorld, 'glowworms');
+      const state = { anim: 'lit' };
+      return {
+        object: spec.group,
+        anims: [
+          { id: 'lit', label: 'lit up' },
+          { id: 'doused', label: 'doused' },
+        ],
+        state,
+        tick(t, dt) { spec.tick(t, dt, state.anim === 'doused' ? 0 : 1); },
+      };
+    },
+  },
+  {
+    id: 'cavepool', label: 'cave pool', section: 'cavescape', env: 'beach',
+    build(rand) {
+      const spec = caveSpecimens(rand, reseedWorld, 'pool');
+      const state = { anim: 'still' };
+      return {
+        object: spec.group,
+        anims: [
+          { id: 'still', label: 'still' },
+          { id: 'drip', label: 'a drip lands' },
+        ],
+        state,
+        tick(t, dt) { spec.tick(t, dt, state.anim === 'drip' ? 1 : 0); },
       };
     },
   },
