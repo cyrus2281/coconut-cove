@@ -12,7 +12,7 @@ import { mulberry32 } from '../core/rng.js';
 import { getSeed, subSeed, subSeedOf, DEFAULT_SEED } from '../core/seed.js';
 import { uniforms, DAY_CYCLE_SECONDS } from '../core/env.js';
 import {
-  islandHeight, islandNormal, shoreRadius, waterLevelAt, beachAz,
+  islandHeight, islandNormalInto, shoreRadius, waterLevelAt, beachAz,
   peaks, lagoonsInfo, cayCenter, coastArcs, primaryGap, shoreRange,
   peekIslandShape,
 } from './island.js';
@@ -627,7 +627,7 @@ export function buildBottles(player) {
       const g2 = islandHeight(p.x, p.z);
       if (p.y - b.R <= g2) {
         p.y = g2 + b.R;
-        _n.copy(islandNormal(p.x, p.z, 0.3));
+        islandNormalInto(p.x, p.z, _n, 0.3);
         const vn = b.vel.dot(_n);
         b.vel.addScaledVector(_n, -vn);
         if (water > g2 && (swx || swz)) {

@@ -68,6 +68,7 @@ export function buildGeckos(player) {
     gait: 0,
     speed: 0,
     look: 0,       // how far the head is craned back over its shoulder
+    placedLook: -1, // the look place() last posed with (-1 forces the first)
     flat: 1,       // 1 pressed to the rock, 0 up on its legs
     heading: 0,    // sign of the way it last ran round the rock
   };
@@ -204,7 +205,14 @@ export function buildGeckos(player) {
     // how fast it is actually travelling over the stone, for the gait
     g.speed = Math.hypot(stepT * rock.size * Math.sin(Math.max(g.phi, 0.1)), stepP * rock.size) / Math.max(dt, 1e-4);
 
-    place();
+    // place() costs two raycasts against the boulder's triangles; a gecko
+    // that has not moved and is not mid-peek would land in the same pose,
+    // so the last one stands
+    if (Math.abs(stepT) > 1e-5 || Math.abs(stepP) > 1e-5
+      || Math.abs(g.look - g.placedLook) > 1e-4) {
+      place();
+      g.placedLook = g.look;
+    }
 
     // ---- pose
     const running = g.speed > 0.05;

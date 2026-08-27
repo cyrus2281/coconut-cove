@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
-import { islandNormal, shoreRadius, terrainHeight } from './island.js';
+import { islandNormal, islandNormalInto, shoreRadius, terrainHeight } from './island.js';
 import { SUNSET_TOD } from './sky.js';
 import { buildHatchlingAsset } from '../creatures/turtle.js';
 
@@ -41,6 +41,7 @@ const TRACK_STEP = 0.62;   // metres between stitches
 // a crawling hatchling looks like. It is measured against terrainHeight(), not
 // islandHeight() — on the smooth field the triangles swallow them whole.
 const RIDE = 0.016;
+const _steerN = new THREE.Vector3(); // per-steer normal scratch
 
 // the slumped sand over the chamber: a lit-looking bowl painted into a decal
 function dimpleTexture() {
@@ -300,7 +301,7 @@ export function buildHatchlings(footprints, birds, sky) {
     b.steerT -= dt;
     if (b.steerT > 0) return;
     b.steerT = 0.35 + rand() * 0.25;
-    const n = islandNormal(b.x, b.z, 0.8);
+    const n = islandNormalInto(b.x, b.z, _steerN, 0.8);
     b.nx = n.x; b.ny = n.y; b.nz = n.z; // the shell sits on the sand it is on
     // the normal is (-dh/dx, 1, -dh/dz), so its xz *is* the downhill bearing
     let dx = n.x, dz = n.z;

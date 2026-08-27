@@ -17,11 +17,12 @@ import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import {
-  islandHeight, islandNormal, lagoonFreeboard, trailQuery,
+  islandHeight, islandNormal, islandNormalInto, lagoonFreeboard, trailQuery,
 } from './island.js';
 import { nutMesh } from './coconuts.js';
 import { buildCoconutCrab as buildCoconutCrabMesh } from '../creatures/coconutcrab.js';
 
+const _stepN = new THREE.Vector3(); // roam-check normal scratch
 const PATROL = 7.5;   // how far from the den it will wander
 const REACH = 18;     // how far it will walk to a nut worth turning
 const NUT_GAP = 0.30; // where it plants itself relative to the nut it works
@@ -253,7 +254,7 @@ export function buildCoconutCrabs(player, coconuts, forest) {
       const nz = c.pos.y + c.dir.y * c.speed * dt;
       const nh = islandHeight(nx, nz);
       const ok = nh > uniforms.uTide.value + 0.3
-        && islandNormal(nx, nz).y > 0.7
+        && islandNormalInto(nx, nz, _stepN).y > 0.7
         && lagoonFreeboard(nx, nz) > 0.3;
       if (ok) {
         c.pos.set(nx, nz);

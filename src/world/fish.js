@@ -64,12 +64,16 @@ export function buildFish(player) {
       azC: def.az,
       r: shoreRadius(def.az) + 14,
       wanderPh: rand() * 10,
+      skip: 0,  // dt banked while the school is asleep beyond earshot
+      tick: 0,
     };
   });
 
-  function update(t, dt) {
+  // one school's full step, factored out so the gate below can hand it the
+  // banked dt in one go — the body itself is unchanged
+  function stepSchool(s, t, dt) {
     const tide = uniforms.uTide.value;
-    for (const s of schools) {
+    {
       // anchor drifts along the coast and breathes with it
       s.azC += Math.sin(t * 0.021 + s.wanderPh) * 0.011 * dt;
       const ax0 = Math.cos(s.azC), az0 = Math.sin(s.azC);
@@ -150,6 +154,26 @@ export function buildFish(player) {
         s.inst.setMatrixAt(i, m);
       }
       s.inst.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  function update(t, dt) {
+    // A school of finger-length silversides is invisible past ~80m of haze:
+    // asleep out there, quarter-rate with banked dt in the middle distance,
+    // full rate near a wading player. The update draws no seeded randoms, so
+    // gating shifts only the far-off choreography's timing, never the island.
+    for (const s of schools) {
+      const ax0 = Math.cos(s.azC), az0 = Math.sin(s.azC);
+      const dx = ax0 * s.r - player.pos.x, dz = az0 * s.r - player.pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > 6400) { s.skip = Math.min(s.skip + dt, 2); continue; }
+      if (d2 > 900 && (s.tick = (s.tick + 1) & 3) !== 0) {
+        s.skip = Math.min(s.skip + dt, 2);
+        continue;
+      }
+      const step = dt + s.skip;
+      s.skip = 0;
+      stepSchool(s, t, step);
     }
   }
 

@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
-import { islandHeight, islandNormal, shoreRadius, isSandyShore } from './island.js';
+import { islandHeight, islandNormalInto, shoreRadius, isSandyShore } from './island.js';
 import { buildTurtleMesh } from '../creatures/turtle.js';
 
 // sand kicked by the rear flippers while digging
@@ -281,7 +281,7 @@ export function buildTurtle(player, footprints, hatchery, tag = '') {
     g.position.copy(T.pos);
     g.position.y += T.crawlK * 0.028;
     const onLand = crawling || T.state === 'dig' || T.state === 'rest';
-    if (onLand) _n.copy(islandNormal(T.pos.x, T.pos.z, 0.6));
+    if (onLand) islandNormalInto(T.pos.x, T.pos.z, _n, 0.6);
     else _n.set(0, 1, 0);
     _yawQ.setFromAxisAngle(_up, -T.heading); // model nose = +x
     _pq.setFromAxisAngle(_nose, (T.crawlK - 0.5) * (crawling ? 0.055 : 0));

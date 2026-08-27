@@ -77,13 +77,19 @@ export function promptRow(id, { bottom, bottomTouch } = ROW_ONE) {
     }
     row.appendChild(el);
     let shown = '';
+    let visNow = null; // dirty-flag the style writes: callers set/hide every frame
+    const setVis = (v) => {
+      if (v === visNow) return;
+      visNow = v;
+      el.style.opacity = v ? 0.9 : 0;
+      el.style.pointerEvents = v ? 'auto' : 'none';
+    };
     return {
       set(text, visible) {
         if (text !== shown) { shown = text; el.textContent = text; }
-        el.style.opacity = visible ? 0.9 : 0;
-        el.style.pointerEvents = visible ? 'auto' : 'none';
+        setVis(!!visible);
       },
-      hide() { el.style.opacity = 0; el.style.pointerEvents = 'none'; },
+      hide() { setVis(false); },
     };
   }
 
@@ -106,8 +112,11 @@ export function promptRow(id, { bottom, bottomTouch } = ROW_ONE) {
   };
 }
 
-// true while the on-screen thumb controls are up
+// true while the on-screen thumb controls are up. Four systems ask every
+// frame, so the root is looked up once and kept (it is created once and
+// never replaced; until it exists the lookup simply retries).
+let _touchRoot = null;
 export function onTouchUI() {
-  const root = document.getElementById('touchui');
-  return !!root && !root.classList.contains('hidden');
+  if (!_touchRoot) _touchRoot = document.getElementById('touchui');
+  return !!_touchRoot && !_touchRoot.classList.contains('hidden');
 }

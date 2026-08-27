@@ -944,9 +944,16 @@ export function terrainHeight(x, z) {
 }
 
 export function islandNormal(x, z, eps = 0.35) {
+  return islandNormalInto(x, z, new THREE.Vector3(), eps);
+}
+
+// The same normal into a caller-owned vector: the per-frame callers (nuts,
+// prints, the stranded bottle, the nesting turtle) were allocating a fresh
+// Vector3 apiece every frame through the one above.
+export function islandNormalInto(x, z, out, eps = 0.35) {
   const hx = islandHeight(x + eps, z) - islandHeight(x - eps, z);
   const hz = islandHeight(x, z + eps) - islandHeight(x, z - eps);
-  return new THREE.Vector3(-hx / (2 * eps), 1, -hz / (2 * eps)).normalize();
+  return out.set(-hx / (2 * eps), 1, -hz / (2 * eps)).normalize();
 }
 
 // Allocation-free normal.y — the gate hot placement loops and the player's

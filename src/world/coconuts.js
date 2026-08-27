@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
-import { islandHeight, islandNormal, shoreRadius, waterLevelAt } from './island.js';
+import { islandHeight, islandNormalInto, shoreRadius, waterLevelAt } from './island.js';
 import { runupNow, runupVel } from './swash.js';
 import { huskTexture } from '../core/textures.js';
 
@@ -74,6 +74,21 @@ export function buildCoconuts(player, trees, audio) {
       const m = nut.mesh;
       const p = m.position;
       nut.cooldown -= dt;
+
+      // ---- at rest: a settled nut costs nothing until something reaches it.
+      // Twelve motionless nuts were running full ground/normal physics (~72
+      // terrain queries a frame). Asleep, a nut only watches for the two
+      // things that can move it: the player's boot inside kicking range, and
+      // the swash sheet climbing high enough to touch it (a rising tide drops
+      // rel below the runup and wakes it the same way).
+      if (nut.rest) {
+        const rdx = p.x - player.pos.x, rdz = p.z - player.pos.z;
+        if (rdx * rdx + rdz * rdz > 0.36) {
+          const az0 = Math.atan2(p.z, p.x);
+          if (nut.restG - tide >= runupNow(az0, t)) continue;
+        }
+        nut.rest = false;
+      }
 
       // ---- the kick: walk into a nut and it flies ----
       const pdx = p.x - player.pos.x, pdz = p.z - player.pos.z;
@@ -147,7 +162,7 @@ export function buildCoconuts(player, trees, audio) {
       const g2 = islandHeight(p.x, p.z);
       if (p.y - nut.r * 0.8 <= g2) {
         p.y = g2 + nut.r * 0.8;
-        _n.copy(islandNormal(p.x, p.z, 0.3));
+        islandNormalInto(p.x, p.z, _n, 0.3);
         const vn = nut.vel.dot(_n);
         if (vn < -0.9) {
           // bounce, losing most of it to the sand
@@ -167,7 +182,11 @@ export function buildCoconuts(player, trees, audio) {
           const drag = Math.max(1 - dt * wetDrag, 0);
           nut.vel.x *= drag;
           nut.vel.z *= drag;
-          if (nut.vel.lengthSq() < 0.006) nut.vel.set(0, 0, 0);
+          if (nut.vel.lengthSq() < 0.006) {
+            nut.vel.set(0, 0, 0);
+            nut.rest = true;      // settled: sleep until kicked or reached by the sea
+            nut.restG = g2;
+          }
         }
       }
 

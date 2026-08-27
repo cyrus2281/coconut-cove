@@ -160,7 +160,7 @@ function worldPhases(w) {
     { label: 'kindling the fires', weight: 0.03, run() {
       // after scatter and the palms: one fire camps beside the cairn, the
       // other on the beach, and it wants to know where the trunks are
-      w.campfire = buildCampfire(w.palms.trees);
+      w.campfire = buildCampfire(w.palms.trees, player);
       scene.add(w.campfire.group);
       audio.attachFires(w.campfire.fires);
       w.fireflies = buildFireflies(player);
@@ -593,7 +593,9 @@ function surveyThisIsland() {
 let summitReached = false;
 function checkSummit() {
   if (summitReached || !player.enabled) return;
-  const s = summitPos();
+  // the summit is fixed for the life of an island; asking every frame
+  // allocated a fresh answer each time
+  const s = world._summit || (world._summit = summitPos());
   if (Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 14 && player.pos.y > s.h - 2.5) {
     summitReached = true;
   }

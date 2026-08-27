@@ -22,6 +22,7 @@ export class OceanAudio {
     this.player = null;
     this.crowns = [];
     this.fires = [];
+    this._ctlT = -1e9; // last control-rate update (see update())
   }
 
   attachWorld(player, crowns) {
@@ -156,6 +157,14 @@ export class OceanAudio {
 
   update(t) {
     if (!this.master) return;
+    // Every write below is a setTargetAtTime ramp smoothed over 0.12-0.5s;
+    // sixty control writes a second cannot resolve through that. ~12Hz is
+    // audibly identical and drops ~1500 automation events a second (and the
+    // nearest-palm scan and terrain query that ride along) to a couple
+    // hundred. The one-shots (splash, gull, thock…) are separate methods
+    // and stay instant.
+    if (t - this._ctlT < 0.083) return;
+    this._ctlT = t;
     const now = this.ctx.currentTime;
     const p = this.player;
     const storm = uniforms.uStorm.value;

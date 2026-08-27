@@ -240,6 +240,7 @@ function makeBaitBall(lib, rand, sharkPos) {
     const cx = hx + Math.sin(t * 0.05) * 2.5;
     const cz = hz + Math.cos(t * 0.043) * 2.5;
     const breathe = 1 + 0.16 * Math.sin(t * 0.45);
+    const shark = sharkPos();
     for (let i = 0; i < fish.length; i++) {
       const f = fish[i];
       f.th += f.sp * dt;
@@ -248,8 +249,10 @@ function makeBaitBall(lib, rand, sharkPos) {
       let z = cz + Math.sin(f.th) * r;
       let y = cy + Math.sin(f.th * 2 + f.yph) * r * 0.28 + f.tilt * Math.cos(f.th) * r;
 
-      // part around intruders (the diver, or a shark barreling through)
-      for (const ip of [player.pos, sharkPos()]) {
+      // part around intruders (the diver, or a shark barreling through) —
+      // the shark's spot is the same object for all 130 fish, read once above
+      for (let ii = 0; ii < 2; ii++) {
+        const ip = ii === 0 ? player.pos : shark;
         if (!ip) continue;
         const dx = x - ip.x, dy = y - ip.y, dz = z - ip.z;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -763,6 +766,18 @@ export function buildSealife(player, reef) {
     { sp: 'angelfish', count: 2, spread: 2.6, hover: [0.2, 0.55], speed: [0.2, 0.35], fleeR: 5 },
     { sp: 'parrotfish', count: 2, spread: 3.4, hover: [0.1, 0.35], speed: [0.25, 0.45], fleeR: 5 },
   ];
+  // Reef schools and the bait ball live at fixed anchors a diver has to swim
+  // out to. Past ~90m they are invisible (fish of centimetres, underwater
+  // haze), so they sleep, banking the skipped time; between 26m and 90m they
+  // step every 4th frame with the banked dt so aggregate motion is identical
+  // when you arrive. Their update bodies draw no seeded randoms, so a given
+  // island's layout is untouched — only the far-off choreography's timing.
+  const gate = (sys, x, z, far = 90) => {
+    sys._ax = x; sys._az = z; sys._far2 = far * far;
+    sys._skip = 0; sys._tick = 0;
+    return sys;
+  };
+
   defs.forEach((d, i) => {
     const cl = cluster(i);
     const school = makeSchool({
@@ -771,7 +786,7 @@ export function buildSealife(player, reef) {
       hover: d.hover, speed: d.speed, fleeR: d.fleeR, name: d.sp + i,
     });
     group.add(school.inst);
-    systems.push(school);
+    systems.push(gate(school, cl.x, cl.z));
   });
 
   // the shy patrol
@@ -782,7 +797,7 @@ export function buildSealife(player, reef) {
   // silver weather around the deep cluster
   const bait = makeBaitBall(lib, rand, () => sharks.pos(0));
   group.add(bait.inst);
-  systems.push(bait);
+  systems.push(gate(bait, bait.center().x, bait.center().z));
 
   const clown = makeClownfish(lib, reef.anemones, rand);
   if (clown) { group.add(clown.inst); systems.push(clown); }
@@ -806,7 +821,23 @@ export function buildSealife(player, reef) {
   }
 
   function update(t, dt) {
-    for (const s of systems) s.update(t, dt, player);
+    const px = player.pos.x, pz = player.pos.z;
+    for (const s of systems) {
+      if (s._far2) {
+        const dx = s._ax - px, dz = s._az - pz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > s._far2) { s._skip = Math.min(s._skip + dt, 2); continue; }
+        if (d2 > 676 && (s._tick = (s._tick + 1) & 3) !== 0) { // 26m²
+          s._skip = Math.min(s._skip + dt, 2);
+          continue;
+        }
+        const step = dt + s._skip;
+        s._skip = 0;
+        s.update(t, step, player);
+      } else {
+        s.update(t, dt, player);
+      }
+    }
   }
 
   return { group, update };
