@@ -8,7 +8,7 @@ import {
 } from './core/seed.js';
 import { mulberry32 } from './core/rng.js';
 import {
-  buildTerrain, bakeMaps, islandHeight, shoreRadius, reseedIsland, lagoonInfo,
+  buildTerrain, bakeMapsGen, islandHeight, shoreRadius, reseedIsland, lagoonInfo,
   lagoonsInfo, summitPos, peaks, primaryGap, beachAz, coastInfo, biomeAt,
   shoreRange, trailInfo, trailQuery, cayCenter,
 } from './world/island.js';
@@ -109,108 +109,185 @@ function pickZoneAz(r, i, width, prevAz) {
   return beachAz(r, { avoid: [prevAz], sep: 1.6, margin: width * 0.6 });
 }
 
+// The build is one ordered list of phases shared by two callers: the async
+// boot walks it a phase at a time, yielding to the compositor between phases
+// so the title screen can paint its progress line, while tooling
+// (__beach.reseed, auditMany) drains the same list in one synchronous breath.
+// Phase order is load-bearing — several builders read what an earlier one
+// grew — and inside each phase every seeded stream draws exactly as before,
+// so both callers grow the same island bit for bit.
+function worldPhases(w) {
+  return [
+    { label: 'shaping the coast', weight: 0.05, run() {
+      reseedIsland();          // coast sectors + peaks first…
+      reseedSwash(pickZoneAz); // …so the surge beaches can pick sandy shores
+      reseedMoon();            // and this island's night of the month
+      player.respawn();
+    } },
+    { label: 'sounding the sea floor', weight: 0.42,
+      gen: () => bakeMapsGen(1024), done(maps) { w.maps = maps; } },
+    { label: 'raising the ground', weight: 0.08, run() {
+      w.terrain = buildTerrain(w.maps);
+      scene.add(w.terrain);
+    } },
+    { label: 'filling the sea', weight: 0.05, run() {
+      w.ocean = buildOcean(w.maps.heightTex);
+      scene.add(w.ocean.group);
+      sky.attachWater(w.ocean.material);
+      w.pond = buildPond();
+      scene.add(w.pond.group);
+      sky.attachPond(w.pond.material);
+      w.horizon = buildHorizon();
+      scene.add(w.horizon.group);
+    } },
+    { label: 'growing the forest', weight: 0.16, run() {
+      w.palms = buildPalms();
+      scene.add(w.palms.group);
+      w.fig = buildFig();
+      scene.add(w.fig.group);
+      // her rope swing is rideable: the rig hangs off the fig, the ride is here
+      w.swing = rideSwing(w.fig.swing, player, camera);
+      w.forest = buildForest(); // after the fig: it clears her glade
+      scene.add(w.forest.group);
+      w.scatterG = buildScatter();
+      scene.add(w.scatterG);
+    } },
+    { label: 'kindling the fires', weight: 0.03, run() {
+      // after scatter and the palms: one fire camps beside the cairn, the
+      // other on the beach, and it wants to know where the trunks are
+      w.campfire = buildCampfire(w.palms.trees);
+      scene.add(w.campfire.group);
+      audio.attachFires(w.campfire.fires);
+      w.fireflies = buildFireflies(player);
+      scene.add(w.fireflies.group);
+      w.butterflies = buildButterflies(player);
+      scene.add(w.butterflies.group);
+      w.bats = buildBats(player, audio, sky);
+      scene.add(w.bats.group);
+    } },
+    { label: 'settling the animals', weight: 0.08, run() {
+      w.coconuts = buildCoconuts(player, w.palms.trees, audio);
+      scene.add(w.coconuts.group);
+      w.bottles = buildBottles(player);
+      scene.add(w.bottles.group);
+      w.hammock = buildHammock(player, w.palms.trees, camera, () => sleepFx.sleep());
+      scene.add(w.hammock.group);
+      w.crabs = buildCrabs(player, footprints);
+      scene.add(w.crabs.group);
+      // the robber crab dens in the forest, but it wants the fallen nuts
+      w.coconutCrab = buildCoconutCrabs(player, w.coconuts, w.forest);
+      scene.add(w.coconutCrab.group);
+      w.parrots = buildParrots(player, audio, w.forest);
+      scene.add(w.parrots.group);
+      w.gecko = buildGeckos(player); // after scatter: it lives on a boulder
+      scene.add(w.gecko.group);
+      w.hermits = buildHermits(player, footprints);
+      scene.add(w.hermits.group);
+    } },
+    { label: 'seeding the reef', weight: 0.09, run() {
+      w.fish = buildFish(player);
+      scene.add(w.fish.group);
+      w.flyingfish = buildFlyingFish(player, audio);
+      scene.add(w.flyingfish.group);
+      w.reef = buildReef();
+      scene.add(w.reef.group);
+      w.sealife = buildSealife(player, w.reef);
+      scene.add(w.sealife.group);
+      // the pod works the deep water past the reef, on the sun's own bearing
+      w.dolphins = buildDolphins(player, sky, audio);
+      scene.add(w.dolphins.group);
+    } },
+    { label: 'waking the birds', weight: 0.03, run() {
+      w.birds = buildBirds(player, audio);
+      scene.add(w.birds.group);
+      // the nests the turtles leave behind, and the boils they become. Built
+      // before the turtles: each one hands her finished pit straight to it.
+      w.hatchlings = buildHatchlings(footprints, w.birds, sky);
+      scene.add(w.hatchlings.group);
+      // the seed decides how many turtles call this island home
+      const tr = mulberry32(subSeed('turtleCount'));
+      const n = 1 + (tr() < 0.35 ? 1 : 0);
+      const list = [];
+      const g = new THREE.Group();
+      g.name = 'turtles';
+      for (let i = 0; i < n; i++) {
+        const tu = buildTurtle(player, footprints, w.hatchlings, i ? String(i) : '');
+        g.add(tu.group);
+        list.push(tu);
+      }
+      w.turtles = {
+        group: g, list,
+        update(t, dt) { for (const tu of list) tu.update(t, dt); },
+      };
+      scene.add(w.turtles.group);
+    } },
+    { label: 'tuning the tide', weight: 0.01, run() {
+      audio.attachWorld(player, w.palms.trees.map((t) => t.crown));
+      // the surf layers pan to the surge beaches, which just moved
+      audio.refreshZones();
+      applyAnisotropy(renderer);
+    } },
+  ];
+}
+
+function finishWorld(w, t0) {
+  w.buildMs = Math.round(performance.now() - t0);
+  console.info(`[cove] island #${getSeed()} grown in ${w.buildMs}ms`);
+  return w;
+}
+
 function buildWorldNow() {
   const t0 = performance.now();
-  reseedIsland();          // coast sectors + peaks first…
-  reseedSwash(pickZoneAz); // …so the surge beaches can pick sandy shores
-  reseedMoon();            // and this island's night of the month
-  player.respawn();
-  const maps = bakeMaps(1024);
-  const terrain = buildTerrain(maps);
-  scene.add(terrain);
-  const ocean = buildOcean(maps.heightTex);
-  scene.add(ocean.group);
-  sky.attachWater(ocean.material);
-  const pond = buildPond();
-  scene.add(pond.group);
-  sky.attachPond(pond.material);
-  const horizon = buildHorizon();
-  scene.add(horizon.group);
-  const palms = buildPalms();
-  scene.add(palms.group);
-  const fig = buildFig();
-  scene.add(fig.group);
-  // her rope swing is rideable: the rig hangs off the fig, the ride is here
-  const swing = rideSwing(fig.swing, player, camera);
-  const forest = buildForest(); // after the fig: it clears her glade
-  scene.add(forest.group);
-  const scatterG = buildScatter();
-  scene.add(scatterG);
-  // after scatter and the palms: one fire camps beside the cairn, the other
-  // on the beach, and it wants to know where the trunks are
-  const campfire = buildCampfire(palms.trees);
-  scene.add(campfire.group);
-  audio.attachFires(campfire.fires);
-  const fireflies = buildFireflies(player);
-  scene.add(fireflies.group);
-  const butterflies = buildButterflies(player);
-  scene.add(butterflies.group);
-  const bats = buildBats(player, audio, sky);
-  scene.add(bats.group);
-  const coconuts = buildCoconuts(player, palms.trees, audio);
-  scene.add(coconuts.group);
-  const bottles = buildBottles(player);
-  scene.add(bottles.group);
-  const hammock = buildHammock(player, palms.trees, camera, () => sleepFx.sleep());
-  scene.add(hammock.group);
-  const crabs = buildCrabs(player, footprints);
-  scene.add(crabs.group);
-  // the robber crab dens in the forest, but it wants the fallen nuts
-  const coconutCrab = buildCoconutCrabs(player, coconuts, forest);
-  scene.add(coconutCrab.group);
-  const parrots = buildParrots(player, audio, forest);
-  scene.add(parrots.group);
-  const gecko = buildGeckos(player); // after scatter: it lives on a boulder
-  scene.add(gecko.group);
-  const hermits = buildHermits(player, footprints);
-  scene.add(hermits.group);
-  const fish = buildFish(player);
-  scene.add(fish.group);
-  const flyingfish = buildFlyingFish(player, audio);
-  scene.add(flyingfish.group);
-  const reef = buildReef();
-  scene.add(reef.group);
-  const sealife = buildSealife(player, reef);
-  scene.add(sealife.group);
-  // the pod works the deep water past the reef, on the sun's own bearing
-  const dolphins = buildDolphins(player, sky, audio);
-  scene.add(dolphins.group);
-  const birds = buildBirds(player, audio);
-  scene.add(birds.group);
-  // the nests the turtles leave behind, and the boils they become. Built
-  // before the turtles: each one hands her finished pit straight to it.
-  const hatchlings = buildHatchlings(footprints, birds, sky);
-  scene.add(hatchlings.group);
-  // the seed decides how many turtles call this island home
-  const turtles = (() => {
-    const tr = mulberry32(subSeed('turtleCount'));
-    const n = 1 + (tr() < 0.35 ? 1 : 0);
-    const list = [];
-    const g = new THREE.Group();
-    g.name = 'turtles';
-    for (let i = 0; i < n; i++) {
-      const tu = buildTurtle(player, footprints, hatchlings, i ? String(i) : '');
-      g.add(tu.group);
-      list.push(tu);
+  const w = {};
+  for (const ph of worldPhases(w)) {
+    if (ph.gen) {
+      const g = ph.gen();
+      let r = g.next();
+      while (!r.done) r = g.next();
+      ph.done(r.value);
+    } else {
+      ph.run();
     }
-    return {
-      group: g, list,
-      update(t, dt) { for (const tu of list) tu.update(t, dt); },
-    };
-  })();
-  scene.add(turtles.group);
-  audio.attachWorld(player, palms.trees.map((t) => t.crown));
-  // the surf layers pan to the surge beaches, which just moved
-  audio.refreshZones();
-  applyAnisotropy(renderer);
-  const buildMs = Math.round(performance.now() - t0);
-  console.info(`[cove] island #${getSeed()} grown in ${buildMs}ms`);
-  return {
-    terrain, maps, ocean, pond, horizon, palms, fig, swing, forest, scatterG,
-    campfire, fireflies, butterflies, bats, coconuts, bottles, hammock, crabs,
-    coconutCrab, parrots, gecko, hermits, fish, flyingfish, birds, turtles,
-    hatchlings, reef, sealife, dolphins, buildMs,
-  };
+  }
+  return finishWorld(w, t0);
+}
+
+// One paint's worth of air: resolve after the next frame has painted. A
+// hidden tab has no paints, a parked rAF, and timers clamped to a crawl, so
+// there it resolves on the microtask queue instead — the build drains at
+// synchronous speed with nobody watching, and starts breathing the moment
+// the tab is shown (the 100ms timer catches a tab hidden mid-wait).
+const yieldPaint = () => new Promise((resolve) => {
+  if (document.hidden) { resolve(); return; }
+  let settled = false;
+  const fin = () => { if (!settled) { settled = true; resolve(); } };
+  requestAnimationFrame(() => setTimeout(fin, 0));
+  setTimeout(fin, 100);
+});
+
+async function buildWorldAsync(onProgress) {
+  const t0 = performance.now();
+  const w = {};
+  let base = 0;
+  for (const ph of worldPhases(w)) {
+    onProgress(ph.label, base);
+    await yieldPaint();
+    if (ph.gen) {
+      const g = ph.gen();
+      let r = g.next();
+      while (!r.done) {
+        onProgress(ph.label, base + ph.weight * r.value);
+        await yieldPaint();
+        r = g.next();
+      }
+      ph.done(r.value);
+    } else {
+      ph.run();
+    }
+    base += ph.weight;
+  }
+  onProgress('', 1);
+  return finishWorld(w, t0);
 }
 
 function disposeDeep(obj) {
@@ -250,60 +327,137 @@ function applySeedMood() {
   weather.reseed();
 }
 
-function rebuildWorld() {
-  if (world) {
-    for (const obj of [
-      world.terrain, world.ocean.group, world.pond.group, world.horizon.group,
-      world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
-      world.fireflies.group, world.butterflies.group, world.bats.group,
-      world.coconuts.group, world.bottles.group, world.hammock.group,
-      world.crabs.group,
-      world.coconutCrab.group, world.parrots.group, world.gecko.group,
-      world.hermits.group, world.fish.group, world.flyingfish.group,
-      world.birds.group, world.turtles.group, world.hatchlings.group,
-      world.reef.group, world.sealife.group, world.dolphins.group,
-    ]) {
-      scene.remove(obj);
-      disposeDeep(obj);
-    }
-    world.maps.heightTex.dispose();
-    world.maps.biomeTex.dispose();
-    if (world.hammock.dispose) world.hammock.dispose(); // DOM hint + listeners
-    world.bottles.dispose(); // note overlay + prompt pill + key listener
-    world.swing.dispose();
-    if (player.resting) player.resting = false;
-    footprints.clear();
-    sandcastles.clear();
+function disposeWorld() {
+  for (const obj of [
+    world.terrain, world.ocean.group, world.pond.group, world.horizon.group,
+    world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
+    world.fireflies.group, world.butterflies.group, world.bats.group,
+    world.coconuts.group, world.bottles.group, world.hammock.group,
+    world.crabs.group,
+    world.coconutCrab.group, world.parrots.group, world.gecko.group,
+    world.hermits.group, world.fish.group, world.flyingfish.group,
+    world.birds.group, world.turtles.group, world.hatchlings.group,
+    world.reef.group, world.sealife.group, world.dolphins.group,
+  ]) {
+    scene.remove(obj);
+    disposeDeep(obj);
   }
-  world = buildWorldNow();
+  world.maps.heightTex.dispose();
+  world.maps.biomeTex.dispose();
+  if (world.hammock.dispose) world.hammock.dispose(); // DOM hint + listeners
+  world.bottles.dispose(); // note overlay + prompt pill + key listener
+  world.swing.dispose();
+  if (player.resting) player.resting = false;
+  footprints.clear();
+  sandcastles.clear();
+}
+
+function afterRebuild() {
   applySeedMood();
   updateSeedTag();
   summitReached = false; // a new island, a new climb
   atlasUI.invalidate();
 }
 
-world = buildWorldNow();
+// The synchronous regrow, kept for tooling (__beach.reseed, auditMany): one
+// blocking breath, exactly the old behavior.
+function rebuildWorld() {
+  if (world) disposeWorld();
+  world = buildWorldNow();
+  afterRebuild();
+}
 
-const boat = buildBoat();
-scene.add(boat.group);
+// The player-facing regrow (R / the ⟳ button): the title sheet comes back in
+// its seeding dress and the island grows between paints instead of freezing
+// the page. `building` parks the frame loop while the ground is half-grown.
+async function rebuildWorldAsync() {
+  building = true;
+  player.keys.clear();
+  overlay.classList.remove('hidden');
+  overlay.classList.add('seeding');
+  loadingEl.classList.remove('done');
+  setLoad('shaping the coast', 0);
+  await yieldPaint(); // let the sheet paint before the ground moves
+  if (world) disposeWorld();
+  world = await buildWorldAsync(setLoad);
+  afterRebuild();
+  building = false;
+  loadingEl.classList.add('done');
+  overlay.classList.add('hidden');
+  overlay.classList.remove('seeding');
+}
 
-const weather = buildWeather(camera, audio, sky); // sky: the bow hangs opposite the sun
-scene.add(weather.group);
-// the lightning flash light sits in the scene, not in the weather group: that
-// group blinks off when your head goes under, and a light coming and going
-// would recompile every material in the world
-scene.add(weather.flashLight);
-// the volcano's own director: which nights it goes restless, the flare
-// pulses on those nights, the rumble each one sends across the water, and
-// the ash that reddens the following dusk
-const volcano = buildVolcano(sky, audio);
-applySeedMood(); // the seed picks the arrival hour + sky (and the volcano's nights)
+// Session-lifetime pieces that need a grown world (or the weather) to exist:
+// assigned by boot() below, read lazily everywhere else.
+let boat = null;
+let weather = null;
+let volcano = null;
+let underwater = null;
+let postcard = null;
+let building = true; // parks the frame loop until the first island is grown
 
-// the underwater feel (fog, sun shafts, motes, bubbles, boundary message)
-// lives for the whole session; it reads the live island through uniforms
-const underwater = buildUnderwater(player, camera, scene, sky, audio);
-scene.add(underwater.group);
-underwater.attachWeather(weather.group);
+const loadingEl = document.getElementById('loading');
+const loadFill = document.getElementById('loadFill');
+const loadPhaseEl = document.getElementById('loadPhase');
+function setLoad(label, frac) {
+  if (label) loadPhaseEl.textContent = label;
+  loadFill.style.width = (frac * 100).toFixed(1) + '%';
+}
+
+// Every material compiles the first time it is rendered, and half the island
+// starts unseen: rain, bolts, the bow, the pod, the night sky. One pass with
+// everything forced visible compiles the lot behind the title screen, so the
+// first storm arrives with its shaders already warm.
+async function warmShaders() {
+  const hidden = [];
+  scene.traverse((o) => { if (o.visible === false) { hidden.push(o); o.visible = true; } });
+  try {
+    if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+  } catch (e) {
+    console.warn('[cove] shader warm-up skipped:', e);
+  }
+  for (const o of hidden) o.visible = false;
+  renderer.render(scene, camera); // first shadow pass + texture uploads, off the clock
+}
+
+async function boot() {
+  world = await buildWorldAsync(setLoad);
+
+  boat = buildBoat();
+  scene.add(boat.group);
+
+  weather = buildWeather(camera, audio, sky); // sky: the bow hangs opposite the sun
+  scene.add(weather.group);
+  // the lightning flash light sits in the scene, not in the weather group: that
+  // group blinks off when your head goes under, and a light coming and going
+  // would recompile every material in the world
+  scene.add(weather.flashLight);
+  // the volcano's own director: which nights it goes restless, the flare
+  // pulses on those nights, the rumble each one sends across the water, and
+  // the ash that reddens the following dusk
+  volcano = buildVolcano(sky, audio);
+  applySeedMood(); // the seed picks the arrival hour + sky (and the volcano's nights)
+
+  // the underwater feel (fog, sun shafts, motes, bubbles, boundary message)
+  // lives for the whole session; it reads the live island through uniforms
+  underwater = buildUnderwater(player, camera, scene, sky, audio);
+  scene.add(underwater.group);
+  underwater.attachWeather(weather.group);
+
+  // P (or the camera button) composes the view into a real postcard and
+  // downloads it. It only ever reads the world, so it can't disturb a seed.
+  postcard = buildPostcard({
+    renderer, scene, camera, player, sky, weather, getSeed,
+  });
+
+  setLoad('warming the light', 0.99);
+  await yieldPaint();
+  await warmShaders();
+
+  building = false;
+  loadingEl.classList.add('done');
+  enterBtn.classList.remove('hidden');
+}
 
 // ---- UI ----
 const touchUI = buildTouchUI(player);
@@ -350,22 +504,18 @@ const atlasUI = buildAtlas(player, {
 const chartBtn = document.getElementById('chart');
 function openAtlas() {
   // eyes shut in the hammock, a note already open, or up on the rope: not now
-  if (sleepFx.sleeping() || world.bottles.noteOpen || !player.enabled) return;
+  if (building || sleepFx.sleeping() || world.bottles.noteOpen || !player.enabled) return;
   chartBtn.blur(); // else the next Space (jump) re-clicks it
   atlasUI.open();
 }
 chartBtn.addEventListener('click', () => (atlasUI.isOpen() ? atlasUI.close() : openAtlas()));
 
-// P (or the camera button) composes the view into a real postcard and
-// downloads it. It only ever reads the world, so it can't disturb a seed.
-const postcard = buildPostcard({
-  renderer, scene, camera, player, sky, weather, getSeed,
-});
+// the postcard rig itself is built in boot(), once the weather exists
 const postcardBtn = document.getElementById('postcard');
 function takePostcard() {
   // eyes shut in the hammock, or the chart unfolded over the view: there is
   // nothing out there to send anybody
-  if (sleepFx.sleeping() || atlasUI.isOpen()) return null;
+  if (building || sleepFx.sleeping() || atlasUI.isOpen()) return null;
   postcardBtn.blur(); // else the next Space (jump) re-clicks it
   return postcard.shoot();
 }
@@ -382,14 +532,15 @@ updateSeedTag();
 // It lives in the world, not on the title screen, so it only appears once
 // you've walked out onto the beach
 function regenerateIsland() {
-  if (sleepFx.sleeping()) return; // eyes shut: no rerolling the island in the dark
+  // eyes shut, or an island already mid-grow: no rerolling now
+  if (building || sleepFx.sleeping()) return;
   regenBtn.blur(); // drop focus, or the next Space (jump) re-triggers the button
   regenBtn.classList.remove('spun');
   void regenBtn.offsetWidth; // restart the glyph spin
   regenBtn.classList.add('spun');
   setSeed(randomSeed());
   writeSeedParam(getSeed());
-  rebuildWorld();
+  rebuildWorldAsync();
 }
 regenBtn.addEventListener('click', regenerateIsland);
 
@@ -406,7 +557,7 @@ let guideHadLock = false;
 
 function openGuide() {
   // eyes shut in the hammock, or a note already open: not now
-  if (guideOpen || sleepFx.sleeping() || world.bottles.noteOpen) return;
+  if (guideOpen || building || sleepFx.sleeping() || world.bottles.noteOpen) return;
   guideOpen = true;
   guideEl.classList.add('show');
   helpBtn.blur(); // else the next Space (jump) re-clicks it
@@ -433,11 +584,17 @@ guideCloseBtn.addEventListener('click', () => closeGuide());
 guideEl.addEventListener('click', (e) => { if (e.target === guideEl) closeGuide(); });
 
 function enterWorld(withTouch = false) {
+  if (building) return; // the button only appears once this can't happen
   overlay.classList.add('hidden');
   regenBtn.classList.remove('hidden');
   chartBtn.classList.remove('hidden');
   player.enabled = true;
   audio.start();
+  // the thunder beds are ~2M samples of noise shaping: render them in a
+  // quiet moment now, not on the frame the first bolt lands
+  const warm = () => audio.warmThunder();
+  if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 4000 });
+  else setTimeout(warm, 2500);
   if (withTouch) touchUI.show();
   else player.requestLock();
 }
@@ -458,6 +615,7 @@ window.addEventListener('keydown', (e) => {
   // tab is the map's key, never the browser's focus ring — including
   // while the guide or the map itself is up
   if (e.code === 'Tab') e.preventDefault();
+  if (building) return; // mid-grow, no key reaches a half-built island
   if (guideOpen) {
     // reading the guide: no key reaches the island (auto-repeat included,
     // so a key held down through the whole read still moves nothing)
@@ -520,6 +678,7 @@ function warpClock(s, skyToo = true) {
 // One tick of the whole world. The rAF loop calls it, and tooling can drive
 // it synthetically (__beach.step) while the pane is hidden and rAF is parked.
 function stepFrame(dt, render = true) {
+  if (building) return; // the island is still growing: nothing to tick yet
   t += dt;
   fpsEMA = fpsEMA * 0.97 + (dt > 0 ? 1 / dt : 60) * 0.03;
 
@@ -629,7 +788,9 @@ function viewStations() {
   };
 }
 window.__beach = {
-  scene, renderer, camera, player, uniforms, audio, footprints, sky, boat, weather,
+  scene, renderer, camera, player, uniforms, audio, footprints, sky,
+  get boat() { return boat; },
+  get weather() { return weather; },
   // the volcano's restless nights: force one (and a pulse right now, whose
   // rumble is then ~15s out), settle it back down, or read the calendar
   volcano: {
@@ -674,6 +835,7 @@ window.__beach = {
   castleSite: (x, z) => sandcastles.site(x, z),
   seed: () => getSeed(),
   reseed(s) {
+    if (building) return getSeed(); // mid-grow: come back when it's done
     setSeed(s === undefined ? randomSeed() : s);
     rebuildWorld();
     return getSeed();
@@ -985,3 +1147,7 @@ window.__beach.hermit = {
     return { hermit: n, at: [+hc.pos.x.toFixed(1), +hc.pos.y.toFixed(1)], state: hc.state };
   },
 };
+
+// grow the first island: the title screen's "seeding the world…" line paints
+// while this walks the build a phase at a time, then the Enter button appears
+boot();

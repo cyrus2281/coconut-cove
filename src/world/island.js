@@ -1035,7 +1035,20 @@ export function biomeAt(x, z, pre) {
 // its contours and biome washes straight out of them, so opening the chart
 // never re-bakes a million height samples. `biome` is the very array the
 // biome texture holds, so only `heights` costs anything to keep around.
+// The synchronous bake: drains the generator in one breath. Tooling and the
+// live reseed path (auditMany) still call this.
 export function bakeMaps(size = 1024) {
+  const g = bakeMapsGen(size);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+// The same bake as a generator: it yields its progress (0..1) every 64 rows
+// so the boot can breathe between slices and paint a loading bar. Row order
+// is identical to the drained version, so both produce the same island bit
+// for bit — islandHeight is a pure function of the seed, never of timing.
+export function* bakeMapsGen(size = 1024) {
   const HH = S.HMAP_HALF;
   const hs = new Float32Array(size * size);
   const hdata = new Uint16Array(size * size);
@@ -1047,6 +1060,7 @@ export function bakeMaps(size = 1024) {
       hs[j * size + i] = h;
       hdata[j * size + i] = THREE.DataUtils.toHalfFloat(h);
     }
+    if ((j & 63) === 63) yield (j + 1) / (2 * size);
   }
   const heightTex = new THREE.DataTexture(hdata, size, size, THREE.RedFormat, THREE.HalfFloatType);
   heightTex.magFilter = heightTex.minFilter = THREE.LinearFilter;
@@ -1075,6 +1089,7 @@ export function bakeMaps(size = 1024) {
       bdata[k + 2] = Math.round(W.rock * 255);
       bdata[k + 3] = Math.round(W.forest * 255);
     }
+    if ((j & 63) === 63) yield (size + j + 1) / (2 * size);
   }
   const biomeTex = new THREE.DataTexture(bdata, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
   biomeTex.magFilter = biomeTex.minFilter = THREE.LinearFilter;
