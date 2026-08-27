@@ -374,7 +374,8 @@ where they live rather than by when they were written:
   ends of the turtle's night — the nester (crawl / dig / rest) and a hatchling
   out of the nest. **Forest & interior**: the parrot flying the same instanced
   card the canopy sees, the coconut crab (patrolling, working a nut, frozen
-  still), butterflies, and the dusk bat hawking or bursting from its roost.
+  still), butterflies, and the dusk bat hawking, hanging head-down in the
+  roost, or bursting out of it.
   **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
   **The reef**: all eight reef fish and the moray in its den. **Open water**:
   the shark, the dolphin, the green turtle and the flying fish (wings stowed /

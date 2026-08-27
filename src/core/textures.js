@@ -1810,71 +1810,369 @@ export function butterflyWingTexture() {
   return track(t);
 }
 
-// ---------------------------------------------------------------- bat wing
-// One wing of one side, shoulder→tip along U, leading edge along the top.
-// Bats are dusk silhouettes, so the membrane is painted dark (per-instance
-// tints only nudge it warmer or grayer); the alpha channel carves the swept
-// crescent and the finger scallops out of the quad. The darker still lines
-// are the arm and the fingers the membrane stretches between.
-export function batWingTexture() {
-  const S = 256;
+// ---------------------------------------------------------------- bat atlas
+// One map for the whole bat, so a colony of forty still costs a single draw
+// call: the wing membrane, the fur of the body, an ear, the tail web, a
+// clawed foot and a patch of bare skin, each parked in its own corner.
+//
+// Bats are dusk silhouettes, so every cell is painted near-black warm brown
+// (per-instance tints only nudge it warmer or grayer) and the alpha channel
+// carves the cards — the finger scallops out of the wing, the leaf out of
+// the ear, the toes out of the foot. The rects below are the contract with
+// bat.js, which maps each part's UVs into one of them.
+export const BAT_UV = {
+  wing: [0.00, 0.50, 0.50, 1.00], // u0, v0, u1, v1
+  fur: [0.50, 0.50, 1.00, 1.00],
+  ear: [0.50, 0.00, 1.00, 0.50],
+  tail: [0.00, 0.25, 0.25, 0.50],
+  foot: [0.25, 0.25, 0.50, 0.50],
+  skin: [0.00, 0.00, 0.25, 0.25],
+};
+
+export function batTexture() {
+  const S = 512;
   const [c, ctx] = makeCanvas(S, S);
   ctx.clearRect(0, 0, S, S);
 
-  // silhouette: shoulder → swept leading edge → wingtip, then the trailing
-  // membrane scalloped between the finger tips back down to the ankle
-  const tips = [[0.985, 0.34], [0.76, 0.64], [0.52, 0.82], [0.30, 0.90]];
-  const path = new Path2D();
-  path.moveTo(0, S * 0.12);
-  path.quadraticCurveTo(S * 0.28, S * -0.02, S * 0.60, S * 0.045);          // the arm
-  path.quadraticCurveTo(S * 0.85, S * 0.10, S * tips[0][0], S * tips[0][1]); // the hand, out to the tip
-  let prev = tips[0];
-  for (let i = 1; i < tips.length; i++) {
-    const tp = tips[i];
-    // scallop: the membrane bows toward the leading edge between fingers
-    path.quadraticCurveTo(
-      S * ((prev[0] + tp[0]) / 2 - 0.02),
-      S * ((prev[1] + tp[1]) / 2 - 0.15),
-      S * tp[0], S * tp[1]
-    );
-    prev = tp;
-  }
-  path.quadraticCurveTo(S * 0.16, S * 0.97, 0, S * 0.985); // home to the ankle
-  path.closePath();
-
-  // membrane: near-black warm brown, faintly lighter mid-panel where dusk
-  // light would leak through the skin
-  const mg = ctx.createRadialGradient(S * 0.42, S * 0.5, S * 0.06, S * 0.42, S * 0.5, S * 0.85);
-  mg.addColorStop(0, '#2e241c');
-  mg.addColorStop(0.5, '#241c16');
-  mg.addColorStop(1, '#191310');
-  ctx.fillStyle = mg;
-  ctx.fill(path);
-
-  ctx.save();
-  ctx.clip(path);
-  // the arm bone along the leading edge, elbow at mid-span
-  ctx.strokeStyle = 'rgba(12,9,7,0.9)';
-  ctx.lineWidth = S * 0.05;
-  ctx.beginPath();
-  ctx.moveTo(0, S * 0.14);
-  ctx.quadraticCurveTo(S * 0.30, S * 0.035, S * 0.60, S * 0.075);
-  ctx.stroke();
-  // fingers fanning from the wrist to each membrane point
-  ctx.lineWidth = S * 0.022;
-  for (const [tx, ty] of tips) {
+  // paint one cell in 0..1 local coords. v runs up the rect but canvases
+  // run down and the upload flips rows, so local y = 0 is the rect's v1
+  // edge: the wing's leading edge, the ear's tip, the spine of the body.
+  const cell = (rect, draw) => {
+    const [u0, v0, u1, v1] = rect;
+    const x = u0 * S, y = (1 - v1) * S, w = (u1 - u0) * S, h = (v1 - v0) * S;
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(S * 0.60, S * 0.075);
-    ctx.quadraticCurveTo(S * (0.60 + (tx - 0.60) * 0.5), S * (ty * 0.55), S * tx, S * ty);
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.translate(x, y);
+    ctx.scale(w, h);
+    draw(w);
+    ctx.restore();
+  };
+
+  // ---------------------------------------------------------- the membrane
+  // Shoulder → tip along u, leading edge along the top. The darker still
+  // lines are the arm and the fingers the membrane stretches between.
+  cell(BAT_UV.wing, () => {
+    const tips = [[0.985, 0.34], [0.76, 0.64], [0.52, 0.82], [0.30, 0.90]];
+    const path = new Path2D();
+    path.moveTo(0, 0.12);
+    path.quadraticCurveTo(0.28, -0.02, 0.60, 0.045);          // the arm
+    path.quadraticCurveTo(0.85, 0.10, tips[0][0], tips[0][1]); // the hand, to the tip
+    let prev = tips[0];
+    for (let i = 1; i < tips.length; i++) {
+      const tp = tips[i];
+      // scallop: the membrane bows toward the leading edge between fingers
+      path.quadraticCurveTo(
+        (prev[0] + tp[0]) / 2 - 0.02,
+        (prev[1] + tp[1]) / 2 - 0.15,
+        tp[0], tp[1]
+      );
+      prev = tp;
+    }
+    path.quadraticCurveTo(0.16, 0.97, 0, 0.985); // home to the ankle
+    path.closePath();
+
+    // membrane: near-black warm brown, faintly lighter mid-panel where dusk
+    // light would leak through the skin
+    const mg = ctx.createRadialGradient(0.42, 0.5, 0.06, 0.42, 0.5, 0.85);
+    mg.addColorStop(0, '#2e241c');
+    mg.addColorStop(0.5, '#241c16');
+    mg.addColorStop(1, '#191310');
+    ctx.fillStyle = mg;
+    ctx.fill(path);
+
+    ctx.save();
+    ctx.clip(path);
+    // the arm bone along the leading edge, elbow at mid-span
+    ctx.strokeStyle = 'rgba(12,9,7,0.9)';
+    ctx.lineWidth = 0.05;
+    ctx.beginPath();
+    ctx.moveTo(0, 0.14);
+    ctx.quadraticCurveTo(0.30, 0.035, 0.60, 0.075);
     ctx.stroke();
-  }
-  // a soft sheen between the outer fingers, the backlit patch
-  const sheen = ctx.createRadialGradient(S * 0.62, S * 0.42, 0, S * 0.62, S * 0.42, S * 0.30);
-  sheen.addColorStop(0, 'rgba(112,86,62,0.20)');
-  sheen.addColorStop(1, 'rgba(112,86,62,0)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, S, S);
-  ctx.restore();
+    // fingers fanning from the wrist to each membrane point
+    ctx.lineWidth = 0.022;
+    for (const [tx, ty] of tips) {
+      ctx.beginPath();
+      ctx.moveTo(0.60, 0.075);
+      ctx.quadraticCurveTo(0.60 + (tx - 0.60) * 0.5, ty * 0.55, tx, ty);
+      ctx.stroke();
+    }
+    // the fine veining the membrane is webbed with, fanning off the fingers
+    ctx.strokeStyle = 'rgba(10,7,6,0.32)';
+    ctx.lineWidth = 0.006;
+    for (let i = 0; i < 26; i++) {
+      const s = 0.18 + (i / 25) * 0.78;
+      const t = 0.10 + ((i * 7) % 11) / 11 * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(s, t);
+      ctx.quadraticCurveTo(s + 0.06, t + 0.16, s - 0.02, t + 0.34);
+      ctx.stroke();
+    }
+    // a soft sheen between the outer fingers, the backlit patch
+    const sheen = ctx.createRadialGradient(0.62, 0.42, 0, 0.62, 0.42, 0.30);
+    sheen.addColorStop(0, 'rgba(112,86,62,0.20)');
+    sheen.addColorStop(1, 'rgba(112,86,62,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.restore();
+
+    // crisp dark rim, so the wrapped wing keeps a clean edge up close
+    ctx.strokeStyle = 'rgba(14,10,8,0.85)';
+    ctx.lineWidth = 0.012;
+    ctx.stroke(path);
+
+    // the thumb: a claw hooked up off the wrist, the one a folded wing shows
+    ctx.fillStyle = '#241b15';
+    ctx.beginPath();
+    ctx.moveTo(0.575, 0.075);
+    ctx.quadraticCurveTo(0.60, 0.012, 0.655, 0.004);
+    ctx.quadraticCurveTo(0.625, 0.045, 0.615, 0.082);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // --------------------------------------------------------------- the fur
+  // u runs tail (0) → nose (1), v runs belly (0) → spine (1), so this cell
+  // is the body unrolled: the top edge is the ridge of the back and the
+  // bottom edge the line of the belly. The head end goes to bare skin.
+  cell(BAT_UV.fur, (px) => {
+    const g = ctx.createLinearGradient(0, 0, 0, 1);
+    g.addColorStop(0, '#443327');   // the spine, catching what light is left
+    g.addColorStop(0.42, '#2e2219');
+    g.addColorStop(0.78, '#241a14');
+    g.addColorStop(1, '#1f1711');   // the belly, in its own shadow
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1, 1);
+
+    const rand = mulberry32(4409);
+    // fur: short strokes lying backward down the body, pale tips on the back
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 900; i++) {
+      const x = rand() * 0.80, y = rand();
+      const len = 0.02 + rand() * 0.045;
+      const lift = 1 - Math.abs(y - 0.5) * 1.4; // the back and flanks catch it
+      ctx.strokeStyle = rand() < 0.42 + lift * 0.2
+        ? `rgba(126,102,78,${0.05 + rand() * 0.13})`
+        : `rgba(18,13,10,${0.06 + rand() * 0.16})`;
+      ctx.lineWidth = 0.004 + rand() * 0.005;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - len * 0.5, y + (rand() - 0.5) * 0.03, x - len, y + (rand() - 0.5) * 0.05);
+      ctx.stroke();
+    }
+    // the collar many bats wear: a paler ruff where the neck meets the back
+    const ruff = ctx.createLinearGradient(0.60, 0, 0.72, 0);
+    ruff.addColorStop(0, 'rgba(150,120,90,0)');
+    ruff.addColorStop(0.5, 'rgba(150,120,90,0.16)');
+    ruff.addColorStop(1, 'rgba(150,120,90,0)');
+    ctx.fillStyle = ruff;
+    ctx.fillRect(0.58, 0, 0.16, 0.7);
+
+    // the head: fur gives way to bare skin, grayer and smoother
+    const skin = ctx.createLinearGradient(0.72, 0, 0.86, 0);
+    skin.addColorStop(0, 'rgba(50,40,34,0)');
+    skin.addColorStop(1, 'rgba(50,40,34,0.85)');
+    ctx.fillStyle = skin;
+    ctx.fillRect(0.72, 0, 0.28, 1);
+    ctx.fillStyle = 'rgba(44,35,30,0.9)';
+    ctx.fillRect(0.86, 0, 0.14, 1);
+
+    // the eye: one dot, but v mirrors around the ring, so it lands on both
+    // cheeks. Beady and set high, the way a bat's is.
+    for (const s of [1, -1]) {
+      const ey = 0.5 + s * 0.15;
+      ctx.fillStyle = '#0b0908';
+      ctx.beginPath();
+      ctx.ellipse(0.797, ey, 0.020, 0.026, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(214,178,120,0.55)'; // the catchlight off the afterglow
+      ctx.beginPath();
+      ctx.ellipse(0.791, ey - s * 0.008, 0.007, 0.008, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // the muzzle: a dark lip line and the nostril leaf at the tip
+    ctx.strokeStyle = 'rgba(16,12,10,0.75)';
+    ctx.lineWidth = 0.012;
+    ctx.beginPath();
+    ctx.moveTo(0.855, 0.86);
+    ctx.quadraticCurveTo(0.915, 0.90, 0.965, 0.84);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(20,15,13,0.8)';
+    for (const s of [1, -1]) {
+      ctx.beginPath();
+      ctx.ellipse(0.955, 0.5 + s * 0.06, 0.010, 0.012, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // pores and grain across the bare skin, so the face is not a flat wash
+    for (let i = 0; i < 260; i++) {
+      const x = 0.74 + rand() * 0.26, y = rand();
+      ctx.fillStyle = rand() < 0.5 ? 'rgba(96,80,68,0.10)' : 'rgba(14,10,9,0.14)';
+      ctx.beginPath();
+      ctx.arc(x, y, 0.004 + rand() * 0.006, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    void px;
+  });
+
+  // --------------------------------------------------------------- the ear
+  // Tip at the top, base along the bottom, with the tragus — the spear of
+  // skin standing in the ear's mouth — carved in on the inner side.
+  cell(BAT_UV.ear, () => {
+    const leaf = new Path2D();
+    leaf.moveTo(0.50, 0.045);                          // the tip
+    leaf.quadraticCurveTo(0.86, 0.30, 0.88, 0.72);     // the outer edge, bowed
+    leaf.quadraticCurveTo(0.88, 0.92, 0.72, 0.965);
+    leaf.lineTo(0.20, 0.965);                          // the base
+    leaf.quadraticCurveTo(0.13, 0.72, 0.20, 0.44);     // the inner edge, hollowed
+    leaf.quadraticCurveTo(0.30, 0.19, 0.50, 0.045);
+    leaf.closePath();
+    const tragus = new Path2D();                       // the inner spear
+    tragus.moveTo(0.245, 0.44);
+    tragus.quadraticCurveTo(0.31, 0.60, 0.30, 0.965);
+    tragus.lineTo(0.15, 0.965);
+    tragus.quadraticCurveTo(0.16, 0.62, 0.245, 0.44);
+    tragus.closePath();
+
+    const eg = ctx.createLinearGradient(0.1, 0, 0.9, 0);
+    eg.addColorStop(0, '#3b2d23');
+    eg.addColorStop(0.45, '#2a2019');
+    eg.addColorStop(1, '#1d1610');
+    ctx.fillStyle = eg;
+    ctx.fill(leaf);
+
+    ctx.save();
+    ctx.clip(leaf);
+    // the concha: the cupped inner surface, paler, ridged across
+    const cup = ctx.createRadialGradient(0.44, 0.62, 0.04, 0.44, 0.62, 0.46);
+    cup.addColorStop(0, 'rgba(128,102,78,0.30)');
+    cup.addColorStop(1, 'rgba(128,102,78,0)');
+    ctx.fillStyle = cup;
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.strokeStyle = 'rgba(18,13,10,0.34)';
+    ctx.lineWidth = 0.017;
+    for (let i = 0; i < 7; i++) {
+      const y = 0.20 + i * 0.105;
+      ctx.beginPath();
+      ctx.moveTo(0.24 + (1 - y) * 0.16, y);
+      ctx.quadraticCurveTo(0.55, y + 0.055, 0.84 - (1 - y) * 0.22, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#241b14';
+    ctx.fill(tragus);
+    ctx.strokeStyle = 'rgba(12,9,7,0.85)';
+    ctx.lineWidth = 0.016;
+    ctx.stroke(leaf);
+    ctx.lineWidth = 0.010;
+    ctx.stroke(tragus);
+    // a fringe of fine hairs off the outer rim, the way an ear catches light
+    ctx.strokeStyle = 'rgba(120,96,72,0.22)';
+    ctx.lineWidth = 0.008;
+    for (let i = 0; i < 12; i++) {
+      const t = 0.12 + i * 0.068;
+      const x = 0.5 + Math.sin(t * Math.PI) * 0.36, y = 0.05 + t * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 0.05, y + 0.02);
+      ctx.stroke();
+    }
+  });
+
+  // ---------------------------------------------------------- the tail web
+  // The uropatagium: the membrane slung between the legs, hips along the
+  // top edge, ankles at the bottom, the tail bone running down the middle.
+  cell(BAT_UV.tail, () => {
+    const web = new Path2D();
+    web.moveTo(0.02, 0.02);
+    web.lineTo(0.98, 0.02);
+    web.quadraticCurveTo(0.90, 0.55, 0.82, 0.93);
+    web.quadraticCurveTo(0.50, 0.80, 0.18, 0.93);   // the trailing edge, slack
+    web.quadraticCurveTo(0.10, 0.55, 0.02, 0.02);
+    web.closePath();
+    const wg = ctx.createLinearGradient(0, 0, 0, 1);
+    wg.addColorStop(0, '#2b2119');
+    wg.addColorStop(1, '#1a1410');
+    ctx.fillStyle = wg;
+    ctx.fill(web);
+    ctx.save();
+    ctx.clip(web);
+    ctx.strokeStyle = 'rgba(12,9,7,0.55)';
+    ctx.lineWidth = 0.05;
+    ctx.beginPath();                                  // the tail itself
+    ctx.moveTo(0.50, 0);
+    ctx.quadraticCurveTo(0.50, 0.5, 0.50, 0.88);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(12,9,7,0.28)';
+    ctx.lineWidth = 0.013;                            // the ribs it stretches on
+    for (const k of [0.22, 0.34, 0.66, 0.78]) {
+      ctx.beginPath();
+      ctx.moveTo(0.5, 0.06);
+      ctx.quadraticCurveTo(k, 0.5, k * 0.9 + 0.05, 0.9);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(14,10,8,0.8)';
+    ctx.lineWidth = 0.016;
+    ctx.stroke(web);
+  });
+
+  // -------------------------------------------------------------- the foot
+  // Claws at the top, ankle at the bottom: the hook a bat spends its day
+  // hanging from. Five toes, splayed, each finished with a black hook.
+  cell(BAT_UV.foot, () => {
+    ctx.strokeStyle = '#2b2119';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.15;
+    ctx.beginPath();                                  // the last of the shin
+    ctx.moveTo(0.50, 0.99);
+    ctx.lineTo(0.50, 0.74);
+    ctx.stroke();
+    const toes = [-0.40, -0.20, 0.0, 0.20, 0.40];
+    for (const t of toes) {
+      const tipx = 0.5 + t * 0.92, tipy = 0.22 + Math.abs(t) * 0.24;
+      ctx.strokeStyle = '#332720';
+      ctx.lineWidth = 0.085;
+      ctx.beginPath();
+      ctx.moveTo(0.5, 0.68);
+      ctx.quadraticCurveTo(0.5 + t * 0.8, 0.46, tipx, tipy);
+      ctx.stroke();
+      // the claw: a black hook curling back on itself
+      ctx.strokeStyle = '#0d0a08';
+      ctx.lineWidth = 0.055;
+      ctx.beginPath();
+      ctx.moveTo(tipx, tipy);
+      ctx.quadraticCurveTo(tipx + t * 0.26, tipy - 0.16, tipx + t * 0.06, tipy - 0.20);
+      ctx.stroke();
+    }
+    // a little fur over the ankle so the leg does not end in a stump
+    ctx.strokeStyle = 'rgba(120,96,72,0.20)';
+    ctx.lineWidth = 0.02;
+    for (let i = 0; i < 10; i++) {
+      const y = 0.72 + i * 0.026;
+      ctx.beginPath();
+      ctx.moveTo(0.44, y);
+      ctx.lineTo(0.56, y + 0.01);
+      ctx.stroke();
+    }
+  });
+
+  // -------------------------------------------------------------- the skin
+  // A flat opaque swatch of bare forearm skin. The legs and the caps of the
+  // body loft park their UVs in the middle of it.
+  cell(BAT_UV.skin, () => {
+    ctx.fillStyle = '#2a201a';
+    ctx.fillRect(0, 0, 1, 1);
+    const rand = mulberry32(881);
+    for (let i = 0; i < 300; i++) {
+      ctx.fillStyle = rand() < 0.5 ? 'rgba(104,84,66,0.12)' : 'rgba(16,12,10,0.16)';
+      ctx.beginPath();
+      ctx.arc(rand(), rand(), 0.008 + rand() * 0.02, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
 
   const t = tex(c, { repeat: false });
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
