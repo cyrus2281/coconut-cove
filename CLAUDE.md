@@ -71,8 +71,13 @@ The cave is the only place on the island where the ground is not a function of
   floor (so the floor is real terrain: it collides, bakes, paints, and keeps
   props out for free); cave.js draws the shell over it — ceiling and walls
   underneath, the untouched hill (`islandHeightRaw`) on top. Where the hill
-  drops below the arch the shell pinches shut, and that curve IS the mouth and
-  the aven's oculus. Neither is special-cased anywhere.
+  drops below the arch the void is open to the SKY, and the shell CULLS its
+  cells there (`open` in buildShell) instead of clamping them into a closed
+  2cm lid at the height of a hill that is not there any more — the lid is what
+  once made every mouth an invisible wall you walked through. That cull
+  boundary IS the mouth and the aven's oculus, and the rim strip (a bulged
+  face, welded per lattice point so staircase corners stay watertight) is the
+  visible brow that seals the cut.
 - **Two grounds.** Over a cave there are two: use `standHeight(x, z, feetY)`,
   never `islandHeight`, for anything a person or animal stands on. The split is
   the midpoint between ceiling and roof (`CAVE_LAYERED`), never the ceiling
@@ -107,6 +112,14 @@ The cave is the only place on the island where the ground is not a function of
 - **The cave's dark is baked, not lit.** Every cave surface carries an `aDark`
   vertex attribute the material reads. Adding a light would recompile every
   material on the island — use `uCaveGlow` (the glowworms) for local light.
+  `darkness()` also bakes the drip-line shadow (anything under real rock
+  starts a third of the way dark, since the sky ambient cannot be occluded)
+  and `dayTint` pulls sunlit cave rock toward the hillside's tone — without
+  it the pale limestone reads as snow on the apron.
+- **The cave rock samples TRIPLANAR, in world space.** Its uv attributes are
+  ignored (they must still exist or three complains); a planar (x, z) uv
+  smears into streaks on every wall, which is exactly where a cave is looked
+  at. Tile is 3.2m across all three maps (albedo, normal, roughness).
 - **The shell's lattice pitch must divide 1.5** (the terrain's fine grid), or
   its bottom sheet cannot reproduce the drawn terrain surface it has to hide.
 - **The cave rock is `DoubleSide`, and that is load-bearing.** The shell's

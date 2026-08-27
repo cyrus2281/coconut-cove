@@ -6,15 +6,17 @@
 // that is this file's whole job: a shell whose underside is the ceiling and
 // the walls, and whose topside is the untouched hill (terrainHeightRaw) laid
 // back over the pit the carve left. The two surfaces are built on ONE lattice
-// and pinch shut wherever the hill drops below the arch, which is exactly the
-// mouth outline and the aven's oculus — neither is special-cased anywhere.
+// and simply STOP wherever the hill drops below the arch — there the void is
+// open to the sky, and that cull boundary is exactly the mouth outline and
+// the aven's oculus, with the rim strip as the cut's visible brow. Neither
+// opening is special-cased anywhere.
 //
 // Everything else here is what makes it a place rather than a hole: the
 // limestone dressing (stalactites, stalagmites, flowstone, breakdown), the
 // guano under the roost, the glowworm colonies that are also the only light in
 // the back, a still pool with a blind olm in it, cave crickets on the walls, a
-// pale crab working the floor, drips, light shafts, and the handprints and cold
-// fire ring somebody left a long time ago.
+// pale crab working the floor, drips, light shafts, and the cold fire ring
+// somebody left a long time ago.
 //
 // The dark is baked, not lit: every cave surface carries an aDark vertex
 // attribute (0 at the arch, 1 deep in) that its material reads. No new lights
@@ -93,8 +95,17 @@ function probe(C, x, z, o) {
 // the aven's oculus lets a column of daylight back in around itself, and that
 // column brightens with HEIGHT — near the oculus the rock is all but outdoors,
 // on the floor beneath it there is a pool of daylight and no more.
+const _dkRoom = {};
 function darkness(C, x, y, z, s) {
-  let k = sstep(2, DARK_RUN, s - C.st[2].s);
+  let k = sstep(1.2, DARK_RUN, s - C.st[2].s);
+  // The drip-line shadow: the sky's ambient cannot be occluded, so without
+  // this the first metres inside the arch render exactly as bright as the
+  // sunlit apron and the mouth reads as a decal instead of a hole. Any spot
+  // under real rock starts a third of the way into the dark.
+  const r = caveRoom(x, z, _dkRoom);
+  if (r && r.ceil > r.floor + 0.3 && terrainHeightRaw(x, z) > r.ceil + 0.4) {
+    k = Math.max(k, 0.34);
+  }
   const A = C.aven;
   if (A) {
     const d = Math.hypot(x - A.x, z - A.z);
@@ -103,6 +114,19 @@ function darkness(C, x, y, z, s) {
     k *= 1 - 0.9 * lit;
   }
   return k;
+}
+
+// The daylight tint: out in the open the cave's pale limestone reads as snow,
+// so everything of the cave's that stands in the sun — the defile's floor and
+// walls, the portal rubble, the brow — is pulled toward the hillside's own
+// rock tone, and lets go of it over the first steps into the dark.
+const _dayTint = { r: 0.70, g: 0.645, b: 0.575 };
+const _c3 = new Float32Array(3);
+function dayTint(col, i3, dk, tint) {
+  const w = sstep(0.04, 0.30, dk);
+  col[i3] = (tint ? tint.r : 1) * (_dayTint.r + (1 - _dayTint.r) * w);
+  col[i3 + 1] = (tint ? tint.g : 1) * (_dayTint.g + (1 - _dayTint.g) * w);
+  col[i3 + 2] = (tint ? tint.b : 1) * (_dayTint.b + (1 - _dayTint.b) * w);
 }
 
 // Is there rock over (x, z) at all? The plan reaches out past the arch and up
@@ -121,11 +145,11 @@ function roofed(x, z, ceil) {
 // onto whatever is near them. Vertex colours carry the local staining: guano
 // under the roost, wet dark around the pool.
 function caveRockMaterial() {
-  const { map, normalMap } = caveRockTextures();
+  const { map, normalMap, roughnessMap } = caveRockTextures();
   const mat = new THREE.MeshStandardMaterial({
-    map, normalMap,
-    normalScale: new THREE.Vector2(1.1, 1.1),
-    roughness: 0.82,
+    map, normalMap, roughnessMap,
+    normalScale: new THREE.Vector2(1.45, 1.45),
+    roughness: 1.0, // the map carries it: wet flowstone glints, dry rock does not
     metalness: 0,
     vertexColors: true,
     // DoubleSide, and it is load-bearing. The shell's underside is a HEIGHT
@@ -153,27 +177,95 @@ function caveRockMaterial() {
       uniform vec4 uCaveGlow;
       varying float vDark;
       varying vec3 vCaveW;
+      vec3 caveAlbedo;
+      vec3 caveTriBlend;
+      // Triplanar sampling, because the shell is a HEIGHT FIELD: a planar
+      // (x, z) uv smears into floor-to-brow streaks the moment its sheet
+      // turns into a wall — and the walls are exactly where a cave is looked
+      // at. A high blend power makes steep rock commit to its side
+      // projections early; without it every overhang (the aven's dome, the
+      // arch's soffit) sat in the y-projection and smeared anyway.
+      vec4 caveTri(sampler2D tx, float tile) {
+        vec3 p = vCaveW / tile;
+        vec4 cx = texture2D(tx, p.zy);
+        vec4 cy = texture2D(tx, p.xz);
+        vec4 cz = texture2D(tx, p.xy);
+        return cx * caveTriBlend.x + cy * caveTriBlend.y + cz * caveTriBlend.z;
+      }
     ` + shader.fragmentShader
       .replace(
         '#include <map_fragment>',
-        `#include <map_fragment>
+        `{
+           vec3 tn = normalize(vNormal);
+           caveTriBlend = pow(abs(tn), vec3(6.0));
+           caveTriBlend /= caveTriBlend.x + caveTriBlend.y + caveTriBlend.z;
+           diffuseColor *= caveTri(map, 3.2);
+         }
+         caveAlbedo = diffuseColor.rgb;
          // the dark is a property of the ROCK, not of the lights: deep stone
          // reflects almost nothing of the little that reaches it
-         diffuseColor.rgb *= mix(1.0, 0.085, vDark);`
+         diffuseColor.rgb *= mix(1.0, 0.075, vDark);`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `float roughnessFactor = roughness * caveTri(roughnessMap, 3.2).g;`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `{
+           // triplanar normal perturbation (UDN blend): each projection nudges
+           // the geometric normal in its own tangent plane, weighted like the
+           // colour taps, so the relief never smears down a wall either
+           vec3 gN = inverseTransformDirection(normal, viewMatrix);
+           vec3 p = vCaveW / 3.2;
+           vec3 tnx = texture2D(normalMap, p.zy).xyz * 2.0 - 1.0;
+           vec3 tny = texture2D(normalMap, p.xz).xyz * 2.0 - 1.0;
+           vec3 tnz = texture2D(normalMap, p.xy).xyz * 2.0 - 1.0;
+           tnx.xy *= normalScale; tny.xy *= normalScale; tnz.xy *= normalScale;
+           vec3 wNrm = normalize(gN
+             + vec3(0.0, tnx.y, tnx.x) * caveTriBlend.x
+             + vec3(tny.x, 0.0, tny.y) * caveTriBlend.y
+             + vec3(tnz.x, tnz.y, 0.0) * caveTriBlend.z);
+           normal = normalize((viewMatrix * vec4(wNrm, 0.0)).xyz);
+         }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         #ifdef USE_COLOR
+         caveAlbedo *= vColor;
+         #endif`
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-         // never quite pitch black: a cave you cannot read is not a place
-         totalEmissiveRadiance += vec3(0.055, 0.062, 0.075) * vDark * 0.35;
-         // and the glowworm colony throws its own light on the rock near it
-         float gd = distance(vCaveW, uCaveGlow.xyz);
-         float gk = 1.0 - smoothstep(0.0, 6.5, gd);
-         totalEmissiveRadiance += vec3(0.16, 0.52, 0.48) * uCaveGlow.w
-           * gk * gk * (0.25 + 0.75 * vDark);`
+         {
+           // The dark is baked, but eyes ADAPT: a minute inside, a cave reads
+           // as dim rock, not black felt. Three shaped fills — a cool skylight
+           // memory on up-facing rock, a warmer floor bounce on the undersides,
+           // and a whisper of camera fill — keep the relief modelling in the
+           // deep dark, and every one carries the albedo so limestone stays
+           // limestone-coloured instead of going flat blue.
+           vec3 wN = inverseTransformDirection(normal, viewMatrix);
+           float upK = clamp(wN.y * 0.5 + 0.5, 0.0, 1.0);
+           float camK = clamp(normal.z, 0.0, 1.0);
+           vec3 fill = vec3(0.30, 0.35, 0.44) * (0.18 + 0.82 * upK)
+             + vec3(0.11, 0.095, 0.075) * (1.0 - upK)
+             + vec3(0.20, 0.21, 0.24) * camK * camK;
+           totalEmissiveRadiance += caveAlbedo * fill * 0.30 * vDark;
+           // and the glowworm colony lights the rock the way a lamp would:
+           // with distance AND facing, so it sculpts the chamber's relief
+           // instead of washing over it
+           vec3 gv = uCaveGlow.xyz - vCaveW;
+           float gd = length(gv);
+           float gk = 1.0 - smoothstep(0.0, 7.5, gd);
+           float gLam = 0.25 + 0.75 * clamp(dot(wN, gv / max(gd, 1e-3)), 0.0, 1.0);
+           totalEmissiveRadiance += vec3(0.18, 0.60, 0.53) * uCaveGlow.w
+             * gk * gk * gLam * (0.25 + 0.75 * vDark) * (0.35 + 0.65 * caveAlbedo);
+         }`
       );
   };
-  mat.customProgramCacheKey = () => 'cove-caverock-v1';
+  mat.customProgramCacheKey = () => 'cove-caverock-v2';
   return { mat, glow };
 }
 
@@ -188,9 +280,7 @@ function markDark(geo, C, tint) {
     const x = p.getX(i), z = p.getZ(i);
     probe(C, x, z, o);
     dark[i] = darkness(C, x, p.getY(i), z, o.s);
-    col[i * 3] = tint ? tint.r : 1;
-    col[i * 3 + 1] = tint ? tint.g : 1;
-    col[i * 3 + 2] = tint ? tint.b : 1;
+    dayTint(col, i * 3, dark[i], tint);
   }
   geo.setAttribute('aDark', new THREE.BufferAttribute(dark, 1));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -202,7 +292,9 @@ function markDark(geo, C, tint) {
 // wins the lap over the terrain it covers), the bottom is the ceiling where
 // there is a void and a buried slab where there is not — which is what turns
 // the arch's closing dome into the cave's walls without any wall code. Where
-// the two meet the shell has 2cm of thickness and simply stops: the mouth.
+// the arch climbs past the hill the void is open to the sky and BOTH sheets
+// are culled: that opening is the mouth (and the oculus), and the rim strip
+// below walls the cut face.
 function buildShell(C, noise, rockMat) {
   // the lattice, snapped out so the same cave always meshes the same way
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -226,6 +318,7 @@ function buildShell(C, noise, rockMat) {
   const top = new Float32Array(N), bot = new Float32Array(N);
   const dk = new Float32Array(N);
   const inS = new Uint8Array(N);
+  const open = new Uint8Array(N);
   const o = { d: 0, f: 0, s: 0 };
   const room = {};
   for (let j = 0; j < nz; j++) {
@@ -239,6 +332,17 @@ function buildShell(C, noise, rockMat) {
       inS[k] = 1;
       const t = terrainHeightRaw(x, z) + 0.02;
       const r = caveRoom(x, z, room);
+      // Where the arch has climbed past the hill there is no rock here at
+      // all: the void is OPEN to the sky. That is the entrance defile, the
+      // mouth aperture itself, and the aven's oculus — and the shell must
+      // STOP there rather than pinch into a closed 2cm lid at the height of
+      // a hill that is not there any more. The lid is what made every cave
+      // mouth invisible: an unbroken hillside you walked through like a
+      // curtain, which also held the daylight out of the cave behind it.
+      // Cells are culled when ANY corner is open (never leaving lens-thin
+      // slivers), and the rim curtain below seals the cut, so the aperture's
+      // brow is a real face of rock instead of a knife edge.
+      if (r && r.ceil > r.floor + 0.25 && r.ceil > t - 0.04) open[k] = 1;
       let b = r ? r.ceil : -Infinity;
       // the ceiling wears its own relief; it only ever bulges UP, so the void
       // the player collides against is always a subset of the one drawn
@@ -248,12 +352,6 @@ function buildShell(C, noise, rockMat) {
           + (0.5 + 0.5 * noise.fbm(x * 0.55, z * 0.55, 2)) * 0.16) * thin;
       }
       // Past the wall the arch has shut, and what stands there is the CARVE's
-      // own wall — terrain, drawn on a 1.5m lattice, lit like open hillside and
-      // facing straight into the cave. The shell's underside therefore climbs
-      // that wall a hand's breadth inside it: from the wall foot right up to
-      // where the hill surface takes over, at which point the two surfaces meet
-      // and the shell pinches out. Cave walls are cave rock, all the way up.
-      // Past the wall the arch has shut, and what stands there is the CARVE's
       // own wall — terrain, lit like open hillside and facing straight into the
       // cave. The shell's underside therefore rides 7cm above the DRAWN ground
       // the whole way: over the floor where the arch has closed, and up the
@@ -261,7 +359,19 @@ function buildShell(C, noise, rockMat) {
       // walls are cave rock, floor to brow. (terrainHeight, not islandHeight:
       // the wall as drawn is flat triangles, and the lattice above is pitched
       // to land on them exactly, so this offset never opens a window.)
-      b = Math.max(b, terrainHeight(x, z) + 0.07);
+      // The wall climbs metres inside single cells, and riding those triangles
+      // exactly reproduces their accordion creases — razor V-notches that
+      // catch the light. The ride is therefore the MAX of the point and a
+      // small neighbourhood: notches fill into rounded flutes, ridges and the
+      // smooth ground stay exactly where they were, and the sheet still never
+      // dips below the drawn surface anywhere.
+      const g0 = terrainHeight(x, z);
+      const gs = Math.max(
+        g0,
+        (terrainHeight(x + 0.42, z) + terrainHeight(x - 0.42, z)
+          + terrainHeight(x, z + 0.42) + terrainHeight(x, z - 0.42)) * 0.25
+      );
+      b = Math.max(b, gs + 0.07);
       top[k] = t;
       bot[k] = Math.min(b, t - 0.02);
       dk[k] = darkness(C, x, bot[k], z, o.s);
@@ -288,13 +398,20 @@ function buildShell(C, noise, rockMat) {
       // above the cave would not match the hill around it. The underside is
       // cave rock and takes a tighter tile, since it is looked at from a metre.
       uv.push(px[k] / (up ? 5.2 : 3.2), pz[k] / (up ? 5.2 : 3.2));
-      dark.push(darkAttr ? dk[k] : 0);
-      col.push(1, 1, 1);
+      const dkv = darkAttr ? dk[k] : 0;
+      dark.push(dkv);
+      if (darkAttr) {
+        dayTint(_c3, 0, dkv, null);
+        col.push(_c3[0], _c3[1], _c3[2]);
+      } else {
+        col.push(1, 1, 1);
+      }
     }
     for (let j = 0; j < nz - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
         const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
         if (!inS[a] || !inS[b] || !inS[c] || !inS[d]) continue;
+        if (open[a] || open[b] || open[c] || open[d]) continue;
         const A = vi[a], B = vi[b], Cc = vi[c], D = vi[d];
         if (up) { idx.push(A, Cc, B, B, Cc, D); } else { idx.push(A, B, Cc, B, D, Cc); }
       }
@@ -313,42 +430,77 @@ function buildShell(C, noise, rockMat) {
   const gTop = build(top, true, false);
   const gBot = build(bot, false, true);
 
-  // ---- the rim: a curtain from top edge down to bottom edge all round the
-  // lattice's boundary. Every bit of it is buried inside the hill, and it is
-  // there so that no view from anywhere can ever find a crack to the sky.
+  // ---- the rim: a curtain from top edge down to bottom edge along every
+  // boundary of the two sheets. Around the lattice's outer edge it is buried
+  // inside the hill, there so no view can ever find a crack to the sky; along
+  // the aperture cuts it is the mouth's own BROW — the visible face of rock
+  // between the hillside above and the arch below — so it carries the real
+  // baked darkness of its spot rather than a flat black.
   {
-    const pos = [], nrm = [], uv = [], dark = [], col = [], idx = [];
-    const quad = (kA, kB, ox, oz) => {
-      const ax = px[kA], az = pz[kA], bx = px[kB], bz = pz[kB];
-      const base = pos.length / 3;
-      pos.push(ax, top[kA], az, bx, top[kB], bz, bx, bot[kB], bz, ax, bot[kA], az);
-      for (let q = 0; q < 4; q++) {
-        nrm.push(ox, 0, oz);
-        uv.push((q === 1 || q === 2 ? bx : ax) / 5.2, (q < 2 ? top[kA] : bot[kA]) / 5.2);
-        dark.push(1);
-        col.push(1, 1, 1);
-      }
-      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    const pos = [], uv = [], dark = [], col = [], idx = [];
+    const solid = (k) => !!(inS[k] && !open[k]);
+    // A tall cut face is not left as one flat slab: the strip bows OUTWARD
+    // between its sealed hems, so the mouth's brow and jambs read as
+    // weathered rock rather than poured formwork. The bulge direction is
+    // accumulated PER LATTICE POINT across every strip that meets there —
+    // two strips rounding a staircase corner then push the shared column to
+    // the same place, and the face stays watertight where a per-strip axis
+    // opened wedge gaps at every corner of the cut.
+    const runs = [];
+    const outX = new Float32Array(N), outZ = new Float32Array(N);
+    const addRun = (kA, kB, ox, oz) => {
+      runs.push([kA, kB, ox, oz]);
+      outX[kA] += ox; outZ[kA] += oz;
+      outX[kB] += ox; outZ[kB] += oz;
     };
     for (let j = 0; j < nz - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
         const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-        const full = inS[a] && inS[b] && inS[c] && inS[d];
+        const full = solid(a) && solid(b) && solid(c) && solid(d);
         if (!full) continue;
-        if (j === 0 || !(inS[a - nx] && inS[b - nx])) quad(a, b, 0, -1);
-        if (j === nz - 2 || !(inS[c + nx] && inS[d + nx])) quad(d, c, 0, 1);
-        if (i === 0 || !(inS[a - 1] && inS[c - 1])) quad(c, a, -1, 0);
-        if (i === nx - 2 || !(inS[b + 1] && inS[d + 1])) quad(b, d, 1, 0);
+        if (j === 0 || !(solid(a - nx) && solid(b - nx))) addRun(a, b, 0, -1);
+        if (j === nz - 2 || !(solid(c + nx) && solid(d + nx))) addRun(d, c, 0, 1);
+        if (i === 0 || !(solid(a - 1) && solid(c - 1))) addRun(c, a, -1, 0);
+        if (i === nx - 2 || !(solid(b + 1) && solid(d + 1))) addRun(b, d, 1, 0);
+      }
+    }
+    const bulgeAt = (k) => {
+      const H = top[k] - bot[k];
+      if (H < 0.3) return 0;
+      return Math.min(0.24 + H * 0.24, 0.9)
+        * (0.72 + 0.56 * (0.5 + 0.5 * noise.fbm(px[k] * 0.53, pz[k] * 0.53, 2)));
+    };
+    for (const [kA, kB] of runs) {
+      const base = pos.length / 3;
+      const rows = [[0, 0], [0.34, 1], [0.7, 0.55], [1, 0]];
+      for (const [v, offK] of rows) {
+        for (const kk of [kA, kB]) {
+          const ol = Math.hypot(outX[kk], outZ[kk]) || 1;
+          const off = bulgeAt(kk) * offK;
+          pos.push(
+            px[kk] + (outX[kk] / ol) * off,
+            top[kk] + (bot[kk] - top[kk]) * v,
+            pz[kk] + (outZ[kk] / ol) * off
+          );
+          uv.push(px[kk] / 3.2, (top[kk] + (bot[kk] - top[kk]) * v) / 3.2);
+          dark.push(dk[kk]);
+          dayTint(_c3, 0, dk[kk], null);
+          col.push(_c3[0], _c3[1], _c3[2]);
+        }
+      }
+      for (let r = 0; r < rows.length - 1; r++) {
+        const q = base + r * 2;
+        idx.push(q, q + 1, q + 3, q, q + 3, q + 2);
       }
     }
     if (idx.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       g.setAttribute('aDark', new THREE.Float32BufferAttribute(dark, 1));
       g.setIndex(idx);
+      g.computeVertexNormals();
       g.computeBoundingSphere();
       const rim = new THREE.Mesh(g, rockMat);
       rim.name = 'caveRim';
@@ -382,10 +534,13 @@ function buildDressing(C, rand) {
     const uv = [];
     for (let i = 0; i <= RINGS; i++) {
       const u = i / RINGS;                    // 0 at the rock, 1 at the tip
-      // the taper, with a bulge or a waist a third of the way down
+      // the taper, with a bulge or a waist a third of the way down. A
+      // stalactite ends in a drip-fed needle; a stalagmite ends where the
+      // splash lands, in a DOME — pointed cones on the floor read as a field
+      // of party hats.
       const rr = r * Math.max(
-        (1 - Math.pow(u, 1.5)) * (1 + 0.22 * swell * Math.sin(u * 5 + phase)),
-        0.02
+        (1 - Math.pow(u, down ? 1.5 : 1.25)) * (1 + 0.22 * swell * Math.sin(u * 5 + phase)),
+        down ? 0.02 : 0.24
       );
       const cy = y + (down ? -1 : 1) * len * u;
       const cx = x + lx * len * u * u, cz = z + lz * len * u * u;
@@ -574,6 +729,45 @@ function buildDressing(C, rand) {
   return merged;
 }
 
+// ------------------------------------------------------------------ the portal
+// Breakdown at the drip line. A cave mouth in a real hillside is ringed by the
+// blocks that came off its own brow, and they are half of what makes an
+// entrance read as an ENTRANCE from across the valley: sunlit rubble flanking
+// a dark hole. Placed OUTSIDE the arch, clear of the walk line down the
+// middle, sitting on whatever the defile floor is doing — and in their own
+// mesh, because unlike the dressing inside they stand in the sun and have to
+// CAST shadow.
+function buildPortal(C, rand) {
+  const parts = [];
+  const M = C.mouth;
+  const w2 = C.st[2].w;
+  const n = 6 + Math.floor(rand() * 4);
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const along = -(0.4 + rand() * 5.5);
+    const across = side * w2 * (0.55 + rand() * 0.8);
+    const x = M.x + M.inx * along - M.inz * across;
+    const z = M.z + M.inz * along + M.inx * across;
+    const y = terrainHeight(x, z);
+    const sz = 0.26 + Math.pow(rand(), 1.4) * 0.9;
+    const g = new THREE.IcosahedronGeometry(sz, 1);
+    const pos = g.attributes.position;
+    const sx = 0.85 + rand() * 0.5, sy = 0.6 + rand() * 0.4, sz2 = 0.85 + rand() * 0.5;
+    for (let v = 0; v < pos.count; v++) {
+      const jj = 0.86 + rand() * 0.28;
+      pos.setXYZ(v, pos.getX(v) * sx * jj, pos.getY(v) * sy * jj, pos.getZ(v) * sz2 * jj);
+    }
+    g.computeVertexNormals();
+    g.rotateY(rand() * 6.28);
+    g.translate(x, y + sz * sy * 0.5, z);
+    parts.push(g);
+  }
+  if (!parts.length) return null;
+  const merged = mergeGeometries(parts.map(flat));
+  if (!merged) console.warn('[cave] portal merge failed: attribute mismatch');
+  return merged;
+}
+
 // ------------------------------------------------------------------ the floor
 // A skin of limestone laid a couple of centimetres over the carved terrain, so
 // the cave floor is cave rock in the dark rather than hillside in the light,
@@ -628,7 +822,8 @@ function buildFloor(C, noise) {
       nrm.push(-gx * inv, inv, -gz * inv);
       uv.push(x / 3.4, z / 3.4);
       probe(C, x, z, o);
-      dark.push(darkness(C, x, hs[k], z, o.s));
+      const dkv = darkness(C, x, hs[k], z, o.s);
+      dark.push(dkv);
       // guano heaps under wherever the colony hangs, and wet rock at the pool
       let g = 0;
       for (const rp of C.roost) {
@@ -639,6 +834,11 @@ function buildFloor(C, noise) {
         const w = 1 - sstep(C.pool.r * 0.9, C.pool.r * 1.8, Math.hypot(x - C.pool.x, z - C.pool.z));
         c.lerp(wetC, w);
       }
+      // and out in the daylight the skin wears the hillside's tone
+      const dw = sstep(0.04, 0.30, dkv);
+      c.r *= _dayTint.r + (1 - _dayTint.r) * dw;
+      c.g *= _dayTint.g + (1 - _dayTint.g) * dw;
+      c.b *= _dayTint.b + (1 - _dayTint.b) * dw;
       col.push(c.r, c.g, c.b);
     }
   }
@@ -686,9 +886,10 @@ void main() {
   float fres = pow(1.0 - max(dot(nrm, normalize(cameraPosition - vWPos)), 0.0), 4.0);
   vec3 water = mix(vec3(0.020, 0.038, 0.040), vec3(0.006, 0.014, 0.018),
     clamp(vDepth * 1.4, 0.0, 1.0));
-  // it has nothing to reflect but the rock and the worms, so the sheen is a
-  // cold grey with a breath of the colony's green in it
-  water += vec3(0.10, 0.14, 0.14) * fres;
+  // it has nothing to reflect but dark rock, so even the grazing sheen stays
+  // faint: a strong fresnel here turned the whole pool into a pale slab the
+  // moment you saw it from across the chamber
+  water += vec3(0.030, 0.042, 0.042) * fres;
   water += vec3(0.02, 0.07, 0.06) * max(ring, 0.0);
   gl_FragColor = vec4(water, 0.82 + fres * 0.18);
   #include <colorspace_fragment>
@@ -787,6 +988,17 @@ export function buildCave(terrainMat, audio) {
     dress.castShadow = false; // all of it is already inside a shadow
     dress.receiveShadow = true;
     group.add(dress);
+  }
+
+  // ---- the portal rubble outside the arch ----
+  const gPortal = buildPortal(C, rand);
+  if (gPortal) {
+    markDark(gPortal, C, null);
+    const portal = new THREE.Mesh(gPortal, rockMat);
+    portal.name = 'cavePortal';
+    portal.castShadow = true; // these stand in the sun
+    portal.receiveShadow = true;
+    group.add(portal);
   }
 
   // ---- the pool ----
@@ -1014,7 +1226,10 @@ export function buildCave(terrainMat, audio) {
     const sun = uniforms.uSunI.value;
     for (const s of shafts) {
       const d = Math.hypot(p.x - s.x, p.z - s.z);
-      s.mesh.visible = active && sun > 0.05 && d < s.near;
+      // the mouth's standing daylight is what the arch looks like from WITHIN;
+      // from outside the same card reads as a pane of glass in the doorway
+      const inOnly = s.billboard && camIn < 0.12;
+      s.mesh.visible = active && sun > 0.05 && d < s.near && !inOnly;
       if (!s.mesh.visible) continue;
       // faint: a shaft of light is dust in the air, not a lamp
       s.mesh.material.opacity = 0.11 * Math.min(sun * 1.4, 1)
@@ -1374,7 +1589,7 @@ function buildThreshold(C, rand, group, noise) {
       const z = C.mouth.z + C.mouth.inz * along + C.mouth.inx * across;
       const r = caveRoom(x, z, room);
       if (!r) continue;
-      const rr = 0.22 + rand() * 0.45;
+      const rr = 0.16 + rand() * 0.34;
       // a shallow cap of a sphere: a cushion, not a coin
       const g = new THREE.SphereGeometry(rr, 9, 3, 0, Math.PI * 2, 0, Math.PI * 0.44);
       const gp = g.attributes.position;
@@ -1395,9 +1610,10 @@ function buildThreshold(C, rand, group, noise) {
       const lit = 1 - sstep(0, 6, Math.max(along, 0));
       for (let v = 0; v < n; v++) {
         const k = (0.72 + lit * 0.45) * (0.88 + noise.fbm(x * 1.7 + v, z * 1.7, 2) * 0.24);
-        col[v * 3] = k * 0.92;
-        col[v * 3 + 1] = k * 1.06;
-        col[v * 3 + 2] = k * 0.74;
+        // gray-green, not billiard felt: moss on limestone is half stone dust
+        col[v * 3] = k * 0.96;
+        col[v * 3 + 1] = k * 1.03;
+        col[v * 3 + 2] = k * 0.82;
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       parts.push(flat(g));
@@ -1448,9 +1664,8 @@ function buildThreshold(C, rand, group, noise) {
 }
 
 // -------------------------------------------------------------- human traces
-// Sparse and old: a ring of fire-blacked stones with cold charcoal in it, and
-// a scatter of ochre handprints on the wall beside it. Somebody sheltered here
-// once. Nothing says who.
+// Sparse and old: a ring of fire-blacked stones with cold charcoal in it.
+// Somebody sheltered here once. Nothing says who.
 function buildTraces(C, rand, group, rockMat, noise) {
   const ch = C.chambers[0];
   const room = {};
@@ -1519,97 +1734,6 @@ function buildTraces(C, rand, group, rockMat, noise) {
     group.add(char);
   }
 
-  // the handprints: walk out to the wall, paint a few on it
-  {
-    let wall = null, a = 0;
-    for (let attempt = 0; attempt < 12 && !wall; attempt++) {
-      a = (attempt / 12) * Math.PI * 2 + rand() * 0.5;
-      let wx = site.x, wz = site.z;
-      for (let k = 1; k <= 24; k++) {
-        const x = site.x + Math.cos(a) * k * 0.4, z = site.z + Math.sin(a) * k * 0.4;
-        const r = caveRoom(x, z, room);
-        if (!r || r.headroom < 1.7) { if (k > 2) wall = { x: wx, z: wz }; break; }
-        wx = x; wz = z;
-      }
-    }
-    if (!wall) return;
-    const tex = handTexture();
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide,
-      color: 0x8c4a34, opacity: 0.85,
-    });
-    const g = new THREE.Group();
-    g.name = 'caveHandprints';
-    const nHands = 3 + Math.floor(rand() * 4);
-    const r0 = caveRoom(wall.x, wall.z, room);
-    for (let i = 0; i < nHands; i++) {
-      const s = 0.17 + rand() * 0.05;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s * 1.25), mat);
-      const off = (i - (nHands - 1) / 2) * (0.26 + rand() * 0.1);
-      m.position.set(
-        wall.x - Math.sin(a) * off,
-        (r0 ? r0.floor : site.floor) + 1.05 + (rand() - 0.5) * 0.5,
-        wall.z + Math.cos(a) * off
-      );
-      m.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI / 2;
-      m.rotation.z = (rand() - 0.5) * 0.35;
-      g.add(m);
-    }
-    group.add(g);
-  }
-}
-
-// A left hand, palm to the rock, blown in ochre: the oldest picture there is.
-let _handTex = null;
-function handTexture() {
-  if (_handTex) return _handTex;
-  const S = 128;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const x = c.getContext('2d');
-  x.fillStyle = 'rgba(0,0,0,0)';
-  x.fillRect(0, 0, S, S);
-  x.fillStyle = '#ffffff';
-  // palm
-  x.beginPath();
-  x.ellipse(S * 0.5, S * 0.66, S * 0.20, S * 0.21, 0, 0, Math.PI * 2);
-  x.fill();
-  // four fingers and a thumb
-  const fingers = [
-    [0.34, 0.42, 0.052, 0.20, -0.22],
-    [0.45, 0.36, 0.055, 0.26, -0.07],
-    [0.56, 0.37, 0.055, 0.25, 0.07],
-    [0.66, 0.45, 0.050, 0.18, 0.24],
-  ];
-  for (const [fx, fy, fw, fh, tilt] of fingers) {
-    x.save();
-    x.translate(S * fx, S * fy);
-    x.rotate(tilt);
-    x.beginPath();
-    x.ellipse(0, 0, S * fw, S * fh * 0.5, 0, 0, Math.PI * 2);
-    x.fill();
-    x.restore();
-  }
-  x.save();
-  x.translate(S * 0.28, S * 0.70);
-  x.rotate(-0.8);
-  x.beginPath();
-  x.ellipse(0, 0, S * 0.055, S * 0.11, 0, 0, Math.PI * 2);
-  x.fill();
-  x.restore();
-  // blown pigment: soften and freckle it, since it was sprayed, not stamped
-  x.globalCompositeOperation = 'destination-out';
-  const rand = mulberry32(4111);
-  for (let i = 0; i < 900; i++) {
-    x.globalAlpha = 0.05 + rand() * 0.3;
-    x.fillRect(rand() * S, rand() * S, 1 + rand() * 3, 1 + rand() * 3);
-  }
-  x.globalAlpha = 1;
-  x.globalCompositeOperation = 'source-over';
-  _handTex = new THREE.CanvasTexture(c);
-  _handTex.colorSpace = THREE.SRGBColorSpace;
-  _handTex.userData.shared = true; // one hand serves every island
-  return _handTex;
 }
 
 // -------------------------------------------------------- the /components bench

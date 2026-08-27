@@ -138,10 +138,18 @@ export const causticTexture = () => shared('caustic', paintCausticTexture);
 export const cloudTexture = (seed = 71) => shared('cloud:' + seed, () => paintCloudTexture(seed));
 // The cave's own limestone, and the wet flowstone that runs down it. Session
 // shared: the same rock serves every island's cave, and the sweep leaves them.
+// Three maps from ONE painter pass (albedo, height→normal, roughness), so
+// every scallop the colour shows is also a dent the light rakes and a hollow
+// the wet sits in.
+let _caveRock = null;
 export const caveRockTextures = () => {
-  const map = shared('caverock', paintCaveRockTexture);
-  const normalMap = shared('caverock:n', () => track(tex(canvasToNormal(paintCaveRockHeight(), 2.6), { srgb: false })));
-  return { map, normalMap };
+  if (!_caveRock) {
+    _caveRock = paintCaveRock();
+    _caveRock.map.userData.shared = true;
+    _caveRock.normalMap.userData.shared = true;
+    _caveRock.roughnessMap.userData.shared = true;
+  }
+  return _caveRock;
 };
 export const guanoTexture = () => shared('guano', paintGuanoTexture);
 
@@ -322,99 +330,253 @@ export function rockTexture() {
 }
 
 // ------------------------------------------------------------------- the cave
-// Cave limestone: paler and cooler than the cliff rock outside, bedded in
-// near-horizontal seams, freckled with the darker mineral staining that runs
-// wherever water has come down the wall. The height pass paints the same
-// seams and the same solution pockets, so the normal map agrees with every
-// band the albedo shows.
+// Cave limestone. What makes real cave walls read as cave walls, in rough
+// order of how loudly they say it: solution scallops (nested spoon-shaped
+// hollows dissolved by flowing water, each with a sharp cusp on its downstream
+// lip), bedding seams (dark partings where the limestone was laid down, with a
+// pale calcite stringer above), wet flowstone ribbons running straight down,
+// popcorn (fields of knobbly calcite), vugs (small black solution holes), and
+// rust/manganese washes. Every feature is placed ONCE and painted three ways —
+// albedo, height and roughness — so the colour, the raking light and the wet
+// sheen all agree about where each hollow is.
 const CAVE_SEED = 311;
-function caveRockFeatures(ctx, S, rand, height) {
-  // solution pockets: shallow scallops the water left in the rock
-  for (let i = 0; i < 190; i++) {
+function paintCaveRock() {
+  const S = 512;
+  const rand = mulberry32(CAVE_SEED);
+  const macro = noiseField(S, CAVE_SEED + 1, 5, 4);      // broad tonal drift
+  const grain = noiseField(S, CAVE_SEED + 2, 4, 24);     // fine granular tooth
+  const warp = noiseField(S, CAVE_SEED + 3, 3, 3);       // bends the bedding
+  const [cA, xA] = makeCanvas(S, S); // albedo
+  const [cH, xH] = makeCanvas(S, S); // height (gray, becomes the normal map)
+  const [cR, xR] = makeCanvas(S, S); // roughness (gray, green channel read)
+
+  // ---- base fields ----
+  const imgA = xA.createImageData(S, S);
+  const imgH = xH.createImageData(S, S);
+  const imgR = xR.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      // bedding: near-horizontal beds that dip with the warp field. Integer
+      // cycle count so the seam tiles; the warp field tiles on its own.
+      const bed = Math.sin(((y + warp[i] * 150) / S) * Math.PI * 2 * 4);
+      const t = 121 + (macro[i] - 0.5) * 88 + bed * 3.5 + (grain[i] - 0.5) * 26;
+      // warm buff limestone, cooler in the dips
+      imgA.data[i * 4] = t * 1.07;
+      imgA.data[i * 4 + 1] = t * 0.985;
+      imgA.data[i * 4 + 2] = t * 0.86;
+      imgA.data[i * 4 + 3] = 255;
+      const h = 128 + (macro[i] - 0.5) * 64 + bed * 2.5 + (grain[i] - 0.5) * 34;
+      imgH.data[i * 4] = imgH.data[i * 4 + 1] = imgH.data[i * 4 + 2] = h;
+      imgH.data[i * 4 + 3] = 255;
+      const r = 225 - (macro[i] - 0.5) * 26; // dry rock, a shade glossier low
+      imgR.data[i * 4] = imgR.data[i * 4 + 1] = imgR.data[i * 4 + 2] = r;
+      imgR.data[i * 4 + 3] = 255;
+    }
+  }
+  xA.putImageData(imgA, 0, 0);
+  xH.putImageData(imgH, 0, 0);
+  xR.putImageData(imgR, 0, 0);
+
+  // Stamp a feature at every wrapped position that touches the canvas, so
+  // the tile has no bare seam through its feature work.
+  const stamp = (x, y, m, draw) => {
+    for (let ox = -S; ox <= S; ox += S) {
+      for (let oy = -S; oy <= S; oy += S) {
+        const px = x + ox, py = y + oy;
+        if (px > -m && px < S + m && py > -m && py < S + m) draw(px, py);
+      }
+    }
+  };
+
+  // ---- bedding seams: a dark parting with a pale calcite stringer above.
+  // Integer sine cycles plus a tiling noise row keep both ends meeting, and
+  // a seam near the top or bottom edge is drawn again one tile over.
+  for (let s = 0; s < 5; s++) {
+    const y0 = rand() * S;
+    const amp = 6 + rand() * 14;
+    const k = 1 + Math.floor(rand() * 2);    // integer cycles → tiles
+    const ph = rand() * Math.PI * 2;
+    const w = 1.5 + rand() * 2.5;
+    const a = 0.11 + rand() * 0.10;
+    const row = Math.floor(rand() * S);
+    const seamY = (x) => {
+      const xi = ((Math.round(x) % S) + S) % S;
+      return y0 + Math.sin((x / S) * Math.PI * 2 * k + ph) * amp
+        + (warp[row * S + xi] - 0.5) * 10;
+    };
+    for (const [ctx2, col, alpha, lw, lift] of [
+      [xA, '#57493a', a, w, 0],
+      [xA, '#ded2b8', a * 0.28, w * 0.6, -w - 1],
+      [xH, '#4c4c4c', 0.28, w, 0],
+      [xH, '#b4b4b4', 0.22, w * 0.6, -w - 1],
+      [xR, '#c8c8c8', 0.35, w, 0],
+    ]) {
+      ctx2.globalAlpha = alpha;
+      ctx2.strokeStyle = col;
+      ctx2.lineWidth = lw;
+      for (const oy of [-S, 0, S]) {
+        const band = y0 + oy;
+        if (band < -amp - 24 || band > S + amp + 24) continue;
+        ctx2.beginPath();
+        ctx2.moveTo(-8, seamY(-8) + oy + lift);
+        for (let x = 0; x <= S + 8; x += 8) ctx2.lineTo(x, seamY(x) + oy + lift);
+        ctx2.stroke();
+      }
+      ctx2.globalAlpha = 1;
+    }
+  }
+
+  // ---- solution scallops: the signature of a wall water ran over. Nested
+  // spoon hollows; each is a soft bowl with a crisp bright cusp along its
+  // lower lip. Clustered, because dissolution worked seam by seam.
+  for (let cl = 0; cl < 26; cl++) {
+    const cx = rand() * S, cy = rand() * S;
+    const cr = 26 + rand() * 60;
+    const n = 8 + Math.floor(rand() * 16);
+    for (let i = 0; i < n; i++) {
+      const a2 = rand() * Math.PI * 2;
+      const rr2 = Math.sqrt(rand()) * cr;
+      const x = cx + Math.cos(a2) * rr2, y = cy + Math.sin(a2) * rr2;
+      const r = 5 + rand() * 15;
+      const ry = r * (0.55 + rand() * 0.35);
+      const tilt = (rand() - 0.5) * 0.9;
+      stamp(x, y, r + 4, (px, py) => {
+        // the bowl: darker and deeper toward its upper half
+        const g = xA.createRadialGradient(px, py - ry * 0.25, r * 0.1, px, py, r);
+        g.addColorStop(0, 'rgba(70,60,48,0.34)');
+        g.addColorStop(1, 'rgba(70,60,48,0)');
+        xA.fillStyle = g;
+        xA.beginPath();
+        xA.ellipse(px, py, r, ry, tilt, 0, Math.PI * 2);
+        xA.fill();
+        const gh = xH.createRadialGradient(px, py - ry * 0.25, r * 0.1, px, py, r);
+        gh.addColorStop(0, 'rgba(38,38,38,0.55)');
+        gh.addColorStop(1, 'rgba(38,38,38,0)');
+        xH.fillStyle = gh;
+        xH.beginPath();
+        xH.ellipse(px, py, r, ry, tilt, 0, Math.PI * 2);
+        xH.fill();
+        // the cusp: a bright arc along the lower lip, where the next spoon
+        // begins — in height it is a ridge, in the light a catch-line. It
+        // fades on the bigger spoons: a heavy loop that size reads as string.
+        const cuspK = Math.max(1 - (r - 6) / 12, 0.25);
+        for (const [ctx2, col, alpha] of [
+          [xA, '#cfc2a8', 0.17 * cuspK], [xH, '#e2e2e2', 0.55], [xR, '#a8a8a8', 0.3],
+        ]) {
+          ctx2.globalAlpha = alpha;
+          ctx2.strokeStyle = col;
+          ctx2.lineWidth = 1.0 + r * 0.04;
+          ctx2.beginPath();
+          ctx2.ellipse(px, py, r * 0.96, ry * 0.96, tilt, Math.PI * 0.15, Math.PI * 0.85);
+          ctx2.stroke();
+          ctx2.globalAlpha = 1;
+        }
+        // the bowl sits a touch smoother than the rock around it
+        const gr = xR.createRadialGradient(px, py, 0, px, py, r);
+        gr.addColorStop(0, 'rgba(150,150,150,0.4)');
+        gr.addColorStop(1, 'rgba(150,150,150,0)');
+        xR.fillStyle = gr;
+        xR.beginPath();
+        xR.ellipse(px, py, r, ry, tilt, 0, Math.PI * 2);
+        xR.fill();
+      });
+    }
+  }
+
+  // ---- vugs: small black solution holes, rimmed with a fleck of calcite ----
+  for (let i = 0; i < 150; i++) {
     const x = rand() * S, y = rand() * S;
-    const r = 3 + rand() * 16;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    const dark = height ? '#4a4a4a' : 'rgba(58,52,46,0.5)';
-    const edge = height ? 'rgba(120,120,120,0)' : 'rgba(58,52,46,0)';
-    g.addColorStop(0, dark);
-    g.addColorStop(1, edge);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(x, y, r, r * (0.5 + rand() * 0.5), rand() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 0.8 + rand() * 2.6;
+    stamp(x, y, r + 2, (px, py) => {
+      xA.globalAlpha = 0.5 + rand() * 0.3;
+      xA.fillStyle = '#241f19';
+      xA.beginPath(); xA.ellipse(px, py, r, r * 0.8, rand() * Math.PI, 0, Math.PI * 2); xA.fill();
+      xH.globalAlpha = 0.7;
+      xH.fillStyle = '#1c1c1c';
+      xH.beginPath(); xH.arc(px, py, r, 0, Math.PI * 2); xH.fill();
+      xA.globalAlpha = xH.globalAlpha = 1;
+    });
   }
-  // flowstone: pale wet ribbons running DOWN the wall (v is up on the cards).
-  // Sparse and faint on purpose — tiled over a whole ceiling, a strong ribbon
-  // set reads as wood grain rather than as rock.
-  for (let i = 0; i < 13; i++) {
-    ctx.globalAlpha = 0.08 + rand() * 0.13;
-    ctx.strokeStyle = height ? '#c8c8c8' : '#c6bcaa';
-    ctx.lineWidth = 3 + rand() * 11;
-    let x = rand() * S;
-    ctx.beginPath();
-    ctx.moveTo(x, -10);
-    for (let y = 0; y < S + 20; y += 24) {
-      x += (rand() - 0.5) * 16;
-      ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-}
 
-function paintCaveRockTexture() {
-  const S = 512;
-  const rand = mulberry32(CAVE_SEED);
-  const macro = noiseField(S, CAVE_SEED + 1, 5, 4);
-  const warp = noiseField(S, CAVE_SEED + 2, 3, 3);
-  const [c, ctx] = makeCanvas(S, S);
-  const img = ctx.createImageData(S, S);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const i = y * S + x;
-      // bedding seams, wobbled, plus a broad blotchy stain
-      const band = Math.sin(((y + warp[i] * 180) / S) * Math.PI * 2 * 3);
-      const tone = 118 + macro[i] * 52 - 26 + band * 6;
-      img.data[i * 4] = tone * 1.02;
-      img.data[i * 4 + 1] = tone;
-      img.data[i * 4 + 2] = tone * 0.97;
-      img.data[i * 4 + 3] = 255;
+  // ---- calcite veins: thin pale stringers, standing a hair proud ----
+  for (let v = 0; v < 2; v++) {
+    let x = rand() * S, y = rand() * S;
+    const dir = rand() * Math.PI;
+    const steps = 10 + Math.floor(rand() * 14);
+    const ptsX = [x], ptsY = [y];
+    for (let sgm = 0; sgm < steps; sgm++) {
+      x += Math.cos(dir) * (10 + rand() * 16) + (rand() - 0.5) * 8;
+      y += Math.sin(dir) * (10 + rand() * 16) + (rand() - 0.5) * 8;
+      ptsX.push(x); ptsY.push(y);
+    }
+    for (const [ctx2, col, alpha, lw] of [
+      [xA, '#dbcfb6', 0.26, 1.2], [xH, '#d8d8d8', 0.6, 1.6], [xR, '#a8a8a8', 0.35, 1.6],
+    ]) {
+      ctx2.globalAlpha = alpha;
+      ctx2.strokeStyle = col;
+      ctx2.lineWidth = lw;
+      ctx2.beginPath();
+      ctx2.moveTo(ptsX[0], ptsY[0]);
+      for (let i2 = 1; i2 < ptsX.length; i2++) ctx2.lineTo(ptsX[i2], ptsY[i2]);
+      ctx2.stroke();
+      ctx2.globalAlpha = 1;
     }
   }
-  ctx.putImageData(img, 0, 0);
-  caveRockFeatures(ctx, S, rand, false);
-  // mineral staining: rust and manganese black, in soft washes
-  for (let i = 0; i < 60; i++) {
-    ctx.globalAlpha = 0.05 + rand() * 0.11;
-    ctx.fillStyle = rand() < 0.55 ? '#6b4a2c' : '#2a2622';
-    const x = rand() * S, y = rand() * S, r = 10 + rand() * 60;
-    ctx.beginPath();
-    ctx.ellipse(x, y, r, r * (0.3 + rand() * 0.6), rand() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  return track(tex(c));
-}
 
-function paintCaveRockHeight() {
-  const S = 512;
-  const rand = mulberry32(CAVE_SEED);
-  const macro = noiseField(S, CAVE_SEED + 1, 5, 4);
-  const warp = noiseField(S, CAVE_SEED + 2, 3, 3);
-  const [c, ctx] = makeCanvas(S, S);
-  const img = ctx.createImageData(S, S);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const i = y * S + x;
-      const band = Math.sin(((y + warp[i] * 180) / S) * Math.PI * 2 * 3);
-      const v = 128 + macro[i] * 70 - 35 + band * 11;
-      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
-      img.data[i * 4 + 3] = 255;
+  // (No painted flowstone ribbons: tiled in world space they landed on every
+  // floor as chalk squiggles. The REAL flowstone — the 3D drapes the dressing
+  // builds down the walls — is the flowstone this cave shows.)
+
+  // ---- popcorn: fields of knobbly calcite, each knob a bright grain ----
+  for (let f = 0; f < 9; f++) {
+    const cx = rand() * S, cy = rand() * S, cr = 14 + rand() * 30;
+    const n = 24 + Math.floor(rand() * 40);
+    for (let i = 0; i < n; i++) {
+      const a2 = rand() * Math.PI * 2;
+      const rr2 = Math.sqrt(rand()) * cr;
+      const x = cx + Math.cos(a2) * rr2, y = cy + Math.sin(a2) * rr2;
+      const r = 0.8 + rand() * 1.8;
+      stamp(x, y, 3, (px, py) => {
+        xA.globalAlpha = 0.3;
+        xA.fillStyle = rand() < 0.5 ? '#cdc2a8' : '#baaa8c';
+        xA.beginPath(); xA.arc(px, py, r, 0, Math.PI * 2); xA.fill();
+        xH.globalAlpha = 0.6;
+        xH.fillStyle = '#efefef';
+        xH.beginPath(); xH.arc(px, py, r, 0, Math.PI * 2); xH.fill();
+        xR.globalAlpha = 0.4;
+        xR.fillStyle = '#f2f2f2';
+        xR.beginPath(); xR.arc(px, py, r + 0.6, 0, Math.PI * 2); xR.fill();
+        xA.globalAlpha = xH.globalAlpha = xR.globalAlpha = 1;
+      });
     }
   }
-  ctx.putImageData(img, 0, 0);
-  caveRockFeatures(ctx, S, rand, true);
-  return c;
+
+  // ---- mineral washes: rust where iron bled, manganese soot in the backs ----
+  for (let i = 0; i < 46; i++) {
+    const rust = rand() < 0.55;
+    const x = rand() * S, y = rand() * S, r = 12 + rand() * 55;
+    const ry = r * (0.3 + rand() * 0.6), rot = rand() * Math.PI;
+    const al = 0.05 + rand() * 0.10;
+    stamp(x, y, r + 4, (px, py) => {
+      xA.globalAlpha = al;
+      xA.fillStyle = rust ? '#77502c' : '#2b2724';
+      xA.beginPath(); xA.ellipse(px, py, r, ry, rot, 0, Math.PI * 2); xA.fill();
+      xA.globalAlpha = 1;
+      if (!rust) { // manganese crust is dull
+        xR.globalAlpha = al * 1.6;
+        xR.fillStyle = '#f0f0f0';
+        xR.beginPath(); xR.ellipse(px, py, r, ry, rot, 0, Math.PI * 2); xR.fill();
+        xR.globalAlpha = 1;
+      }
+    });
+  }
+
+  return {
+    map: track(tex(cA)),
+    normalMap: track(tex(canvasToNormal(cH, 3.4), { srgb: false })),
+    roughnessMap: track(tex(cR, { srgb: false })),
+  };
 }
 
 // Guano: the pale crusted floor under a roost, granular and streaked.

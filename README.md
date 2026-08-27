@@ -252,8 +252,8 @@ Everything is generated at startup from seeded noise — geometry, textures
   the hill and you go in with the light). Inside: stalactites and the
   stalagmites growing under them, columns where a pair finally met, flowstone
   curtains down the walls, breakdown blocks off the roof, drips you can hear
-  finding the pool, guano under the roost, and a wall somebody put ochre
-  handprints on beside a cold ring of fire-blacked stones. It gets darker the
+  finding the pool, guano under the roost, and a cold ring of fire-blacked
+  stones somebody left a long time ago. It gets darker the
   further in you go, and past a certain point the only light is the
   glowworms — colonies of them on the ceiling, each larva on its own silk
   line, dousing when you walk under and coming back up once you have gone by.
