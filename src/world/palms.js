@@ -352,7 +352,23 @@ export function palmMaterials() {
 
 // ------------------------------------------------------------------ grove
 export function buildPalms() {
-  const bark = new MeshData(), leaf = new MeshData(), husk = new MeshData();
+  // One island-spanning merged mesh per part meant one island-spanning
+  // bounding sphere: the whole grove (~200k triangles of frond alone) was
+  // submitted from every viewpoint, main pass and shadow pass alike. Trees
+  // now write into a MeshData triple per 48m cell, chosen from a position
+  // that is already decided when the tree is grown — no rand() is drawn by
+  // the routing, so the grove is byte-identical, just split into meshes
+  // that can actually cull.
+  const cellData = new Map();
+  const dataFor = (x, z) => {
+    const key = Math.floor(x / 48) + ':' + Math.floor(z / 48);
+    let d = cellData.get(key);
+    if (!d) {
+      d = { bark: new MeshData(), leaf: new MeshData(), husk: new MeshData() };
+      cellData.set(key, d);
+    }
+    return d;
+  };
   const rand = mulberry32(subSeed('palms'));
 
   // grow the grove from the seed: a hero palm leaning out over the water by
@@ -434,7 +450,8 @@ export function buildPalms() {
       : rand() * Math.PI * 2;
     const leanDir = new THREE.Vector2(Math.cos(leanA), Math.sin(leanA));
     if (s.leanOut) leanDir.set(Math.cos(s.az), Math.sin(s.az)); // out toward the sea
-    trees.push(buildPalm(bark, leaf, husk, {
+    const d = dataFor(x, z);
+    trees.push(buildPalm(d.bark, d.leaf, d.husk, {
       x, z, height: s.height, leanDir, leanAmount: s.lean, seed: subSeed('palm' + i),
     }));
   };
@@ -458,7 +475,7 @@ export function buildPalms() {
     const a = rand() * Math.PI * 2;
     const gp = t.base.clone().add(new THREE.Vector3(Math.cos(a) * 3, 0, Math.sin(a) * 3));
     gp.y = islandHeight(gp.x, gp.z) + 0.1;
-    buildFrond(leaf, {
+    buildFrond(dataFor(gp.x, gp.z).leaf, {
       origin: gp,
       crownUp: new THREE.Vector3(Math.cos(a + 1), 2.2, Math.sin(a + 1)).normalize(),
       azimuth: rand() * 6.28, pitch: 1.45,
@@ -484,8 +501,10 @@ export function buildPalms() {
         const az = along(az0, (xr() - 0.5) * 24);
         const r = walkBack(az, shoreRadius(az) - (5 + xr() * 12));
         const leanA = xr() * Math.PI * 2;
-        trees.push(buildPalm(bark, leaf, husk, {
-          x: Math.cos(az) * r, z: Math.sin(az) * r,
+        const px = Math.cos(az) * r, pz = Math.sin(az) * r;
+        const d = dataFor(px, pz);
+        trees.push(buildPalm(d.bark, d.leaf, d.husk, {
+          x: px, z: pz,
           height: 5.4 + xr() * 3.4,
           leanDir: new THREE.Vector2(Math.cos(leanA), Math.sin(leanA)),
           leanAmount: 0.4 + xr() * 1.0,
@@ -503,11 +522,16 @@ export function buildPalms() {
 
   const group = new THREE.Group();
   group.name = 'palms';
-  for (const [data, mat] of [[bark, barkMat], [leaf, leafMat], [husk, huskMat]]) {
-    const mesh = new THREE.Mesh(data.build(), mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
+  // one mesh per part per occupied cell; the three materials stay shared,
+  // so the whole grove still compiles the same three programs
+  for (const d of cellData.values()) {
+    for (const [data, mat] of [[d.bark, barkMat], [d.leaf, leafMat], [d.husk, huskMat]]) {
+      if (!data.pos.length) continue;
+      const mesh = new THREE.Mesh(data.build(), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
   }
   return { group, trees };
 }

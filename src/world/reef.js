@@ -1337,19 +1337,38 @@ export function buildReef() {
   const geos = byKind(reefGeometry);
 
   const _c = new THREE.Color();
+  // One island-wide InstancedMesh per kind carried every garden at once:
+  // its bounding sphere spanned the island, so culling never dropped a
+  // single one of the reef's ~1M triangles, from the summit or the sea.
+  // Instances are bucketed here into ~24m cells at emit time — every rand()
+  // above has already drawn, so the layout is byte-identical; the same
+  // corals just arrive in garden-sized meshes whose spheres actually leave
+  // the frustum. Matrices are write-once, so real culling is safe.
+  const CELL = 24;
   for (const [kind, list] of Object.entries(kinds)) {
     if (!list.length) continue;
-    const inst = new THREE.InstancedMesh(geos[kind], mats[kind], list.length);
-    inst.frustumCulled = false;
-    inst.name = 'reef-' + kind;
-    for (let i = 0; i < list.length; i++) {
-      inst.setMatrixAt(i, list[i].m);
-      const t = list[i].tint;
-      inst.setColorAt(i, t ? _c.setRGB(t[0], t[1], t[2]) : _c.setRGB(1, 1, 1));
+    const buckets = new Map();
+    for (const item of list) {
+      const e = item.m.elements;
+      const key = Math.floor(e[12] / CELL) + ':' + Math.floor(e[14] / CELL);
+      let b = buckets.get(key);
+      if (!b) { b = []; buckets.set(key, b); }
+      b.push(item);
     }
-    inst.instanceMatrix.needsUpdate = true;
-    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-    group.add(inst);
+    for (const b of buckets.values()) {
+      const inst = new THREE.InstancedMesh(geos[kind], mats[kind], b.length);
+      inst.name = 'reef-' + kind;
+      for (let i = 0; i < b.length; i++) {
+        inst.setMatrixAt(i, b[i].m);
+        const t = b[i].tint;
+        inst.setColorAt(i, t ? _c.setRGB(t[0], t[1], t[2]) : _c.setRGB(1, 1, 1));
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.computeBoundingSphere();
+      inst.boundingSphere.radius += 1; // room for the underwater sway
+      group.add(inst);
+    }
   }
 
   // ---- giant clams: individual, so they can snap shut when you loom ----

@@ -77,7 +77,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.08, 42000);
+// far plane 35km: the ocean's far ring ends at 30km and the fog is opaque
+// long before that — the old 42km bought nothing but depth precision loss
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.08, 35000);
 
 const audio = new OceanAudio();
 
