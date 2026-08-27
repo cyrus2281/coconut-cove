@@ -944,9 +944,16 @@ export function terrainHeight(x, z) {
 }
 
 export function islandNormal(x, z, eps = 0.35) {
+  return islandNormalInto(x, z, new THREE.Vector3(), eps);
+}
+
+// The same normal into a caller-owned vector: the per-frame callers (nuts,
+// prints, the stranded bottle, the nesting turtle) were allocating a fresh
+// Vector3 apiece every frame through the one above.
+export function islandNormalInto(x, z, out, eps = 0.35) {
   const hx = islandHeight(x + eps, z) - islandHeight(x - eps, z);
   const hz = islandHeight(x, z + eps) - islandHeight(x, z - eps);
-  return new THREE.Vector3(-hx / (2 * eps), 1, -hz / (2 * eps)).normalize();
+  return out.set(-hx / (2 * eps), 1, -hz / (2 * eps)).normalize();
 }
 
 // Allocation-free normal.y — the gate hot placement loops and the player's
@@ -1035,7 +1042,20 @@ export function biomeAt(x, z, pre) {
 // its contours and biome washes straight out of them, so opening the chart
 // never re-bakes a million height samples. `biome` is the very array the
 // biome texture holds, so only `heights` costs anything to keep around.
+// The synchronous bake: drains the generator in one breath. Tooling and the
+// live reseed path (auditMany) still call this.
 export function bakeMaps(size = 1024) {
+  const g = bakeMapsGen(size);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+// The same bake as a generator: it yields its progress (0..1) every 64 rows
+// so the boot can breathe between slices and paint a loading bar. Row order
+// is identical to the drained version, so both produce the same island bit
+// for bit — islandHeight is a pure function of the seed, never of timing.
+export function* bakeMapsGen(size = 1024) {
   const HH = S.HMAP_HALF;
   const hs = new Float32Array(size * size);
   const hdata = new Uint16Array(size * size);
@@ -1047,6 +1067,7 @@ export function bakeMaps(size = 1024) {
       hs[j * size + i] = h;
       hdata[j * size + i] = THREE.DataUtils.toHalfFloat(h);
     }
+    if ((j & 63) === 63) yield (j + 1) / (2 * size);
   }
   const heightTex = new THREE.DataTexture(hdata, size, size, THREE.RedFormat, THREE.HalfFloatType);
   heightTex.magFilter = heightTex.minFilter = THREE.LinearFilter;
@@ -1075,6 +1096,7 @@ export function bakeMaps(size = 1024) {
       bdata[k + 2] = Math.round(W.rock * 255);
       bdata[k + 3] = Math.round(W.forest * 255);
     }
+    if ((j & 63) === 63) yield (size + j + 1) / (2 * size);
   }
   const biomeTex = new THREE.DataTexture(bdata, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
   biomeTex.magFilter = biomeTex.minFilter = THREE.LinearFilter;
@@ -1109,7 +1131,12 @@ function chunkGeometry(x0, z0, segs, skirt) {
   const pos = new Float32Array((n * n + skirtVerts) * 3);
   const nrm = new Float32Array((n * n + skirtVerts) * 3);
   const uv = new Float32Array((n * n + skirtVerts) * 2);
-  const idx = [];
+  // exact size, computed up front: a fine chunk used to push ~14k indices
+  // into a plain array one at a time, ~1M pushes across the whole ground.
+  // Width picked the way setIndex(array) would have, so buffers match.
+  const IndexType = n * n + skirtVerts > 65536 ? Uint32Array : Uint16Array;
+  const idx = new IndexType(segs * segs * 6 + (skirt ? 4 * (n - 1) * 6 : 0));
+  let ic = 0;
   const TILE = 5.2;
 
   for (let j = 0; j < n; j++) {
@@ -1134,7 +1161,9 @@ function chunkGeometry(x0, z0, segs, skirt) {
   for (let j = 0; j < segs; j++) {
     for (let i = 0; i < segs; i++) {
       const a = j * n + i, b = a + 1, c = a + n, dd = c + 1;
-      idx.push(a, c, b, b, c, dd); // wound to face +Y
+      // wound to face +Y
+      idx[ic++] = a; idx[ic++] = c; idx[ic++] = b;
+      idx[ic++] = b; idx[ic++] = c; idx[ic++] = dd;
     }
   }
 
@@ -1167,7 +1196,8 @@ function chunkGeometry(x0, z0, segs, skirt) {
         const s0 = base + k, s1 = base + k + 1;
         // each edge walks with the chunk on its LEFT, so rim→skirt quads
         // wound this way face outward
-        idx.push(r0, r1, s0, r1, s1, s0);
+        idx[ic++] = r0; idx[ic++] = r1; idx[ic++] = s0;
+        idx[ic++] = r1; idx[ic++] = s1; idx[ic++] = s0;
       }
     }
   }
@@ -1176,7 +1206,7 @@ function chunkGeometry(x0, z0, segs, skirt) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(idx);
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeBoundingSphere();
   return geo;
 }

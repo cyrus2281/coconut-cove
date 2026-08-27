@@ -271,7 +271,7 @@ function fireRig(rand, site, where) {
   // ---- live state ----
   let fireK = 1;
 
-  function update(t, dt) {
+  function update(t, dt, near = true) {
     const storm = uniforms.uStorm.value;
     const wet = uniforms.uRainWet.value;
     // rain beats the flames down; lingering soak keeps them shy afterwards
@@ -285,7 +285,10 @@ function fireRig(rand, site, where) {
     const night = uniforms.uNightF.value;
     light.intensity = fireK * fl * (1.1 + night * 2.1);
 
-    // embers
+    // embers: centimetre sparks, invisible past the gate — the far fire keeps
+    // its flames, light and smoke, but stops simulating and re-uploading two
+    // particle buffers a frame for sparks nobody can resolve
+    if (!near) return updateSmoke(t, dt);
     const wind = uniforms.uWindDir.value, windAmp = uniforms.uWindAmp.value;
     for (const e of embers) {
       e.age += dt;
@@ -318,6 +321,14 @@ function fireRig(rand, site, where) {
     embGeo.attributes.position.needsUpdate = true;
     embGeo.attributes.color.needsUpdate = true;
 
+    updateSmoke(t, dt);
+  }
+
+  // smoke runs regardless of distance: a rising column off the other camp
+  // is visible from across the bay in a way a spark never is
+  function updateSmoke(t, dt) {
+    const storm = uniforms.uStorm.value;
+    const wind = uniforms.uWindDir.value, windAmp = uniforms.uWindAmp.value;
     // smoke: thicker while rain is quenching the fire
     const smokeK = 0.10 + (1 - fireK) * 0.16 + storm * 0.06;
     for (const s of smokes) {
@@ -339,7 +350,7 @@ function fireRig(rand, site, where) {
   return { group, where, update, pos: S.clone(), fireK: () => fireK };
 }
 
-export function buildCampfire(trees = []) {
+export function buildCampfire(trees = [], player = null) {
   const group = new THREE.Group();
   group.name = 'campfire';
 
@@ -360,7 +371,12 @@ export function buildCampfire(trees = []) {
     // 'beach' | 'summit'
     fire: (where) => fires.find((f) => f.where === where) || fires[0],
     update(t, dt) {
-      for (const f of fires) f.update(t, dt);
+      for (const f of fires) {
+        // ember sparks are only worth simulating with someone there to see them
+        const near = !player
+          || (f.pos.x - player.pos.x) ** 2 + (f.pos.z - player.pos.z) ** 2 < 3600; // 60m
+        f.update(t, dt, near);
+      }
     },
   };
 }

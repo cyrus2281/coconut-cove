@@ -15,6 +15,9 @@ import { shellTexture, barkTexture } from '../core/textures.js';
 import { MeshData, windify } from './palms.js';
 import { figBase } from './fig.js';
 
+// blade-vert scratch: grassTuft alone was allocating ~93k Vector3s per build
+const _bv = new THREE.Vector3();
+
 let scatterNoise = null; // recreated per island inside buildScatter
 let coastK = 1; // sandy-coastline factor vs the old 47m island, set per build
 
@@ -434,7 +437,18 @@ function placeDriftwood(group) {
 
 function placeGrass(group) {
   const rand = mulberry32(subSeed('grass'));
-  const data = new MeshData();
+  // One island-wide grass mesh had an island-wide bounding sphere: all 860
+  // tufts rasterized into every frame and every shadow pass. Tufts write
+  // into a MeshData per 60m cell instead, chosen from the already-drawn
+  // (x, z) — the routing draws nothing, so the meadow is byte-identical,
+  // just split into meshes that cull.
+  const cells = new Map();
+  const dataFor = (x, z) => {
+    const key = Math.floor(x / 60) + ':' + Math.floor(z / 60);
+    let d = cells.get(key);
+    if (!d) { d = new MeshData(); cells.set(key, d); }
+    return d;
+  };
 
   // dune grass: the beach apron and dune crests, as it always was
   let tufts = 0;
@@ -448,7 +462,7 @@ function placeGrass(group) {
     if (lagoonFreeboard(x, z) < 0.1) continue; // not in the pond — reeds go there
     if (scatterNoise.noise(x * 0.055, z * 0.055) < 0.02) continue;
     tufts++;
-    grassTuft(data, x, z, rand);
+    grassTuft(dataFor(x, z), x, z, rand);
   }
 
   // meadow grass: greener, taller tufts scattered through the interior
@@ -466,13 +480,16 @@ function placeGrass(group) {
     if (tq && tq.d < 1.4) continue;
     if (scatterNoise.noise(x * 0.05 + 31, z * 0.05) < -0.1) continue;
     meadow++;
-    grassTuft(data, x, z, rand, islandHeight, { tall: 1.45, green: 1.5 });
+    grassTuft(dataFor(x, z), x, z, rand, islandHeight, { tall: 1.45, green: 1.5 });
   }
 
-  const mesh = new THREE.Mesh(data.build(), grassMaterial());
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  group.add(mesh);
+  const mat = grassMaterial(); // shared: the whole meadow is still one program
+  for (const d of cells.values()) {
+    const mesh = new THREE.Mesh(d.build(), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
 }
 
 // One tuft of dune grass: a couple of dozen creased blades leaning off a
@@ -508,8 +525,8 @@ export function grassTuft(data, x, z, rand, ground = islandHeight, style = {}) {
       const fl = t * t * 0.55;
       const sideA = Math.cos(la + Math.PI / 2) * w, sideB = Math.sin(la + Math.PI / 2) * w;
       rows.push([
-        data.vert(new THREE.Vector3(px - sideA, py, pz - sideB), 0, t, col, fl, phase),
-        data.vert(new THREE.Vector3(px + sideA, py, pz + sideB), 1, t, col, fl, phase),
+        data.vert(_bv.set(px - sideA, py, pz - sideB), 0, t, col, fl, phase),
+        data.vert(_bv.set(px + sideA, py, pz + sideB), 1, t, col, fl, phase),
       ]);
     }
     data.quad(rows[0][0], rows[0][1], rows[1][0], rows[1][1]);
@@ -736,8 +753,11 @@ function placeReeds(group) {
   const lagoons = lagoonsInfo();
   if (!lagoons.length) return;
   const rand = mulberry32(subSeed('reeds'));
-  const data = new MeshData();
+  // one mesh per pond, not one spanning both basins: each fringe carries a
+  // sphere the size of its own pond and culls with it
+  let mat = null;
   for (const L of lagoons) {
+    const data = new MeshData();
     // clump budget follows the pond's shoreline length
     const budget = Math.round(75 * Math.min(L.rW / 7.5, 1));
     let clumps = 0;
@@ -750,12 +770,13 @@ function placeReeds(group) {
       clumps++;
       reedClump(data, x, z, rand);
     }
+    if (!data.pos.length) continue;
+    if (!mat) mat = reedMaterial();
+    const mesh = new THREE.Mesh(data.build(), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
   }
-  if (!data.pos.length) return;
-  const mesh = new THREE.Mesh(data.build(), reedMaterial());
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  group.add(mesh);
 }
 
 // One clump of pond reeds: taller, stiffer and greener than dune grass,
@@ -786,8 +807,8 @@ export function reedClump(data, x, z, rand, ground = islandHeight) {
       const fl = t * t * 0.5;
       const sideA = Math.cos(la + Math.PI / 2) * w, sideB = Math.sin(la + Math.PI / 2) * w;
       rows.push([
-        data.vert(new THREE.Vector3(px - sideA, py, pz - sideB), 0, t, col, fl, phase),
-        data.vert(new THREE.Vector3(px + sideA, py, pz + sideB), 1, t, col, fl, phase),
+        data.vert(_bv.set(px - sideA, py, pz - sideB), 0, t, col, fl, phase),
+        data.vert(_bv.set(px + sideA, py, pz + sideB), 1, t, col, fl, phase),
       ]);
     }
     for (let s = 0; s < SEGS; s++) {
@@ -804,15 +825,24 @@ export function reedMaterial() {
 
 function placeSeaweed(group) {
   const rand = mulberry32(subSeed('seaweed'));
-  const data = new MeshData();
+  // wrack lies scattered around the whole coastline: bucket the clumps into
+  // 60m cells (from coordinates already drawn) so each patch culls alone
+  const cells = new Map();
   for (let c = 0; c < Math.round(14 * coastK); c++) {
     const p = shorePoint(rand, -0.15, 0.5);
     if (!p) continue;
-    seaweedClump(data, p.x, p.z, rand);
+    const key = Math.floor(p.x / 60) + ':' + Math.floor(p.z / 60);
+    let d = cells.get(key);
+    if (!d) { d = new MeshData(); cells.set(key, d); }
+    seaweedClump(d, p.x, p.z, rand);
   }
-  const mesh = new THREE.Mesh(data.build(), seaweedMaterial());
-  mesh.receiveShadow = true;
-  group.add(mesh);
+  let mat = null;
+  for (const d of cells.values()) {
+    if (!mat) mat = seaweedMaterial();
+    const mesh = new THREE.Mesh(d.build(), mat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
 }
 
 // A tangle of wrack: a few limp ribbons flung down where the last high tide
@@ -837,8 +867,8 @@ export function seaweedClump(data, x, z, rand, ground = islandHeight) {
       const sideA = Math.cos(a + Math.PI / 2) * w * (1 - t * 0.5);
       const sideB = Math.sin(a + Math.PI / 2) * w * (1 - t * 0.5);
       rows.push([
-        data.vert(new THREE.Vector3(px - sideA, py, pz - sideB), 0, t, col, 0, 0),
-        data.vert(new THREE.Vector3(px + sideA, py, pz + sideB), 1, t, col, 0, 0),
+        data.vert(_bv.set(px - sideA, py, pz - sideB), 0, t, col, 0, 0),
+        data.vert(_bv.set(px + sideA, py, pz + sideB), 1, t, col, 0, 0),
       ]);
     }
     for (let s = 0; s < SEGS; s++) {

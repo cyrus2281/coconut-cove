@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { uniforms } from '../core/env.js';
 import { swashUniforms, SWASH_GLSL } from './swash.js';
 import { footprintTextures } from '../core/textures.js';
-import { islandNormal } from './island.js';
+import { islandNormalInto } from './island.js';
 
 const MAX_PRINTS = 1024;
 const LIFE_SECONDS = 90;
@@ -161,10 +161,22 @@ export function buildFootprints() {
 
   let cursor = 0;
   const m = new THREE.Matrix4();
-  const right = new THREE.Vector3(), fwd = new THREE.Vector3();
+  const right = new THREE.Vector3(), fwd = new THREE.Vector3(), up = new THREE.Vector3();
+
+  // one print changed, one print uploaded: a stamp used to re-send all 1024
+  // instance matrices plus four attributes (~80KB) to write a single slot,
+  // which a hatchling boil did every frame
+  function markOne(i) {
+    mesh.instanceMatrix.addUpdateRange(i * 16, 16);
+    mesh.instanceMatrix.needsUpdate = true;
+    for (const attr of [stamps, heights, sides, kinds]) {
+      attr.addUpdateRange(i, 1);
+      attr.needsUpdate = true;
+    }
+  }
 
   function stamp(x, z, h, dirX, dirZ, side, kind = 0, size = 1) {
-    const up = islandNormal(x, z);
+    islandNormalInto(x, z, up);
     fwd.set(dirX, 0, dirZ).addScaledVector(up, -(dirX * up.x + dirZ * up.z)).normalize();
     right.crossVectors(up, fwd).normalize();
     m.makeBasis(right.multiplyScalar(size), up, fwd.multiplyScalar(size));
@@ -174,11 +186,7 @@ export function buildFootprints() {
     heights.setX(cursor, h);
     sides.setX(cursor, side);
     kinds.setX(cursor, kind);
-    mesh.instanceMatrix.needsUpdate = true;
-    stamps.needsUpdate = true;
-    heights.needsUpdate = true;
-    sides.needsUpdate = true;
-    kinds.needsUpdate = true;
+    markOne(cursor);
     cursor = (cursor + 1) % MAX_PRINTS;
   }
 
@@ -188,6 +196,10 @@ export function buildFootprints() {
       mesh.setMatrixAt(i, zero);
       stamps.setX(i, -1e6);
     }
+    // whole-buffer change: drop any pending one-print ranges or the upload
+    // would only carry those slots
+    mesh.instanceMatrix.clearUpdateRanges();
+    stamps.clearUpdateRanges();
     mesh.instanceMatrix.needsUpdate = true;
     stamps.needsUpdate = true;
     cursor = 0;

@@ -281,7 +281,29 @@
     #mute .off { display: none; }
     #mute.muted .on { display: none; }
     #mute.muted .off { display: block; }
-    #loading { font-family: ui-monospace, Menlo, monospace; font-size: 13px; opacity: 0.6; }
+    /* the seedling state of the title screen: a line, a bar, and the phase
+       the island is growing through. Painted by the HTML parser itself, so
+       it is on screen before a single line of the build has run. */
+    #loading {
+      font-family: ui-monospace, Menlo, monospace; font-size: 13px; opacity: 0.75;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      margin-top: 12px; min-height: 53px;
+    }
+    #loading.done { display: none; }
+    #loadBar {
+      width: 220px; height: 3px; border-radius: 2px;
+      background: rgba(242, 237, 226, 0.16); overflow: hidden;
+    }
+    #loadFill {
+      display: block; height: 100%; width: 0%;
+      background: rgba(255, 235, 200, 0.8); border-radius: 2px;
+      transition: width 0.25s ease;
+    }
+    #loadPhase { font-size: 11px; opacity: 0.55; letter-spacing: 0.1em; }
+    #enter.hidden { display: none; }
+    /* regrowing the island mid-game (R): the title sheet returns in its
+       seeding dress — no button, no key chart, just the growing line */
+    #overlay.seeding #enter, #overlay.seeding #controls, #overlay.seeding #touchNote { display: none; }
 
     /* under the surface: a soft teal mask-tint with a darker rim */
     #uw {
@@ -469,7 +491,12 @@
   <div id="overlay">
     <h1>🌴 Coconut Cove</h1>
     <p class="sub">an island, grown entirely from code</p>
-    <button id="enter">walk the beach</button>
+    <div id="loading">
+      <div id="loadLine">seeding the world…</div>
+      <div id="loadBar"><i id="loadFill"></i></div>
+      <div id="loadPhase">waking the code</div>
+    </div>
+    <button id="enter" class="hidden">walk the beach</button>
     <div id="controls">
       <span><b>W A S D</b>move</span>
       <span><b>mouse</b>look</span>

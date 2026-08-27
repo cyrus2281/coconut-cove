@@ -22,6 +22,7 @@ export class OceanAudio {
     this.player = null;
     this.crowns = [];
     this.fires = [];
+    this._ctlT = -1e9; // last control-rate update (see update())
   }
 
   attachWorld(player, crowns) {
@@ -56,9 +57,16 @@ export class OceanAudio {
       if (this.ctx.state === 'suspended') this.ctx.resume();
       return;
     }
+    // The context must be born inside the user's gesture to be allowed to
+    // sound, but the graph under it is thousands of samples of noise shaping
+    // the click has no reason to wait for: build it on the next tick, once
+    // the title has started its fade.
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.ctx = ctx;
+    setTimeout(() => this._buildGraph(ctx), 0);
+  }
 
+  _buildGraph(ctx) {
     // 4s loop of pink-ish noise
     const len = ctx.sampleRate * 4;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -148,7 +156,15 @@ export class OceanAudio {
   }
 
   update(t) {
-    if (!this.ctx) return;
+    if (!this.master) return;
+    // Every write below is a setTargetAtTime ramp smoothed over 0.12-0.5s;
+    // sixty control writes a second cannot resolve through that. ~12Hz is
+    // audibly identical and drops ~1500 automation events a second (and the
+    // nearest-palm scan and terrain query that ride along) to a couple
+    // hundred. The one-shots (splash, gull, thock…) are separate methods
+    // and stay instant.
+    if (t - this._ctlT < 0.083) return;
+    this._ctlT = t;
     const now = this.ctx.currentTime;
     const p = this.player;
     const storm = uniforms.uStorm.value;
@@ -263,7 +279,7 @@ export class OceanAudio {
 
   // a two-syllable "kee-yah" from a world position
   gullCry(x, z) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 95) return;
     const ctx = this.ctx;
@@ -300,7 +316,7 @@ export class OceanAudio {
   // a bat's social chitter: a fast run of tiny down-slurred squeaks, right
   // at the top of the mix and very quiet — half-heard once, at dusk
   chitter(x, z) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 26) return;
     const ctx = this.ctx;
@@ -332,7 +348,7 @@ export class OceanAudio {
   // rasp is what makes a macaw a macaw) over a breathy attack. Positional,
   // like the gull, so a call places itself in the trees around you.
   parrotSquawk(x, z) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 130) return;
     const ctx = this.ctx;
@@ -393,7 +409,7 @@ export class OceanAudio {
 
   // the hollow knock of a booted coconut
   thock(x, z) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 30) return;
     const ctx = this.ctx;
@@ -427,7 +443,7 @@ export class OceanAudio {
   // a chuff crosses a hundred metres of flat water easily, which is exactly
   // the range the pod is heard from.
   chuff(x, z, k = 1) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 180) return;
     const ctx = this.ctx;
@@ -491,7 +507,7 @@ export class OceanAudio {
 
   // a body hitting the water: a burst of filtered noise sweeping down
   splash(intensity = 0.6) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
@@ -512,7 +528,7 @@ export class OceanAudio {
 
   // one exhaled bubble: a tiny sine blip curling upward in pitch
   bubble() {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const o = ctx.createOscillator();
@@ -530,7 +546,7 @@ export class OceanAudio {
   }
 
   setRain(k) {
-    if (!this.ctx || !this.rainHi) return;
+    if (!this.rainHi) return;
     const now = this.ctx.currentTime;
     this.rainHi.g.gain.setTargetAtTime(k * 0.5, now, 0.8);
     this.rainLo.g.gain.setTargetAtTime(k * 0.28, now, 0.8);
@@ -541,7 +557,7 @@ export class OceanAudio {
   // the geometry of it: how far off the bolt read, and which way to point it.
   // `from` (the strike point) pans the whole thing to that bearing.
   thunder(delay = 1, intensity = 1, from = null) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const ctx = this.ctx;
 
     let out = this.fx;
@@ -586,7 +602,7 @@ export class OceanAudio {
   // six, under a near-infrasonic sine — deliberately quiet, more a pressure
   // in the room than a sound, and easy to miss if you aren't listening.
   rumble(delay = 14.6, intensity = 1) {
-    if (!this.ctx || this.muted) return 0;
+    if (!this.master || this.muted) return 0;
     const ctx = this.ctx;
     const at = ctx.currentTime + Math.max(delay, 0);
     const amp = 0.16 * Math.min(Math.max(intensity, 0), 1.4);
@@ -630,7 +646,7 @@ export class OceanAudio {
   // id ('surf-a', 'wind', 'uw'...) is that bed alone; 'fx' is the one-shots
   // alone; `false` is silence. Only the component viewer ever calls this.
   solo(sel = null) {
-    if (!this.ctx) return;
+    if (!this.master) return;
     const now = this.ctx.currentTime;
     const all = sel === null || sel === undefined;
     for (const l of this.layers) {

@@ -235,7 +235,7 @@ function buildBubbles() {
   pts.renderOrder = 3;
   const vel = new Float32Array(N * 3);
   const life = new Float32Array(N).fill(-1);
-  return { pts, mat, pos, size, vel, life, N, geo };
+  return { pts, mat, pos, size, vel, life, N, geo, live: 0 };
 }
 
 // ------------------------------------------------------------------- main
@@ -297,6 +297,7 @@ export function buildUnderwater(player, camera, scene, sky, audio) {
     for (let i = 0; i < bub.N; i++) {
       if (bub.life[i] > 0) continue;
       bub.life[i] = 8; // killed at the surface; this is just a safety net
+      bub.live++;
       bub.pos[i * 3] = x; bub.pos[i * 3 + 1] = y; bub.pos[i * 3 + 2] = z;
       bub.size[i] = s;
       bub.vel[i * 3] = (Math.random() - 0.5) * 0.14;
@@ -366,7 +367,7 @@ export function buildUnderwater(player, camera, scene, sky, audio) {
     motes.mat.uniforms.uK.value = subK;
 
     // ---- bubbles ----
-    bub.pts.visible = subK > 0.01 || bub.life.some((l) => l > 0);
+    bub.pts.visible = subK > 0.01 || bub.live > 0; // a counter, not a 90-slot scan
     bub.mat.uniforms.uK.value = Math.max(subK, 0.4);
     if (sub) {
       // a slow exhale every few seconds, plus a fizz when kicking hard
@@ -399,19 +400,22 @@ export function buildUnderwater(player, camera, scene, sky, audio) {
       }
     }
     let anyB = false;
-    for (let i = 0; i < bub.N; i++) {
-      if (bub.life[i] <= 0) continue;
-      bub.life[i] -= dt;
-      const iy = i * 3 + 1;
-      bub.vel[i * 3] += Math.sin(t * 7 + i * 2.3) * 0.25 * dt; // wobble
-      bub.pos[i * 3] += bub.vel[i * 3] * dt;
-      bub.pos[iy] += bub.vel[iy] * dt;
-      bub.pos[i * 3 + 2] += bub.vel[i * 3 + 2] * dt;
-      if (bub.pos[iy] > tide - 0.04 || bub.life[i] <= 0) {
-        bub.life[i] = -1;
-        bub.size[i] = 0;
+    if (bub.live > 0) {
+      for (let i = 0; i < bub.N; i++) {
+        if (bub.life[i] <= 0) continue;
+        bub.life[i] -= dt;
+        const iy = i * 3 + 1;
+        bub.vel[i * 3] += Math.sin(t * 7 + i * 2.3) * 0.25 * dt; // wobble
+        bub.pos[i * 3] += bub.vel[i * 3] * dt;
+        bub.pos[iy] += bub.vel[iy] * dt;
+        bub.pos[i * 3 + 2] += bub.vel[i * 3 + 2] * dt;
+        if (bub.pos[iy] > tide - 0.04 || bub.life[i] <= 0) {
+          bub.life[i] = -1;
+          bub.size[i] = 0;
+          bub.live--;
+        }
+        anyB = true;
       }
-      anyB = true;
     }
     if (anyB) {
       bub.geo.attributes.position.needsUpdate = true;

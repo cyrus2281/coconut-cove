@@ -32,7 +32,10 @@ function buildDiskGeometry(minS, maxS) {
       verts[vi++] = Math.sin(a) * radii[ri];
     }
   }
-  const idx = [];
+  // exact size, computed up front — this disk used to grow a plain JS array
+  // through ~460k pushes before setIndex converted it anyway
+  const idx = new Uint32Array((rings - 1) * THETA * 6);
+  let ic = 0;
   const stride = THETA + 1;
   for (let ri = 0; ri < rings - 1; ri++) {
     for (let ti = 0; ti < THETA; ti++) {
@@ -41,12 +44,13 @@ function buildDiskGeometry(minS, maxS) {
       const c = a + stride;
       const d = c + 1;
       // wound to face +Y (x=cos/z=sin sweeps clockwise seen from above)
-      idx.push(a, b, c, b, d, c);
+      idx[ic++] = a; idx[ic++] = b; idx[ic++] = c;
+      idx[ic++] = b; idx[ic++] = d; idx[ic++] = c;
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-  geo.setIndex(idx);
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.userData.outerRadius = radii[radii.length - 1];
   return geo;
 }

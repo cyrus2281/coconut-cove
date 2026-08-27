@@ -14,6 +14,10 @@ import { hammockTexture, barkTexture } from '../core/textures.js';
 import { promptRow, onTouchUI } from '../promptpill.js';
 
 const EYE_LYING = 0.5; // camera above the cloth's low point
+// scratch for the resting camera (was three fresh Vector3s every frame)
+const _restEye = new THREE.Vector3();
+const _AX = new THREE.Vector3(1, 0, 0);
+const _AY = new THREE.Vector3(0, 1, 0);
 
 // The hammock itself: the draped cloth, its two ropes, and the wrap rings
 // on the trunks. buildHammock() slings this between a pair of palms; the
@@ -190,9 +194,9 @@ export function buildHammock(player, trees, camera, onSleep) {
     if (resting) {
       restT += dt;
       // the camera lies in the cloth, riding the same swing
-      const r = new THREE.Vector3(0, -sag - 0.12 + EYE_LYING, 0);
-      r.applyAxisAngle(new THREE.Vector3(1, 0, 0), ang);
-      r.applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+      const r = _restEye.set(0, -sag - 0.12 + EYE_LYING, 0);
+      r.applyAxisAngle(_AX, ang);
+      r.applyAxisAngle(_AY, -yaw);
       camera.position.set(mid.x + r.x, mid.y + r.y + Math.sin(t * 0.9) * 0.012, mid.z + r.z);
       camera.rotation.set(player.pitch, player.yaw, ang * 0.7);
       // any movement key tips you out (after a grace beat); on touch the

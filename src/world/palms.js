@@ -16,29 +16,64 @@ import { barkTexture, leafletTexture, huskTexture } from '../core/textures.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+// A growable typed store behind MeshData: the same verts that used to land
+// in plain JS arrays one push at a time (~¾ of a million pushes for the
+// grass alone) now land straight in the Float32Array the attribute will
+// keep. `length` mirrors the element count so callers' emptiness checks
+// (`!data.pos.length`) keep reading true.
+class GrowArray {
+  constructor(Type, cap) { this.a = new Type(cap); this.n = 0; }
+  get length() { return this.n; }
+  room(k) {
+    if (this.n + k <= this.a.length) return;
+    const b = new this.a.constructor(Math.max(this.a.length * 2, this.n + k));
+    b.set(this.a.subarray(0, this.n));
+    this.a = b;
+  }
+  out() { return this.a.length === this.n ? this.a : this.a.slice(0, this.n); }
+}
+
 export class MeshData {
   constructor() {
-    this.pos = []; this.uv = []; this.col = [];
-    this.flex = []; this.phase = []; this.idx = [];
+    this.pos = new GrowArray(Float32Array, 3 * 256);
+    this.uv = new GrowArray(Float32Array, 2 * 256);
+    this.col = new GrowArray(Float32Array, 3 * 256);
+    this.flex = new GrowArray(Float32Array, 256);
+    this.phase = new GrowArray(Float32Array, 256);
+    this.idx = new GrowArray(Uint32Array, 6 * 256);
   }
   vert(p, u, v, tint, flex, phase) {
-    this.pos.push(p.x, p.y, p.z);
-    this.uv.push(u, v);
-    this.col.push(tint.r ?? tint[0], tint.g ?? tint[1], tint.b ?? tint[2]);
-    this.flex.push(flex);
-    this.phase.push(phase);
-    return this.pos.length / 3 - 1;
+    const P = this.pos; P.room(3);
+    P.a[P.n++] = p.x; P.a[P.n++] = p.y; P.a[P.n++] = p.z;
+    const U = this.uv; U.room(2);
+    U.a[U.n++] = u; U.a[U.n++] = v;
+    const C = this.col; C.room(3);
+    C.a[C.n++] = tint.r ?? tint[0]; C.a[C.n++] = tint.g ?? tint[1]; C.a[C.n++] = tint.b ?? tint[2];
+    const F = this.flex; F.room(1); F.a[F.n++] = flex;
+    const H = this.phase; H.room(1); H.a[H.n++] = phase;
+    return P.n / 3 - 1;
   }
-  quad(a, b, c, d) { this.idx.push(a, b, c, b, d, c); }
-  tri(a, b, c) { this.idx.push(a, b, c); }
+  quad(a, b, c, d) {
+    const I = this.idx; I.room(6);
+    I.a[I.n++] = a; I.a[I.n++] = b; I.a[I.n++] = c;
+    I.a[I.n++] = b; I.a[I.n++] = d; I.a[I.n++] = c;
+  }
+  tri(a, b, c) {
+    const I = this.idx; I.room(3);
+    I.a[I.n++] = a; I.a[I.n++] = b; I.a[I.n++] = c;
+  }
   build() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aFlex', new THREE.Float32BufferAttribute(this.flex, 1));
-    g.setAttribute('aPhase', new THREE.Float32BufferAttribute(this.phase, 1));
-    g.setIndex(this.idx);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.out(), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.out(), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col.out(), 3));
+    g.setAttribute('aFlex', new THREE.BufferAttribute(this.flex.out(), 1));
+    g.setAttribute('aPhase', new THREE.BufferAttribute(this.phase.out(), 1));
+    // index width picked the way setIndex(array) would have
+    const IndexType = this.pos.n / 3 > 65536 ? Uint32Array : Uint16Array;
+    const idx = new IndexType(this.idx.n);
+    idx.set(this.idx.a.subarray(0, this.idx.n));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeVertexNormals();
     return g;
   }
@@ -317,7 +352,23 @@ export function palmMaterials() {
 
 // ------------------------------------------------------------------ grove
 export function buildPalms() {
-  const bark = new MeshData(), leaf = new MeshData(), husk = new MeshData();
+  // One island-spanning merged mesh per part meant one island-spanning
+  // bounding sphere: the whole grove (~200k triangles of frond alone) was
+  // submitted from every viewpoint, main pass and shadow pass alike. Trees
+  // now write into a MeshData triple per 48m cell, chosen from a position
+  // that is already decided when the tree is grown — no rand() is drawn by
+  // the routing, so the grove is byte-identical, just split into meshes
+  // that can actually cull.
+  const cellData = new Map();
+  const dataFor = (x, z) => {
+    const key = Math.floor(x / 48) + ':' + Math.floor(z / 48);
+    let d = cellData.get(key);
+    if (!d) {
+      d = { bark: new MeshData(), leaf: new MeshData(), husk: new MeshData() };
+      cellData.set(key, d);
+    }
+    return d;
+  };
   const rand = mulberry32(subSeed('palms'));
 
   // grow the grove from the seed: a hero palm leaning out over the water by
@@ -399,7 +450,8 @@ export function buildPalms() {
       : rand() * Math.PI * 2;
     const leanDir = new THREE.Vector2(Math.cos(leanA), Math.sin(leanA));
     if (s.leanOut) leanDir.set(Math.cos(s.az), Math.sin(s.az)); // out toward the sea
-    trees.push(buildPalm(bark, leaf, husk, {
+    const d = dataFor(x, z);
+    trees.push(buildPalm(d.bark, d.leaf, d.husk, {
       x, z, height: s.height, leanDir, leanAmount: s.lean, seed: subSeed('palm' + i),
     }));
   };
@@ -423,7 +475,7 @@ export function buildPalms() {
     const a = rand() * Math.PI * 2;
     const gp = t.base.clone().add(new THREE.Vector3(Math.cos(a) * 3, 0, Math.sin(a) * 3));
     gp.y = islandHeight(gp.x, gp.z) + 0.1;
-    buildFrond(leaf, {
+    buildFrond(dataFor(gp.x, gp.z).leaf, {
       origin: gp,
       crownUp: new THREE.Vector3(Math.cos(a + 1), 2.2, Math.sin(a + 1)).normalize(),
       azimuth: rand() * 6.28, pitch: 1.45,
@@ -449,8 +501,10 @@ export function buildPalms() {
         const az = along(az0, (xr() - 0.5) * 24);
         const r = walkBack(az, shoreRadius(az) - (5 + xr() * 12));
         const leanA = xr() * Math.PI * 2;
-        trees.push(buildPalm(bark, leaf, husk, {
-          x: Math.cos(az) * r, z: Math.sin(az) * r,
+        const px = Math.cos(az) * r, pz = Math.sin(az) * r;
+        const d = dataFor(px, pz);
+        trees.push(buildPalm(d.bark, d.leaf, d.husk, {
+          x: px, z: pz,
           height: 5.4 + xr() * 3.4,
           leanDir: new THREE.Vector2(Math.cos(leanA), Math.sin(leanA)),
           leanAmount: 0.4 + xr() * 1.0,
@@ -468,11 +522,16 @@ export function buildPalms() {
 
   const group = new THREE.Group();
   group.name = 'palms';
-  for (const [data, mat] of [[bark, barkMat], [leaf, leafMat], [husk, huskMat]]) {
-    const mesh = new THREE.Mesh(data.build(), mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
+  // one mesh per part per occupied cell; the three materials stay shared,
+  // so the whole grove still compiles the same three programs
+  for (const d of cellData.values()) {
+    for (const [data, mat] of [[d.bark, barkMat], [d.leaf, leafMat], [d.husk, huskMat]]) {
+      if (!data.pos.length) continue;
+      const mesh = new THREE.Mesh(data.build(), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
   }
   return { group, trees };
 }

@@ -106,8 +106,11 @@ function carapaceTextures(tint) {
   return { map, bump };
 }
 
-// legs and claws: pale shell with darker joint bands and granular grain
+// legs and claws: pale shell with darker joint bands and granular grain.
+// Fixed-seed and identical for every crab, so paint it once per session.
+let _legMap = null;
 function legTextures() {
+  if (_legMap) return _legMap;
   const S = 64;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -131,6 +134,8 @@ function legTextures() {
   }
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.userData.shared = true; // survives disposeDeep across island rerolls
+  _legMap = map;
   return map;
 }
 

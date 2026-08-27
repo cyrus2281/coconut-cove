@@ -533,6 +533,10 @@ export function buildSandcastles(player) {
     c.decay = Math.max(0, c.decay - dt * 0.3);
   }
 
+  let _site = null;   // last sampled site, re-read every 4th idle frame
+  let _siteTick = 0;
+  let _ax = 0, _az = 0;
+
   function update(t, dt) {
     const touch = onTouchUI();
     row.lift(touch);
@@ -544,17 +548,31 @@ export function buildSandcastles(player) {
     // ---- your hands ----
     const held = player.enabled && !player.resting && !player.swimming
       && (player.keys.has('KeyB') || holdBtn);
-    const [ax, az] = aim();
-    const site = siteAt(ax, az, t);
-    const mine = resume(ax, az);
-    const crowded = !mine && crowding(ax, az);
     // crouching over the sand, not being carried along by a bore
     const still = Math.hypot(player.vel.x, player.vel.z) < STILL;
-    const canBuild = player.enabled && !player.resting && !player.swimming
-      && player.grounded && still && site.ok && !crowded;
+    // Every check that costs nothing goes first: while swimming, resting,
+    // running, or on the title screen there is no prompt to offer and no
+    // reason to sample the ground. siteAt (a handful of terrain queries)
+    // only runs when its answer could matter, and while merely standing
+    // around it re-reads every 4th frame — the pill is a per-second signal.
+    const able = player.enabled && !player.resting && !player.swimming
+      && player.grounded && still;
+    let site = _site, mine = null, crowded = false, canBuild = false;
+    if (held || able) {
+      const [ax, az] = aim();
+      _ax = ax; _az = az;
+      if (held || !site || (_siteTick = (_siteTick + 1) & 3) === 0) {
+        site = _site = siteAt(ax, az, t);
+      }
+      mine = resume(ax, az);
+      crowded = !mine && crowding(ax, az);
+      canBuild = able && site.ok && !crowded;
+    } else {
+      _site = null;
+    }
 
     if (held && canBuild) {
-      if (!building) building = mine || start(ax, az, site);
+      if (!building) building = mine || start(_ax, _az, site);
       if (Math.hypot(building.x - player.pos.x, building.z - player.pos.z) > REACH) {
         building = null; // walked out of arm's reach: it keeps what it has
       } else {

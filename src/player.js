@@ -11,6 +11,7 @@ import { runupNow, runupVel, ZONES } from './world/swash.js';
 import { uniforms } from './core/env.js';
 
 export const EYE = 1.66;
+const _dir = new THREE.Vector3(); // per-frame heading scratch (walk + swim)
 const EYE_SURF = 0.42;  // eye height above the waterline while surface swimming
 const AMBLE = 1.5, WALK = 4.3, RUN = 7.6;
 export const GRAVITY = 22;
@@ -255,7 +256,7 @@ export class Player {
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const cp = usePitch ? Math.cos(this.pitch) : 1;
     const sp = usePitch ? Math.sin(this.pitch) : 0;
-    const dir = new THREE.Vector3(
+    const dir = _dir.set(
       -sy * cp * fwd + cy * strafe,
       sp * fwd,
       -cy * cp * fwd - sy * strafe
@@ -346,7 +347,7 @@ export class Player {
       stickPace(reach, AMBLE, RUN));
 
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
-    const dir = new THREE.Vector3(-sy * fwd + cy * strafe, 0, -cy * fwd - sy * strafe);
+    const dir = _dir.set(-sy * fwd + cy * strafe, 0, -cy * fwd - sy * strafe);
     // a heading only: `target` above is the whole of the speed
     if (dir.lengthSq() > 1e-8) dir.normalize();
 
