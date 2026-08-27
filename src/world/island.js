@@ -1124,7 +1124,12 @@ function chunkGeometry(x0, z0, segs, skirt) {
   const pos = new Float32Array((n * n + skirtVerts) * 3);
   const nrm = new Float32Array((n * n + skirtVerts) * 3);
   const uv = new Float32Array((n * n + skirtVerts) * 2);
-  const idx = [];
+  // exact size, computed up front: a fine chunk used to push ~14k indices
+  // into a plain array one at a time, ~1M pushes across the whole ground.
+  // Width picked the way setIndex(array) would have, so buffers match.
+  const IndexType = n * n + skirtVerts > 65536 ? Uint32Array : Uint16Array;
+  const idx = new IndexType(segs * segs * 6 + (skirt ? 4 * (n - 1) * 6 : 0));
+  let ic = 0;
   const TILE = 5.2;
 
   for (let j = 0; j < n; j++) {
@@ -1149,7 +1154,9 @@ function chunkGeometry(x0, z0, segs, skirt) {
   for (let j = 0; j < segs; j++) {
     for (let i = 0; i < segs; i++) {
       const a = j * n + i, b = a + 1, c = a + n, dd = c + 1;
-      idx.push(a, c, b, b, c, dd); // wound to face +Y
+      // wound to face +Y
+      idx[ic++] = a; idx[ic++] = c; idx[ic++] = b;
+      idx[ic++] = b; idx[ic++] = c; idx[ic++] = dd;
     }
   }
 
@@ -1182,7 +1189,8 @@ function chunkGeometry(x0, z0, segs, skirt) {
         const s0 = base + k, s1 = base + k + 1;
         // each edge walks with the chunk on its LEFT, so rim→skirt quads
         // wound this way face outward
-        idx.push(r0, r1, s0, r1, s1, s0);
+        idx[ic++] = r0; idx[ic++] = r1; idx[ic++] = s0;
+        idx[ic++] = r1; idx[ic++] = s1; idx[ic++] = s0;
       }
     }
   }
@@ -1191,7 +1199,7 @@ function chunkGeometry(x0, z0, segs, skirt) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(idx);
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeBoundingSphere();
   return geo;
 }

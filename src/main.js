@@ -299,11 +299,13 @@ function disposeDeep(obj) {
     if (o.material) {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         for (const k in m) {
-          if (m[k] && m[k].isTexture) m[k].dispose();
+          // shared maps (bark, husk, foam…) are painted once for the whole
+          // session and handed to every asker: they outlive any one island
+          if (m[k] && m[k].isTexture && !m[k].userData.shared) m[k].dispose();
         }
         if (m.uniforms) {
           for (const u of Object.values(m.uniforms)) {
-            if (u.value && u.value.isTexture) u.value.dispose();
+            if (u.value && u.value.isTexture && !u.value.userData.shared) u.value.dispose();
           }
         }
         m.dispose();

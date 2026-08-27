@@ -15,10 +15,12 @@ export function mulberry32(seed) {
 // --- 2D simplex noise (Gustavson-style), seeded ---
 const F2 = 0.5 * (Math.sqrt(3) - 1);
 const G2 = (3 - Math.sqrt(3)) / 6;
-const GRAD = [
-  [1, 1], [-1, 1], [1, -1], [-1, -1],
-  [1, 0], [-1, 0], [0, 1], [0, -1],
-];
+// flat pairs (x0,y0, x1,y1, …): one indexed load per component instead of
+// chasing a nested array per corner — same values, bit-identical noise
+const GRAD = new Float32Array([
+  1, 1, -1, 1, 1, -1, -1, -1,
+  1, 0, -1, 0, 0, 1, 0, -1,
+]);
 
 export class Simplex2 {
   constructor(seed = 1337) {
@@ -53,21 +55,21 @@ export class Simplex2 {
 
     let t0 = 0.5 - x0 * x0 - y0 * y0;
     if (t0 >= 0) {
-      const g = GRAD[perm[ii + perm[jj]] & 7];
+      const g = (perm[ii + perm[jj]] & 7) * 2;
       t0 *= t0;
-      n0 = t0 * t0 * (g[0] * x0 + g[1] * y0);
+      n0 = t0 * t0 * (GRAD[g] * x0 + GRAD[g + 1] * y0);
     }
     let t1 = 0.5 - x1 * x1 - y1 * y1;
     if (t1 >= 0) {
-      const g = GRAD[perm[ii + i1 + perm[jj + j1]] & 7];
+      const g = (perm[ii + i1 + perm[jj + j1]] & 7) * 2;
       t1 *= t1;
-      n1 = t1 * t1 * (g[0] * x1 + g[1] * y1);
+      n1 = t1 * t1 * (GRAD[g] * x1 + GRAD[g + 1] * y1);
     }
     let t2 = 0.5 - x2 * x2 - y2 * y2;
     if (t2 >= 0) {
-      const g = GRAD[perm[ii + 1 + perm[jj + 1]] & 7];
+      const g = (perm[ii + 1 + perm[jj + 1]] & 7) * 2;
       t2 *= t2;
-      n2 = t2 * t2 * (g[0] * x2 + g[1] * y2);
+      n2 = t2 * t2 * (GRAD[g] * x2 + GRAD[g + 1] * y2);
     }
     return 70 * (n0 + n1 + n2); // ~[-1, 1]
   }

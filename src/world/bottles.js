@@ -406,7 +406,9 @@ export function buildBottles(player) {
     active.mesh.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) {
-        if (o.material.map) o.material.map.dispose();
+        // the cork's bark map is a shared session texture; only maps painted
+        // for this one bottle (the note glass, the label) go with it
+        if (o.material.map && !o.material.map.userData.shared) o.material.map.dispose();
         o.material.dispose();
       }
     });

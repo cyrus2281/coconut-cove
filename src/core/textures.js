@@ -8,7 +8,9 @@ import { mulberry32 } from './rng.js';
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, c.getContext('2d', { willReadFrequently: true })];
+  // no willReadFrequently: it forced every painter into software raster,
+  // and each of these canvases is read back at most once (normal-map bakes)
+  return [c, c.getContext('2d')];
 }
 
 // Tileable value-noise field, arbitrary octaves. Returns Float32Array in [0,1].
@@ -108,6 +110,32 @@ export function applyAnisotropy(renderer) {
   for (const t of pending) { t.anisotropy = maxAniso; t.needsUpdate = true; }
   pending.clear();
 }
+
+// ------------------------------------------------------------- shared maps
+// A handful of maps are asked for over and over — bark alone ten times an
+// island, four of those as map/bumpMap pairs passing the same painter twice.
+// Paint each once and hand every asker the same CanvasTexture: one paint,
+// one GPU copy, one upload. They are marked shared so disposal sweeps
+// (disposeDeep, a bottle's despawn) leave them alive for the next island.
+// No consumer mutates repeat/offset/rotation on these; one that must would
+// have to paint its own copy instead of sharing.
+const _shared = new Map();
+function shared(key, make) {
+  let t = _shared.get(key);
+  if (!t) {
+    t = make();
+    t.userData.shared = true;
+    _shared.set(key, t);
+  }
+  return t;
+}
+export const barkTexture = (desaturated = false) => shared('bark:' + !!desaturated, () => paintBarkTexture(desaturated));
+export const figBarkTexture = () => shared('figbark', paintFigBarkTexture);
+export const huskTexture = () => shared('husk', paintHuskTexture);
+export const foamTexture = () => shared('foam', paintFoamTexture);
+export const waterNormalTexture = () => shared('waternrm', paintWaterNormalTexture);
+export const causticTexture = () => shared('caustic', paintCausticTexture);
+export const cloudTexture = (seed = 71) => shared('cloud:' + seed, () => paintCloudTexture(seed));
 
 // ---------------------------------------------------------------- sand
 export function sandTextures() {
@@ -1317,7 +1345,7 @@ export function footprintTextures() {
 }
 
 // ---------------------------------------------------------------- palm bark
-export function barkTexture(desaturated = false) {
+function paintBarkTexture(desaturated = false) {
   const W = 256, H = 512;
   const rand = mulberry32(desaturated ? 77 : 7);
   const [c, ctx] = makeCanvas(W, H);
@@ -1420,7 +1448,7 @@ export function leafletTexture() {
 // ---------------------------------------------------------------- fig bark
 // Smooth pale-gray banyan/fig bark: soft vertical streaks and faint mottle,
 // nothing like the palm's ring scars.
-export function figBarkTexture() {
+function paintFigBarkTexture() {
   const W = 256, H = 512;
   const rand = mulberry32(41);
   const [c, ctx] = makeCanvas(W, H);
@@ -1531,7 +1559,7 @@ export function hammockTexture() {
 }
 
 // ---------------------------------------------------------------- coconut husk
-export function huskTexture() {
+function paintHuskTexture() {
   const S = 256;
   const rand = mulberry32(13);
   const [c, ctx] = makeCanvas(S, S);
@@ -1644,7 +1672,7 @@ export function shellTexture() {
 }
 
 // ---------------------------------------------------------------- foam mask
-export function foamTexture() {
+function paintFoamTexture() {
   const S = 256;
   const n = noiseField(S, 31, 5, 6, 0.62);
   const n2 = noiseField(S, 32, 4, 12, 0.5);
@@ -1662,14 +1690,14 @@ export function foamTexture() {
 }
 
 // ---------------------------------------------------------------- water detail normals
-export function waterNormalTexture() {
+function paintWaterNormalTexture() {
   const S = 256;
   const f = noiseField(S, 51, 5, 5, 0.58);
   return track(tex(fieldToNormalCanvas(f, S, S, 3.2), { srgb: false }));
 }
 
 // ---------------------------------------------------------------- caustics (tileable voronoi web)
-export function causticTexture() {
+function paintCausticTexture() {
   const S = 256, N = 26;
   const rand = mulberry32(61);
   const pts = [];
@@ -1900,7 +1928,7 @@ export function glowDotTexture() {
 }
 
 // ---------------------------------------------------------------- cloud puff sprite
-export function cloudTexture(seed = 71) {
+function paintCloudTexture(seed = 71) {
   const S = 256;
   const rand = mulberry32(seed);
   const [c, ctx] = makeCanvas(S, S);

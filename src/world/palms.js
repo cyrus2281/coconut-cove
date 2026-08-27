@@ -16,29 +16,64 @@ import { barkTexture, leafletTexture, huskTexture } from '../core/textures.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+// A growable typed store behind MeshData: the same verts that used to land
+// in plain JS arrays one push at a time (~¾ of a million pushes for the
+// grass alone) now land straight in the Float32Array the attribute will
+// keep. `length` mirrors the element count so callers' emptiness checks
+// (`!data.pos.length`) keep reading true.
+class GrowArray {
+  constructor(Type, cap) { this.a = new Type(cap); this.n = 0; }
+  get length() { return this.n; }
+  room(k) {
+    if (this.n + k <= this.a.length) return;
+    const b = new this.a.constructor(Math.max(this.a.length * 2, this.n + k));
+    b.set(this.a.subarray(0, this.n));
+    this.a = b;
+  }
+  out() { return this.a.length === this.n ? this.a : this.a.slice(0, this.n); }
+}
+
 export class MeshData {
   constructor() {
-    this.pos = []; this.uv = []; this.col = [];
-    this.flex = []; this.phase = []; this.idx = [];
+    this.pos = new GrowArray(Float32Array, 3 * 256);
+    this.uv = new GrowArray(Float32Array, 2 * 256);
+    this.col = new GrowArray(Float32Array, 3 * 256);
+    this.flex = new GrowArray(Float32Array, 256);
+    this.phase = new GrowArray(Float32Array, 256);
+    this.idx = new GrowArray(Uint32Array, 6 * 256);
   }
   vert(p, u, v, tint, flex, phase) {
-    this.pos.push(p.x, p.y, p.z);
-    this.uv.push(u, v);
-    this.col.push(tint.r ?? tint[0], tint.g ?? tint[1], tint.b ?? tint[2]);
-    this.flex.push(flex);
-    this.phase.push(phase);
-    return this.pos.length / 3 - 1;
+    const P = this.pos; P.room(3);
+    P.a[P.n++] = p.x; P.a[P.n++] = p.y; P.a[P.n++] = p.z;
+    const U = this.uv; U.room(2);
+    U.a[U.n++] = u; U.a[U.n++] = v;
+    const C = this.col; C.room(3);
+    C.a[C.n++] = tint.r ?? tint[0]; C.a[C.n++] = tint.g ?? tint[1]; C.a[C.n++] = tint.b ?? tint[2];
+    const F = this.flex; F.room(1); F.a[F.n++] = flex;
+    const H = this.phase; H.room(1); H.a[H.n++] = phase;
+    return P.n / 3 - 1;
   }
-  quad(a, b, c, d) { this.idx.push(a, b, c, b, d, c); }
-  tri(a, b, c) { this.idx.push(a, b, c); }
+  quad(a, b, c, d) {
+    const I = this.idx; I.room(6);
+    I.a[I.n++] = a; I.a[I.n++] = b; I.a[I.n++] = c;
+    I.a[I.n++] = b; I.a[I.n++] = d; I.a[I.n++] = c;
+  }
+  tri(a, b, c) {
+    const I = this.idx; I.room(3);
+    I.a[I.n++] = a; I.a[I.n++] = b; I.a[I.n++] = c;
+  }
   build() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aFlex', new THREE.Float32BufferAttribute(this.flex, 1));
-    g.setAttribute('aPhase', new THREE.Float32BufferAttribute(this.phase, 1));
-    g.setIndex(this.idx);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.out(), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.out(), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col.out(), 3));
+    g.setAttribute('aFlex', new THREE.BufferAttribute(this.flex.out(), 1));
+    g.setAttribute('aPhase', new THREE.BufferAttribute(this.phase.out(), 1));
+    // index width picked the way setIndex(array) would have
+    const IndexType = this.pos.n / 3 > 65536 ? Uint32Array : Uint16Array;
+    const idx = new IndexType(this.idx.n);
+    idx.set(this.idx.a.subarray(0, this.idx.n));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeVertexNormals();
     return g;
   }
