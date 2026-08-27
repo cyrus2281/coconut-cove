@@ -695,11 +695,12 @@ export const CREATURES = [
         state,
         tick(t) {
           const sculling = state.anim === 'scull';
-          // the whole animal is the tail: everything it does, it does with that
-          parts.body.rotation.y = Math.sin(t * (sculling ? 5.5 : 1.5))
-            * (sculling ? 0.55 : 0.07);
-          g.rotation.z = Math.sin(t * (sculling ? 5.5 : 1.5) + 0.6)
-            * (sculling ? 0.16 : 0.03);
+          // the swimming lives in the skin shader's traveling wave; the
+          // bench only sets the effort and lets the spine do the bending
+          parts.swim.value += ((sculling ? 1 : 0.12) - parts.swim.value) * 0.05;
+          parts.body.rotation.y = Math.sin(t * 2.6) * 0.035 * (0.5 + parts.swim.value);
+          g.rotation.z = Math.sin(t * (sculling ? 3.2 : 1.5) + 0.6)
+            * (sculling ? 0.09 : 0.03);
           g.position.y = 1.05 + Math.sin(t * 0.6) * 0.03;
           g.rotation.y = sculling ? (t * 0.35) % (Math.PI * 2) : Math.sin(t * 0.2) * 0.5;
           // the gills are how it breathes, so they never stop entirely

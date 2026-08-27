@@ -1326,8 +1326,11 @@ function buildOlm(pool, rand) {
     st.y = Math.max(floor + 0.035, pool.level - 0.055 - Math.sin(t * 0.5) * 0.012);
     g.position.set(st.x, st.y, st.z);
     g.rotation.set(0, -st.yaw + Math.PI / 2, Math.sin(t * 2.2) * 0.06 * (0.3 + st.sp * 3));
-    // the body sculls: the whole animal is the tail
-    o.body.rotation.y = Math.sin(t * (1.6 + st.sp * 9)) * (0.06 + st.sp * 0.7);
+    // the body sculls IN the skin: effort feeds the shader's traveling wave,
+    // and the animal itself only whispers a yaw — swinging the whole olm
+    // left and right read as a toy on a stick
+    o.swim.value += (Math.min(st.sp * 3.2, 1) - o.swim.value) * Math.min(dt * 3, 1);
+    o.body.rotation.y = Math.sin(t * 2.4) * 0.03 * (0.5 + o.swim.value);
     // and the gills flare, slowly, on their own clock
     const flare = 0.5 + 0.5 * Math.sin(t * 0.42);
     o.ruff.scale.setScalar(0.9 + flare * 0.24);
