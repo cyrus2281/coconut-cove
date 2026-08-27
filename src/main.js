@@ -622,9 +622,10 @@ chartBtn.addEventListener('click', () => (atlasUI.isOpen() ? atlasUI.close() : o
 // the postcard rig itself is built in boot(), once the weather exists
 const postcardBtn = document.getElementById('postcard');
 function takePostcard() {
-  // eyes shut in the hammock, or the chart unfolded over the view: there is
-  // nothing out there to send anybody
-  if (building || sleepFx.sleeping() || atlasUI.isOpen()) return null;
+  // eyes shut in the hammock, or something folded over the view (the chart,
+  // a note, the title screen itself): there is nothing out there to send
+  // anybody. !player.enabled is the same test the chart button makes.
+  if (building || sleepFx.sleeping() || !player.enabled) return null;
   postcardBtn.blur(); // else the next Space (jump) re-clicks it
   return postcard.shoot();
 }
@@ -697,6 +698,7 @@ function enterWorld(withTouch = false) {
   overlay.classList.add('hidden');
   regenBtn.classList.remove('hidden');
   chartBtn.classList.remove('hidden');
+  postcardBtn.classList.remove('hidden');
   player.enabled = true;
   audio.start();
   // the thunder beds are ~2M samples of noise shaping: render them in a

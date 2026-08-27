@@ -1,9 +1,10 @@
 // Sandcastles: yours to build, the sea's to take back.
 //
-// Hold B (or the on-screen button) on dry sand above the run-up line and one
-// grows a couple of steps in front of you, where you can see your own hands
-// work, over ~6 s in three visible passes: a packed mound, then
-// the curtain wall and its keep, then the corner towers and a scooped moat.
+// Hold B (or the on-screen button) on dry sand down by the water, above the
+// run-up line, and one grows a couple of steps in front of you, where you
+// can see your own hands work, over ~6 s in three visible passes: a packed
+// mound, then the curtain wall and its keep, then the corner towers and a
+// scooped moat.
 // Nothing is stored but a recipe and two numbers, how far built (grow) and
 // how far gone (decay), and the geometry is regenerated from those, so one
 // generator draws the finished castle, the half-built one you walked away
@@ -22,7 +23,7 @@ import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import {
-  islandHeight, islandSlopeY, biomeAt, waterLevelAt,
+  islandHeight, islandSlopeY, biomeAt, waterLevelAt, shoreRadius,
 } from './island.js';
 import { runupNow, DRY_SECONDS } from './swash.js';
 import { sandTextures } from '../core/textures.js';
@@ -34,6 +35,15 @@ export const MAX_CASTLES = 3;
 const SOAK_STAGES = 4;                   // soakings from fresh to gone
 const STAGE_RATE = 0.30;                 // how fast a stage's slump plays out
 const DRY_MARGIN = 0.06;                 // clearance wanted over the run-up line
+// How far inland a castle still makes sense. Sand alone is no test: the
+// biome runs 40 m up onto the dune plateau, and a castle up there is one
+// the sea can never come for, which is the whole point of building one.
+// Measured off the NOMINAL shoreline (islandHeight's own `d`, which is mean
+// water level on a sandy coast) rather than the moving edge: one cheap call,
+// and a spring low tide hands you the drained flats instead of taking the
+// beach away. It has to clear the wet end of the band too — a spring high
+// tide with the biggest bore on it only dries out ~12 m in.
+const SEA_REACH = 18;
 // Two steps out: far enough that the whole castle is in frame at a natural
 // downward glance instead of hidden under your own feet, close enough that
 // you are plainly the one building it.
@@ -448,17 +458,21 @@ export function buildSandcastles(player) {
     ];
   }
 
-  // is this spot buildable? Dry, flat, sandy, and clear of the water the
-  // swash model says is coming.
+  // is this spot buildable? Sandy, flat, down by the water, and clear of the
+  // water the swash model says is coming.
   function siteAt(x, z, t) {
     const h = islandHeight(x, z);
     const az = Math.atan2(z, x);
     const sand = biomeAt(x, z, { h }).w.sand > 0.5;
     const flat = islandSlopeY(x, z) > 0.90;
+    const inland = shoreRadius(az) - Math.hypot(x, z);
+    const near = inland < SEA_REACH;
     const ru = runupNow(az, t);
     const dry = h - uniforms.uTide.value > ru + DRY_MARGIN
       && h > waterLevelAt(x, z) + 0.05;
-    return { h, az, sand, flat, dry, ok: sand && flat && dry };
+    return {
+      h, az, sand, flat, inland, near, dry, ok: sand && flat && near && dry,
+    };
   }
 
   function regen(c) {

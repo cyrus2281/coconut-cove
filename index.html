@@ -112,6 +112,9 @@
     }
     #postcard:hover { background: rgba(255, 235, 200, 0.26); }
     #postcard svg { display: block; }
+    /* nothing to photograph from the title screen: it appears with the
+       chart and the ⟳ button, once you walk out */
+    #postcard.hidden { display: none; }
     body.touch-ui #postcard { width: 42px; height: 42px; right: 64px; }
     body.touch-ui #postcard svg { width: 23px; height: 23px; }
 
@@ -135,7 +138,7 @@
       background: rgba(8, 30, 44, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 18px;
       /* over the title overlay too: the world is already out there behind
-         it, so a postcard taken before you walk out still says so */
+         it, so a card shot from the console before you walk out still says so */
       padding: 11px 26px 12px; z-index: 11; pointer-events: none;
       max-width: 86vw; backdrop-filter: blur(6px);
       opacity: 0; transition: opacity 0.5s ease;
@@ -474,7 +477,7 @@
 
   <div id="shutter"></div>
 
-  <button id="postcard" title="postcard (P)" aria-label="take a postcard">
+  <button id="postcard" class="hidden" title="postcard (P)" aria-label="take a postcard">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
       <path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/>
@@ -559,7 +562,7 @@
           <dt><b>C</b></dt><dd>dive</dd>
           <dt><b>E</b></dt><dd>interact with the world · bottle · hammock · swing</dd>
           <dt><b>enter</b></dt><dd>sail to a note's island</dd>
-          <dt><b>B</b></dt><dd>hold to build a sandcastle</dd>
+          <dt><b>B</b></dt><dd>hold to build a sandcastle · dry sand near the water</dd>
           <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
           <dt><b>tab</b></dt><dd>unfold the island map</dd>
           <dt><b>P</b></dt><dd>postcard PNG of the view (the <svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg> button)</dd>
