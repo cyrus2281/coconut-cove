@@ -661,7 +661,13 @@ regenBtn.addEventListener('click', regenerateIsland);
 // the sun and the tide, the weather, the animals, a coconut mid-fall, the
 // sand drying behind your own footprints. Nothing here knows the dial
 // exists — that is the point, and the reason a new system needs no wiring.
-const SPEEDS = [1, 1.5, 2, 4];
+//
+// Doublings, and 4x is the ceiling on purpose: the light is what sets it.
+// The dusk crossfade runs 44s at 1x and 11s at 4x, which still reads as a
+// fade; at 8x it is 5s, and sunset to dark is 2.7s, which reads as a cut.
+// A fractional rung would also need #speedRate's min-width widened, since
+// that is sized for a two-character label.
+const SPEEDS = [1, 2, 4];
 let speedIx = 0;
 const speedBtn = document.getElementById('speed');
 const speedRate = document.getElementById('speedRate');
@@ -672,7 +678,7 @@ function setSpeed(ix) {
   const next = Math.min(Math.max(ix, 0), SPEEDS.length - 1);
   const x = SPEEDS[next];
   speedIx = next;
-  speedRate.textContent = (Number.isInteger(x) ? x : x.toFixed(1)) + '×';
+  speedRate.textContent = (Number.isInteger(x) ? x : x.toFixed(1)) + '×'; // 1.5 -> "1.5×"
   speedBtn.classList.toggle('fast', next > 0);
   speedBtn.classList.remove('bump');
   void speedBtn.offsetWidth; // restart the nudge

@@ -44,7 +44,7 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `Tab` | unfold the island map, a hand-drawn parchment survey of this island (same as the map button bottom-right; `Tab` or `esc` folds it away) |
 | `P` | **postcard**: compose the view into a framed PNG and download it (same as the 📷 button top-right) |
-| `<` `>` | world speed: `1×` `1.5×` `2×` `4×` (same as the ⏩ pill top-middle, which cycles on click). It multiplies the world's clock, so everything quickens together and in step: the sun and the tide, the weather, the animals, a coconut mid-fall, your own stride. `<` and `>` stop at the ends; the pill wraps |
+| `<` `>` | world speed: `1×` `2×` `4×`, each rung halving the day (same as the ⏩ pill top-middle, which cycles on click). It multiplies the world's clock, so everything quickens together and in step: the sun and the tide, the weather, the animals, a coconut mid-fall, your own stride. `<` and `>` stop at the ends; the pill wraps |
 | `M` | toggle ocean sound |
 | `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
 | touch | 📱 on-screen joystick + JUMP, drag the world to look (auto-enables on first touch). The stick is a throttle, not a switch: its reach off centre is your gait, from a stroll near the middle to a flat sprint with the knob against the rim (the ring lights up when it gets there). Contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The map button bottom-right unfolds the island map (tap the dim, or the pill, to fold it away); the 📷 button top-right takes a postcard; the ⏩ pill top-middle cycles the world speed |
@@ -461,7 +461,7 @@ __beach.teleport(x, z, yaw, pitch)
 __beach.info()                  // { calls, tris, fps }
 __beach.setTod(0.86)            // time of day: 0.60 afternoon, 0.705 sunset, 0.86 night
 __beach.warp(30)                // fast-forward the world clock (30s; a day is 720s)
-__beach.speed(4)                // world-speed dial: 1, 1.5, 2 or 4 (speed() reports)
+__beach.speed(4)                // world-speed dial: 1, 2 or 4 (speed() reports)
 __beach.tide()                  // { level, rising, amp, kind: spring|middling|neap }
 __beach.moon()                  // { phase, name, illum, moonlight, tideAmp, bio, day, ... }
 __beach.moon(0)                 // force a new moon (0.5 = full, 0.25 = first quarter)

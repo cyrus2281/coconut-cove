@@ -207,8 +207,10 @@
     #speed:hover { background: rgba(255, 235, 200, 0.26); }
     #speed.hidden { display: none; }
     #speed svg { display: block; width: 11px; height: 11px; opacity: 0.7; }
-    /* the widest rate (1.5×) sets the width, so cycling doesn't shuffle the pill */
-    #speedRate { min-width: 29px; text-align: center; }
+    /* every rate is two characters wide, so the pill never shuffles as it
+       cycles; the min-width is just breathing room around the number. Add a
+       fractional rung to SPEEDS and this needs ~29px, or the pill jitters. */
+    #speedRate { min-width: 18px; text-align: center; }
     /* anything above 1× is a state you'd want to notice you left on */
     #speed.fast { border-color: rgba(255, 214, 148, 0.6); color: #ffe9c6; }
     #speed.fast svg { opacity: 1; }
@@ -228,7 +230,7 @@
        the smaller of the two: a set-and-forget dial has no business crowding
        the top of a phone screen */
     body.touch-ui #speed { height: 24px; padding: 0 10px; gap: 5px; }
-    body.touch-ui #speedRate { min-width: 29px; }
+    body.touch-ui #speedRate { min-width: 18px; }
     body.touch-ui #speed .caps { display: none; }
     /* small to look at, full size to hit: the thumb gets the target the pill
        used to be, without the pill taking up that much of the sky */
@@ -631,7 +633,7 @@
           <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
           <dt><b>tab</b></dt><dd>unfold the island map</dd>
           <dt><b>P</b></dt><dd>postcard PNG of the view (the <svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg> button)</dd>
-          <dt><b>&lt;</b> <b>&gt;</b></dt><dd>world speed · 1× 1.5× 2× 4× (the pill up top)</dd>
+          <dt><b>&lt;</b> <b>&gt;</b></dt><dd>world speed · 1× 2× 4× (the pill up top)</dd>
           <dt><b>M</b></dt><dd>toggle world sounds</dd>
           <dt><b>H</b></dt><dd>this guide (the ? button)</dd>
         </dl>
@@ -643,7 +645,7 @@
           <dt><b><span class="gl">⟳</span></b></dt><dd>new island (top left)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/><path d="M9 4.2v13.2M15 6.6v13.2"/></svg></b></dt><dd>the island map (bottom right)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg></b></dt><dd>postcard PNG of the view (top right)</dd>
-          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 5.9 11 12l-7.4 6.1zM13 5.9 20.4 12 13 18.1z"/></svg></b></dt><dd>world speed · 1× 1.5× 2× 4× (top middle)</dd>
+          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 5.9 11 12l-7.4 6.1zM13 5.9 20.4 12 13 18.1z"/></svg></b></dt><dd>world speed · 1× 2× 4× (top middle)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.6 6.8a8 8 0 0 1 0 10.4"/></svg></b></dt><dd>toggle world sounds (bottom right)</dd>
         </dl>
 

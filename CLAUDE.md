@@ -32,8 +32,8 @@ it names. The measured analysis behind the performance rules is PR #22.
 
 ## World speed (main.js frame loop)
 
-- `dt` is world time, not wall-clock: the speed dial multiplies it (1x/1.5x/
-  2x/4x). Never treat `dt` or `t` as real seconds, and never read
+- `dt` is world time, not wall-clock: the speed dial multiplies it (1x, 2x
+  or 4x). Never treat `dt` or `t` as real seconds, and never read
   `performance.now()` inside a world update — a system that mixes the two
   runs at two different speeds at once.
 - The dial buys a frame MORE ticks, never bigger ones: `MAX_STEP` (0.05) is
