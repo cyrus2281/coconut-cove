@@ -1337,7 +1337,10 @@ export function buildCave(terrainMat, audio) {
 // of them cost one draw call, and the antennae wave in the vertex shader.
 function buildCrickets(C, rand) {
   const room = {};
-  const COUNT = C.size === 'shelter' ? 14 : C.size === 'cave' ? 24 : 34;
+  // a proper aggregation, not a scatter: camel crickets pack the damp walls
+  // in dozens, and a cave with six of them read as nearly empty
+  const COUNT = (C.size === 'shelter' ? 42 : C.size === 'cave' ? 78 : 108)
+    + Math.floor(rand() * (C.size === 'shelter' ? 14 : C.size === 'cave' ? 22 : 32));
   const { geo, mat } = buildCricketMesh(COUNT, rand);
   const mesh = new THREE.InstancedMesh(geo, mat, COUNT);
   mesh.frustumCulled = false;
@@ -1349,7 +1352,7 @@ function buildCrickets(C, rand) {
   // low and stops one step short of the rock.
   const bugs = [];
   let guard = 0;
-  while (bugs.length < COUNT && guard++ < 600) {
+  while (bugs.length < COUNT && guard++ < COUNT * 20) {
     const ch = C.chambers[Math.floor(rand() * C.chambers.length)];
     const a = rand() * Math.PI * 2;
     let bx = ch.x, bz = ch.z, ok = false;
@@ -1420,7 +1423,9 @@ function buildCrickets(C, rand) {
         b.hop = 0.42;
         b.rest = 1.2 + Math.random() * 2.5;
         moved = true;
-        if (audio && Math.random() < 0.45) audio.cricket(b.x, b.z);
+        // per-bug chirp odds shrink as the colony grows, so a scatter of a
+        // hundred is the same chorus a scatter of thirty was, not a wall
+        if (audio && Math.random() < Math.min(0.45, 16 / COUNT)) audio.cricket(b.x, b.z);
       } else if (b.rest > 0) {
         b.rest -= dt;
       }

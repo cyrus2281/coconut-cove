@@ -479,8 +479,13 @@ export function buildBats(player, audio, sky) {
       b.fold += (((b.state === 'roost') ? 1 : 0) - b.fold) * Math.min(dt * 6, 1);
       folds[i] = b.fold;
       // a hanging bat is not invisible any more — the roost is a thing you can
-      // walk in and look at — so only the fold's own scale-away is left here
-      const vis = b.state === 'roost' ? 1 : Math.max(1 - b.fold, 0.35);
+      // walk in and look at — so only the fold's own scale-away is left here.
+      // Hanging, it also wears a readability boost: a wrapped bat really is a
+      // quarter of its flight silhouette, and at true scale the whole colony
+      // read as specks of dirt on the ceiling. The hang point sits 16cm under
+      // the analytic ceiling and the drawn rock only bulges UP from there, so
+      // the bigger bundle keeps its feet on the rock instead of in it.
+      const vis = b.state === 'roost' ? 1.45 : Math.max(1 - b.fold, 0.35);
       anyVisible = true;
 
       const roll = THREE.MathUtils.clamp(b.turn * 0.09, -0.7, 0.7);
