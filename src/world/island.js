@@ -1478,9 +1478,13 @@ function reseedCave(seed) {
     }
   }
 
-  // ---- a still pool on the floor of one chamber, on the bigger caves ----
+  // ---- a still pool on the floor of one chamber, on the bigger caves.
+  // 85% of non-shelters, so with the size roll above about two islands in
+  // three grow a pool (and the olm that lives in it). The threshold moved
+  // once already (0.72 → 0.85): the cr() draw itself must stay exactly here
+  // either way, or every later draw in this stream shifts.
   let pool = null;
-  if (size !== 'shelter' && cr() < 0.72) {
+  if (size !== 'shelter' && cr() < 0.85) {
     const c = chambers[chambers.length - 1];
     const r = Math.min(c.r * (0.34 + cr() * 0.2), 3.6);
     pool = {
