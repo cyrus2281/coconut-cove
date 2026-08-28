@@ -20,7 +20,7 @@
 // transition is a stream and never a switch.
 
 import * as THREE from 'three';
-import { mulberry32 } from '../core/rng.js';
+import { mulberry32, Simplex2 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import {
@@ -96,6 +96,14 @@ export function buildBats(player, audio, sky) {
   const hangs = [];
   {
     const room = {};
+    // Must match cave.js buildShell's ceiling relief (same seed, same
+    // octaves): the DRAWN ceiling rides this bulge above the analytic arch,
+    // and a bat hung from the arch itself dangled with daylight over its
+    // feet instead of gripping rock.
+    const relief = new Simplex2(subSeed('caveNoise'));
+    const drawnCeil = (x, z, ceil) => ceil
+      + (0.5 + 0.5 * relief.fbm(x * 0.16, z * 0.16, 3)) * 0.42
+      + (0.5 + 0.5 * relief.fbm(x * 0.55, z * 0.55, 2)) * 0.16;
     // A roost wants the LOW ceiling, not the high one: bats hang where the
     // rock comes down and the draught does not, and it is also the only way
     // the colony is something you can walk up and look at rather than a row
@@ -118,13 +126,14 @@ export function buildBats(player, audio, sky) {
         let apart = Infinity;
         for (const h of hangs) apart = Math.min(apart, Math.hypot(h.x - x, h.z - z));
         const sc = -Math.abs(r.headroom - WANT) * 1.4 + Math.min(apart, 1.2) * 2;
-        if (sc > bestS) { bestS = sc; best = { x, z, y: r.ceil - 0.16 }; }
+        if (sc > bestS) { bestS = sc; best = { x, z, y: drawnCeil(x, z, r.ceil) - 0.16 }; }
       }
       // an island whose cave is tight enough to reject everything still gets
       // its colony: they double up on the anchors themselves
       if (!best) {
         const a = CV.roost[i % CV.roost.length];
-        best = { x: a.x, z: a.z, y: a.y - 0.2 };
+        const r2 = caveRoom(a.x, a.z, room);
+        best = { x: a.x, z: a.z, y: r2 ? drawnCeil(a.x, a.z, r2.ceil) - 0.18 : a.y - 0.2 };
       }
       hangs.push(best);
     }

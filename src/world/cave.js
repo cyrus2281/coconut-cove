@@ -60,6 +60,23 @@ const DARK_RUN = 15; // metres past the arch before the dark is total
 // primitives (icosahedron) come non-indexed already and warn if asked twice
 const flat = (g) => (g.index ? g.toNonIndexed() : g);
 
+// Jitter a rock's vertices WELDED. Icosahedrons come as triangle soup — every
+// face owns private copies of its corners — so jittering by vertex moved each
+// copy its own way and tore the faces apart: every boulder was a shell of
+// separated triangles you could see the daylight through. Hashing the CORNER
+// gives all of its copies the same offset, so the rock stays watertight, and
+// the per-rock phase keeps two rocks from wearing the same lumps.
+function jitterRock(geo, phase, base, amp, sx, sy, sz) {
+  const pos = geo.attributes.position;
+  for (let v = 0; v < pos.count; v++) {
+    const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
+    const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + phase) * 43758.5453;
+    const jj = base + (h - Math.floor(h)) * amp;
+    pos.setXYZ(v, x * sx * jj, y * sy * jj, z * sz * jj);
+  }
+  geo.computeVertexNormals();
+}
+
 const sstep = (a, b, x) => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
@@ -141,6 +158,18 @@ function dayTint(col, i3, dk, tint) {
 // cull (and the collision) draw the line between roof and open trench.
 function roofed(x, z, ceil) {
   return terrainHeightRaw(x, z) > ceil + LAYERED + 0.12;
+}
+
+// Where the DRAWN ceiling actually is. buildShell hangs its relief bulge
+// above the analytic arch (this exact formula — the two must stay identical),
+// so anything rooted on the arch itself dangled with daylight between it and
+// the rock. Everything that passes roofed() has 2m+ of cover, which is past
+// the bulge's fade-in, so the full bulge applies wherever this is called.
+// bats.js carries its own copy (same must-match warning there).
+function drawnCeil(noise, x, z, ceil) {
+  return ceil
+    + (0.5 + 0.5 * noise.fbm(x * 0.16, z * 0.16, 3)) * 0.42
+    + (0.5 + 0.5 * noise.fbm(x * 0.55, z * 0.55, 2)) * 0.16;
 }
 
 // ------------------------------------------------------------- the materials
@@ -523,8 +552,11 @@ function buildShell(C, noise, rockMat) {
 // -------------------------------------------------------------- the dressing
 // Stalactites, stalagmites, the columns where a pair has met, flowstone drapes
 // down the walls, and the breakdown blocks that fell off the roof — all merged
-// into one geometry on the one limestone material.
-function buildDressing(C, rand) {
+// into one geometry on the one limestone material. Everything that HANGS is
+// rooted in the DRAWN ceiling (drawnCeil), not the analytic arch: the shell
+// rides its relief bulge above the arch, and a stalactite rooted on the arch
+// itself dangled with daylight between it and the rock.
+function buildDressing(C, rand, noise) {
   const parts = [];
   const room = {};
   // A dripstone is not a cone: it is a stack of rings that swells and waists
@@ -617,7 +649,10 @@ function buildDressing(C, rand) {
     // most are stubs; the long ones are rare, which is what makes them read
     const len = 0.12 + Math.pow(rand(), 2.4) * maxLen;
     const r = 0.035 + len * (0.09 + rand() * 0.10);
-    parts.push(dripstone(p.x, p.ceil + 0.05, p.z, r, len, true, rand));
+    // rooted a hand INSIDE the drawn rock; the tip stays where the clearance
+    // math put it
+    const top = drawnCeil(noise, p.x, p.z, p.ceil) + 0.12;
+    parts.push(dripstone(p.x, top, p.z, r, len + (top - p.ceil), true, rand));
     // the drip below it has been building its own for as long
     if (rand() < 0.35) {
       const sl = Math.min(0.12 + Math.pow(rand(), 2) * len, p.head - len - 1.9);
@@ -636,7 +671,9 @@ function buildDressing(C, rand) {
       // a column: the pair finally met, and thickened at the join
       const r = 0.13 + rand() * 0.16;
       parts.push(dripstone(p.x, p.floor - 0.1, p.z, r * 1.6, p.head * 0.62, false, rand));
-      parts.push(dripstone(p.x, p.ceil + 0.1, p.z, r * 1.6, p.head * 0.55, true, rand));
+      const cTop = drawnCeil(noise, p.x, p.z, p.ceil) + 0.12;
+      parts.push(dripstone(p.x, cTop, p.z, r * 1.6,
+        p.head * 0.55 + (cTop - (p.ceil + 0.1)), true, rand));
       continue;
     }
     const len = 0.12 + Math.pow(rand(), 2.2) * Math.min(p.head - 1.9, 1.7);
@@ -710,18 +747,12 @@ function buildDressing(C, rand) {
   for (let i = 0; i < Math.round(NP * 0.45); i++) {
     const p = pick();
     if (!p) continue;
-    // A block off the roof, not a shard: one subdivision, a squat aspect, and
-    // only a light per-vertex jitter — jittering hard turned every one of them
-    // into a sliver of broken glass lying on the floor.
+    // A block off the roof, not a shard: one subdivision and a squat aspect,
+    // jittered welded (see jitterRock) so the faces stay joined.
     const sz = 0.16 + Math.pow(rand(), 1.6) * 0.7;
     const g = new THREE.IcosahedronGeometry(sz, 1);
-    const pos = g.attributes.position;
     const sx = 0.85 + rand() * 0.4, sy = 0.55 + rand() * 0.35, sz2 = 0.85 + rand() * 0.4;
-    for (let v = 0; v < pos.count; v++) {
-      const j = 0.88 + rand() * 0.24;
-      pos.setXYZ(v, pos.getX(v) * sx * j, pos.getY(v) * sy * j, pos.getZ(v) * sz2 * j);
-    }
-    g.computeVertexNormals();
+    jitterRock(g, rand() * 87.3, 0.86, 0.28, sx, sy, sz2);
     g.rotateY(rand() * 6.28);
     g.rotateX((rand() - 0.5) * 0.5);
     g.translate(p.x, p.floor + sz * sy * 0.55, p.z);
@@ -759,13 +790,8 @@ function buildPortal(C, rand) {
     const y = terrainHeight(x, z);
     const sz = 0.26 + Math.pow(rand(), 1.4) * 0.9;
     const g = new THREE.IcosahedronGeometry(sz, 1);
-    const pos = g.attributes.position;
     const sx = 0.85 + rand() * 0.5, sy = 0.6 + rand() * 0.4, sz2 = 0.85 + rand() * 0.5;
-    for (let v = 0; v < pos.count; v++) {
-      const jj = 0.86 + rand() * 0.28;
-      pos.setXYZ(v, pos.getX(v) * sx * jj, pos.getY(v) * sy * jj, pos.getZ(v) * sz2 * jj);
-    }
-    g.computeVertexNormals();
+    jitterRock(g, rand() * 87.3, 0.86, 0.28, sx, sy, sz2);
     g.rotateY(rand() * 6.28);
     g.translate(x, y + sz * sy * 0.5, z);
     parts.push(g);
@@ -988,7 +1014,7 @@ export function buildCave(terrainMat, audio) {
   }
 
   // ---- dripstone, flowstone, breakdown ----
-  const gDress = buildDressing(C, rand);
+  const gDress = buildDressing(C, rand, noise);
   if (gDress) {
     markDark(gDress, C, null);
     const dress = new THREE.Mesh(gDress, rockMat);
@@ -1037,7 +1063,10 @@ export function buildCave(terrainMat, audio) {
         const x = ch.x + Math.cos(a) * rr, z = ch.z + Math.sin(a) * rr;
         const r = caveRoom(x, z, room);
         if (!r || r.headroom < 2.4 || !roofed(x, z, r.ceil)) continue;
-        colonies.push({ x, z, y: r.ceil - 0.08, floor: r.floor, lit: 1, k: 1 });
+        colonies.push({
+          x, z, y: drawnCeil(noise, x, z, r.ceil) - 0.08,
+          floor: r.floor, lit: 1, k: 1,
+        });
         break;
       }
     }
@@ -1051,7 +1080,8 @@ export function buildCave(terrainMat, audio) {
         const x = co.x + Math.cos(a) * rr, z = co.z + Math.sin(a) * rr;
         const r = caveRoom(x, z, room);
         if (!r || r.headroom < 2.0 || !roofed(x, z, r.ceil)) continue;
-        const y = r.ceil - 0.06 - rand() * 0.12;
+        // stuck to the DRAWN rock, not the arch it bulges away from
+        const y = drawnCeil(noise, x, z, r.ceil) - 0.05 - rand() * 0.10;
         worms.push({
           co, x, y, z,
           ph: rand() * Math.PI * 2,
@@ -1170,11 +1200,12 @@ export function buildCave(terrainMat, audio) {
         const x = ch.x + Math.cos(a) * rr, z = ch.z + Math.sin(a) * rr;
         const r = caveRoom(x, z, room);
         if (!r || r.headroom < 2.2 || !roofed(x, z, r.ceil)) continue;
+        const ct = drawnCeil(noise, x, z, r.ceil) - 0.06;
         drips.push({
-          x, z, top: r.ceil - 0.25, floor: r.floor,
-          y: r.ceil - 0.25, v: 0, wait: rand() * 4.5, period: 1.6 + rand() * 5,
+          x, z, top: ct, floor: r.floor,
+          y: ct, v: 0, wait: rand() * 4.5, period: 1.6 + rand() * 5,
         });
-        pos.push(x, r.ceil, z);
+        pos.push(x, ct, z);
         break;
       }
     }
@@ -1212,6 +1243,7 @@ export function buildCave(terrainMat, audio) {
   let camIn = 0;          // 0 outside → 1 deep in, smoothed
   const room = {};
   let dripPing = 9;
+  let dripHush = 0;       // seconds until the next plink is allowed to speak
 
   function update(t, dt, player, camera) {
     // how far into the cave the eye is: everything below is gated on it, and
@@ -1292,6 +1324,7 @@ export function buildCave(terrainMat, audio) {
     if (drips.attr) {
       const arr = drips.attr.array;
       dripPing += dt;
+      dripHush -= dt;
       for (let i = 0; i < drips.length; i++) {
         const d = drips[i];
         if (d.wait > 0) {
@@ -1308,11 +1341,16 @@ export function buildCave(terrainMat, audio) {
             pool.mat.uniforms.uPing.value = 0;
             pool.mat.uniforms.uPingAt.value.set(d.x, d.z);
           }
-          // the plink, and the chamber answering it: the one sound a cave
-          // always has, and the reason a big one feels big
-          if (audio) {
-            audio.drip(d.x, d.z, inPool ? 0.7 : 0.35,
+          // The plink, and the chamber answering it — but not every landing:
+          // sixteen drips on short periods played four plinks a second, which
+          // is a metronome, not a cave. A shared hush keeps the sound down to
+          // an occasional answer out of the dark (every drop still FALLS —
+          // only the sound is rationed; a landing in the pool always speaks,
+          // since its ring is watched for).
+          if (audio && dripHush <= 0 && (inPool || Math.random() < 0.55)) {
+            audio.drip(d.x, d.z, inPool ? 0.7 : 0.32,
               Math.min((d.top - d.floor) / 9, 1) * 0.6 + 0.4);
+            dripHush = 4 + Math.random() * 5;
           }
         }
         arr[i * 3] = d.x;
@@ -1345,10 +1383,11 @@ export function buildCave(terrainMat, audio) {
 // of them cost one draw call, and the antennae wave in the vertex shader.
 function buildCrickets(C, rand) {
   const room = {};
-  // a proper aggregation, not a scatter: camel crickets pack the damp walls
-  // in dozens, and a cave with six of them read as nearly empty
-  const COUNT = (C.size === 'shelter' ? 42 : C.size === 'cave' ? 78 : 108)
-    + Math.floor(rand() * (C.size === 'shelter' ? 14 : C.size === 'cave' ? 22 : 32));
+  // Seeded headcount per cave size. The colony once looked far thinner than
+  // these numbers: half the bugs were parked behind the drawn wall (see the
+  // perch hunt below) — with every bug actually visible, this is plenty.
+  const COUNT = (C.size === 'shelter' ? 12 : C.size === 'cave' ? 20 : 29)
+    + Math.floor(rand() * (C.size === 'shelter' ? 6 : C.size === 'cave' ? 9 : 11));
   const { geo, mat } = buildCricketMesh(COUNT, rand);
   const mesh = new THREE.InstancedMesh(geo, mat, COUNT);
   mesh.frustumCulled = false;
@@ -1420,11 +1459,9 @@ function buildCrickets(C, rand) {
         if (b.hop <= 0) {
           b.hy = 0;
           const r = caveRoom(b.x, b.z, room);
-          if (!r || r.headroom < 0.9 || !roofed(b.x, b.z, r.ceil)) {
-            // it hopped out of the void, or into the rock: back to the
-            // takeoff spot, facing the other way. A landing was never
-            // checked here, and every panic walked a few more of them
-            // through the wall into the nothing behind it.
+          if (!r || r.headroom < 1.4 || !roofed(b.x, b.z, r.ceil)) {
+            // the backstop for a hop the launch check somehow let through:
+            // back to the takeoff spot, facing the other way
             b.x = b.sx; b.z = b.sz;
             b.yaw += Math.PI;
           } else {
@@ -1436,19 +1473,36 @@ function buildCrickets(C, rand) {
       }
       const d2 = (b.x - px) ** 2 + (b.z - pz) ** 2;
       if (d2 < 3.0 * 3.0 && b.rest <= 0) {
-        // away from whatever that was, and no two of them agree on where
-        const away = Math.atan2(b.z - pz, b.x - px) + (Math.random() - 0.5) * 2.2;
-        const sp = 2.0 + Math.random() * 2.2;
-        b.sx = b.x; b.sz = b.z;
-        b.hx = Math.cos(away) * sp;
-        b.hz = Math.sin(away) * sp;
-        b.yaw = Math.atan2(b.hx, b.hz);
-        b.hop = 0.42;
-        b.rest = 1.2 + Math.random() * 2.5;
+        // Away from whatever that was, and no two of them agree on where —
+        // but a hop is only taken if its LANDING and its midpoint both sit
+        // well inside the void. Landing-only checks (and before that, no
+        // check at all) sent bugs arcing straight through the drawn wall:
+        // the analytic void reaches ~0.75m past the visible rock, so a
+        // clear-looking target can still be behind stone. A bug with no
+        // clear line just cowers where it is.
+        const base = Math.atan2(b.z - pz, b.x - px);
+        let launched = false;
+        for (let tries = 0; tries < 5 && !launched; tries++) {
+          const away = base + (Math.random() - 0.5) * (2.2 + tries * 1.0);
+          const sp = 1.7 + Math.random() * 1.8;
+          const tx = b.x + Math.cos(away) * sp * 0.42;
+          const tz = b.z + Math.sin(away) * sp * 0.42;
+          const rT = caveRoom(tx, tz, room);
+          if (!rT || rT.headroom < 1.5 || !roofed(tx, tz, rT.ceil)) continue;
+          const rM = caveRoom((b.x + tx) * 0.5, (b.z + tz) * 0.5, room);
+          if (!rM || rM.headroom < 1.2) continue;
+          b.sx = b.x; b.sz = b.z;
+          b.hx = Math.cos(away) * sp;
+          b.hz = Math.sin(away) * sp;
+          b.yaw = Math.atan2(b.hx, b.hz);
+          b.hop = 0.42;
+          launched = true;
+        }
+        b.rest = launched ? 1.2 + Math.random() * 2.5 : 0.5 + Math.random();
         moved = true;
         // per-bug chirp odds shrink as the colony grows, so a scatter of a
         // hundred is the same chorus a scatter of thirty was, not a wall
-        if (audio && Math.random() < Math.min(0.45, 16 / COUNT)) audio.cricket(b.x, b.z);
+        if (audio && launched && Math.random() < Math.min(0.45, 16 / COUNT)) audio.cricket(b.x, b.z);
       } else if (b.rest > 0) {
         b.rest -= dt;
       }
@@ -1720,12 +1774,8 @@ function buildTraces(C, rand, group, rockMat, noise) {
       const rr = 0.42 + rand() * 0.09;
       const s = 0.10 + rand() * 0.09;
       const g = new THREE.IcosahedronGeometry(s, 0);
-      const pos = g.attributes.position;
-      for (let v = 0; v < pos.count; v++) {
-        pos.setXYZ(v, pos.getX(v) * (0.8 + rand() * 0.4),
-          pos.getY(v) * (0.6 + rand() * 0.4), pos.getZ(v) * (0.8 + rand() * 0.4));
-      }
-      g.computeVertexNormals();
+      jitterRock(g, rand() * 87.3, 0.7, 0.5,
+        0.8 + rand() * 0.4, 0.6 + rand() * 0.4, 0.8 + rand() * 0.4);
       g.translate(site.x + Math.cos(a) * rr, site.floor + s * 0.5, site.z + Math.sin(a) * rr);
       parts.push(flat(g));
     }
@@ -1799,7 +1849,7 @@ export function caveSpecimens(rand, reseedWorld, kind) {
   const tick = () => {};
 
   if (kind === 'dripstone') {
-    const g = buildDressing(C, rand);
+    const g = buildDressing(C, rand, noise);
     if (g) {
       markDark(g, C, null);
       const m = new THREE.Mesh(g, rockMat);
@@ -1842,7 +1892,7 @@ export function caveSpecimens(rand, reseedWorld, kind) {
       const x = ch.x + Math.cos(a) * rr, z = ch.z + Math.sin(a) * rr;
       const r = caveRoom(x, z);
       if (!r || r.headroom < 2.2) continue;
-      const y = r.ceil - 0.06 - rand() * 0.12;
+      const y = drawnCeil(noise, x, z, r.ceil) - 0.05 - rand() * 0.10;
       worms.push({ i: worms.length, ph: rand() * Math.PI * 2, rate: 0.25 + rand() * 0.55,
         base: 0.55 + rand() * 0.45 });
       pts.push(x, y, z);
