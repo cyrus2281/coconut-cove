@@ -30,6 +30,21 @@ it names. The measured analysis behind the performance rules is PR #22.
   is half-grown during boot and during an R regrow.
 - `bakeMapsGen` is a generator both callers drain; keep its row order.
 
+## World speed (main.js frame loop)
+
+- `dt` is world time, not wall-clock: the speed dial multiplies it (1x/1.5x/
+  2x/4x). Never treat `dt` or `t` as real seconds, and never read
+  `performance.now()` inside a world update — a system that mixes the two
+  runs at two different speeds at once.
+- The dial buys a frame MORE ticks, never bigger ones: `MAX_STEP` (0.05) is
+  the ceiling every explicit integrator (player collision, falling nuts, the
+  swash) is written against. Anything new that integrates position must be
+  safe at a full 0.05 step, and anything per-FRAME (fps, real-time UI, the
+  mix) belongs in the rAF callback, not in `stepFrame`.
+- Audio is the one deliberate exception: `audio.update()` takes `tAudio`,
+  which counts real seconds, because its control-rate throttle and its LFO
+  beds belong to the ear. World-fired one-shots still ride the world clock.
+
 ## Shadows (main.js + sky.js)
 
 - `renderer.shadowMap.autoUpdate` is off; `shadowSceneMoved()` decides when

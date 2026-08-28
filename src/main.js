@@ -654,6 +654,39 @@ function regenerateIsland() {
 }
 regenBtn.addEventListener('click', regenerateIsland);
 
+// ---- world speed ----
+// One dial over the whole island. Every system on the beach is a pure
+// function of the clock it is handed, so multiplying that clock at the
+// source (the frame loop, below) speeds up all of it at once and in step:
+// the sun and the tide, the weather, the animals, a coconut mid-fall, the
+// sand drying behind your own footprints. Nothing here knows the dial
+// exists — that is the point, and the reason a new system needs no wiring.
+const SPEEDS = [1, 1.5, 2, 4];
+let speedIx = 0;
+const speedBtn = document.getElementById('speed');
+const speedRate = document.getElementById('speedRate');
+
+// The button cycles and wraps; < and > step and stop at the ends, which is
+// what a directional key should do (press > at 4× and you stay at 4×).
+function setSpeed(ix) {
+  const next = Math.min(Math.max(ix, 0), SPEEDS.length - 1);
+  const x = SPEEDS[next];
+  speedIx = next;
+  speedRate.textContent = (Number.isInteger(x) ? x : x.toFixed(1)) + '×';
+  speedBtn.classList.toggle('fast', next > 0);
+  speedBtn.classList.remove('bump');
+  void speedBtn.offsetWidth; // restart the nudge
+  speedBtn.classList.add('bump');
+}
+
+function cycleSpeed() {
+  if (building) return; // mid-grow there is no clock to run faster
+  speedBtn.blur(); // else the next Space (jump) re-clicks it
+  setSpeed((speedIx + 1) % SPEEDS.length);
+}
+speedBtn.addEventListener('click', cycleSpeed);
+setSpeed(0);
+
 // The ? button (or H) opens the full controls guide. Only four bindings ride
 // on the title screen; the rest live in here. While it's up it hands the
 // mouse back and parks the player, the way an open message note does, so
@@ -697,6 +730,7 @@ function enterWorld(withTouch = false) {
   if (building) return; // the button only appears once this can't happen
   overlay.classList.add('hidden');
   regenBtn.classList.remove('hidden');
+  speedBtn.classList.remove('hidden');
   chartBtn.classList.remove('hidden');
   postcardBtn.classList.remove('hidden');
   player.enabled = true;
@@ -750,6 +784,11 @@ window.addEventListener('keydown', (e) => {
     muteBtn.classList.toggle('muted', audio.muted);
   } else if (e.code === 'KeyR' && player.enabled) {
     regenerateIsland();
+  } else if ((e.code === 'Comma' || e.key === '<') && player.enabled) {
+    // shift is optional: the key in that spot is the binding, shifted or not
+    setSpeed(speedIx - 1);
+  } else if ((e.code === 'Period' || e.key === '>') && player.enabled) {
+    setSpeed(speedIx + 1);
   } else if (e.code === 'KeyP') {
     takePostcard();
   } else if (e.code === 'KeyE') {
@@ -776,8 +815,14 @@ window.addEventListener('resize', () => {
 
 // ---- frame loop ----
 const clock = new THREE.Clock();
-let t = 0;
+let t = 0;      // the world's clock — the speed dial multiplies how fast it runs
+let tAudio = 0; // ...and the ear's, which never does (see audio.update below)
 let fpsEMA = 60;
+// The biggest tick any system ever sees. It is a property of the
+// integrators, not of the frame rate: player collision, falling coconuts and
+// the swash all step explicitly, and a 0.2s tick walks straight through a
+// hillside. The dial buys more ticks per frame, never bigger ones.
+const MAX_STEP = 0.05;
 
 // jump the world clock forward (waves, drying sand, footprint age; the sky
 // and with it the tide, unless told to leave the hour where it is)
@@ -788,10 +833,12 @@ function warpClock(s, skyToo = true) {
 
 // One tick of the whole world. The rAF loop calls it, and tooling can drive
 // it synthetically (__beach.step) while the pane is hidden and rAF is parked.
-function stepFrame(dt, render = true) {
+// `real` is the wall-clock share of the tick: the same as dt at 1x, a
+// quarter of it at 4x. Only the mix cares about the difference.
+function stepFrame(dt, render = true, real = dt) {
   if (building) return; // the island is still growing: nothing to tick yet
   t += dt;
-  fpsEMA = fpsEMA * 0.97 + (dt > 0 ? 1 / dt : 60) * 0.03;
+  tAudio += real;
 
   uniforms.uTime.value = t;
   player.update(dt);
@@ -827,7 +874,13 @@ function stepFrame(dt, render = true) {
   world.turtles.update(t, dt);
   world.hatchlings.update(t, dt); // after the turtles: a pit closed this tick counts
   weather.update(t, dt);
-  audio.update(t);
+  // The mix keeps real seconds. Its control writes are throttled to ~12Hz
+  // and its beds are LFOs, and both belong to the ear rather than to the
+  // island: on the world clock at 4x they would just quadruple the
+  // automation traffic and set the campfire roaring. The one-shots are
+  // fired by the world (a nut landing, a splash), so a fast island does
+  // still sound like one.
+  audio.update(tAudio);
 
   if (!render) return;
   if (shadowSceneMoved()) renderer.shadowMap.needsUpdate = true;
@@ -849,7 +902,15 @@ function stepFrame(dt, render = true) {
 }
 
 renderer.setAnimationLoop(() => {
-  stepFrame(Math.min(clock.getDelta(), 0.05));
+  const real = Math.min(clock.getDelta(), MAX_STEP);
+  // measured on real frames, so the dial can't flatter it
+  fpsEMA = fpsEMA * 0.97 + (real > 0 ? 1 / real : 60) * 0.03;
+  // The dial's whole implementation: spend real * speed seconds of world
+  // time this frame, walked in steps no bigger than one ordinary frame's,
+  // and render only the last of them.
+  const span = real * SPEEDS[speedIx];
+  const n = Math.max(1, Math.ceil(span / MAX_STEP));
+  for (let i = 0; i < n; i++) stepFrame(span / n, i === n - 1, real / n);
 });
 
 // ---- debug hooks (used for automated screenshots; harmless in production) ----
@@ -972,6 +1033,15 @@ window.__beach = {
   enter: enterWorld,
   // jump the world clock forward (pass false to leave the hour where it is)
   warp: warpClock,
+  // the world-speed dial: speed() reports, speed(2) sets it (1, 1.5, 2, 4)
+  speed(x) {
+    if (arguments.length) {
+      const ix = SPEEDS.indexOf(x);
+      if (ix < 0) throw new Error('speed must be one of ' + SPEEDS.join(', '));
+      setSpeed(ix);
+    }
+    return SPEEDS[speedIx];
+  },
   // doze off in the hammock from anywhere: fade out, jump to midnight or
   // sunrise, fade back in
   sleep: () => sleepFx.sleep(),

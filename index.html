@@ -178,6 +178,50 @@
     /* thumbs don't press R: hide the keycap once touch controls are up */
     body.touch-ui #regen b { display: none; }
 
+    /* world-speed dial. The top edge's one free spot: ⟳ owns the left corner
+       and ? / 📷 the right one. Same pill dialect as ⟳, with the live rate as
+       its label so the dial can be read without pressing anything. */
+    #speed {
+      position: fixed; left: 50%; top: 12px; z-index: 20;
+      transform: translateX(-50%);
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 12px; letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.85);
+      background: rgba(10, 25, 35, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 8px 14px;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      transition: background 0.25s, border-color 0.25s, color 0.25s;
+      -webkit-user-select: none; user-select: none;
+    }
+    #speed:hover { background: rgba(255, 235, 200, 0.26); }
+    #speed.hidden { display: none; }
+    #speed svg { display: block; opacity: 0.7; }
+    /* the widest rate (1.5×) sets the width, so cycling doesn't shuffle the pill */
+    #speedRate { min-width: 34px; text-align: center; }
+    /* anything above 1× is a state you'd want to notice you left on */
+    #speed.fast { border-color: rgba(255, 214, 148, 0.6); color: #ffe9c6; }
+    #speed.fast svg { opacity: 1; }
+    #speed .caps { display: inline-flex; gap: 4px; }
+    #speed b {
+      border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 4px;
+      padding: 1px 5px; font-weight: normal; font-size: 11px;
+    }
+    /* one small nudge on every change, so a keypress you can't see the button
+       for (pointer locked, eyes on the sea) still registers as something */
+    #speed.bump { animation: speedBump 0.3s ease-out; }
+    @keyframes speedBump {
+      from { transform: translateX(-50%) scale(0.9); }
+      to { transform: translateX(-50%) scale(1); }
+    }
+    /* thumbs don't press < or >: hide the keycaps, widen the target */
+    body.touch-ui #speed { padding: 10px 17px; font-size: 13px; }
+    body.touch-ui #speedRate { min-width: 38px; }
+    body.touch-ui #speed .caps { display: none; }
+
     /* on-screen touch controls */
     #touchui { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
     #touchui.hidden { display: none; }
@@ -491,6 +535,15 @@
     <span class="glyph">⟳</span>new island <b>R</b>
   </button>
 
+  <button id="speed" class="hidden" aria-label="world speed"
+    title="world speed · click to cycle · < slower · > faster">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M3.6 5.9 11 12l-7.4 6.1zM13 5.9 20.4 12 13 18.1z"/>
+    </svg>
+    <span id="speedRate">1×</span>
+    <span class="caps"><b>&lt;</b><b>&gt;</b></span>
+  </button>
+
   <div id="overlay">
     <h1>🌴 Coconut Cove</h1>
     <p class="sub">an island, grown entirely from code</p>
@@ -566,6 +619,7 @@
           <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
           <dt><b>tab</b></dt><dd>unfold the island map</dd>
           <dt><b>P</b></dt><dd>postcard PNG of the view (the <svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg> button)</dd>
+          <dt><b>&lt;</b> <b>&gt;</b></dt><dd>world speed · 1× 1.5× 2× 4× (the pill up top)</dd>
           <dt><b>M</b></dt><dd>toggle world sounds</dd>
           <dt><b>H</b></dt><dd>this guide (the ? button)</dd>
         </dl>
@@ -577,6 +631,7 @@
           <dt><b><span class="gl">⟳</span></b></dt><dd>new island (top left)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/><path d="M9 4.2v13.2M15 6.6v13.2"/></svg></b></dt><dd>the island map (bottom right)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg></b></dt><dd>postcard PNG of the view (top right)</dd>
+          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 5.9 11 12l-7.4 6.1zM13 5.9 20.4 12 13 18.1z"/></svg></b></dt><dd>world speed · 1× 1.5× 2× 4× (top middle)</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.6 6.8a8 8 0 0 1 0 10.4"/></svg></b></dt><dd>toggle world sounds (bottom right)</dd>
         </dl>
 
