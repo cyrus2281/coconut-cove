@@ -1,12 +1,22 @@
 // First-person beach walker and snorkeler: pointer-lock mouse look (with drag
 // fallback), WASD/arrows + run + jump, gravity, terrain collision from the
 // island height function, wading slowdown in the shallows, and a soft
-// head-bob. Wade past chest depth and the water takes you — surface swimming
+// head-bob.
+//
+// The one place the ground is not the height function is the cave, where there
+// are two of them — the carved floor inside and the untouched hill on the roof
+// — so the walk asks island.js's standHeight() which of the two is holding it
+// up, caveFits() whether a step would put its body inside rock, and caveCeil()
+// how high it can jump before it hits stone. Everywhere else all three answer
+// exactly what islandHeight/true/Infinity would have. Wade past chest depth and the water takes you — surface swimming
 // rides the swell, diving follows your gaze, and a gentle current marks the
 // edge of the cove so you can't swim out to sea.
 
 import * as THREE from 'three';
-import { islandHeight, shoreRadius, waterLevelAt, biomeAt } from './world/island.js';
+import {
+  islandHeight, shoreRadius, waterLevelAt, biomeAt,
+  standHeight, caveFits, caveCeil,
+} from './world/island.js';
 import { runupNow, runupVel, ZONES } from './world/swash.js';
 import { uniforms } from './core/env.js';
 
@@ -184,7 +194,7 @@ export class Player {
   update(dt) {
     if (this.resting) return; // the hammock or the swing owns the camera; keys still read
     const t = uniforms.uTime.value;
-    const ground = islandHeight(this.pos.x, this.pos.z);
+    const ground = standHeight(this.pos.x, this.pos.z, this.pos.y - EYE);
     const still = waterLevelAt(this.pos.x, this.pos.z);
     const depth = still - ground;
     this.surfaceY = still + swellAt(this.pos.x, this.pos.z, t, depth);
@@ -359,7 +369,8 @@ export class Player {
     const dl = dir.length();
     if (dl > 1e-4) {
       const px = dir.x / dl, pz = dir.z / dl;
-      const grade = (islandHeight(this.pos.x + px * 0.7, this.pos.z + pz * 0.7) - ground) / 0.7;
+      const grade = (standHeight(this.pos.x + px * 0.7, this.pos.z + pz * 0.7,
+        this.pos.y - EYE) - ground) / 0.7;
       if (grade > 0.36) climbK = 1 - THREE.MathUtils.smoothstep(grade, 0.36, 1.19);
     }
 
@@ -401,8 +412,19 @@ export class Player {
       this.grounded = false;
     }
 
-    // integrate with axis-slide so deep water blocks like a soft wall
-    const tryMove = (nx, nz) => islandHeight(nx, nz) > waterLevelAt(nx, nz) - MAX_WADE_DEPTH;
+    // integrate with axis-slide so deep water blocks like a soft wall — and so
+    // does cave rock, which is the same rule with a different reason: a step
+    // that would put your body where the arch has closed onto the floor is a
+    // step into stone. Without it, walking into a cave wall would let the
+    // rising ground carry you up and out through the roof.
+    const feet = this.pos.y - EYE;
+    // If the spot you are ALREADY standing in is one the cave calls rock, the
+    // rule stops applying until you are out of it. Nothing on this island may
+    // be a place you cannot walk out of, and a collision rule that can only
+    // ever say no is exactly that.
+    const boxedIn = !caveFits(this.pos.x, this.pos.z, feet);
+    const tryMove = (nx, nz) => islandHeight(nx, nz) > waterLevelAt(nx, nz) - MAX_WADE_DEPTH
+      && (boxedIn || caveFits(nx, nz, feet));
     const px0 = this.pos.x, pz0 = this.pos.z;
     let nx = this.pos.x + this.vel.x * dt;
     let nz = this.pos.z + this.vel.z * dt;
@@ -417,7 +439,13 @@ export class Player {
     }
 
     this.pos.y += this.vel.y * dt;
-    const floor = islandHeight(this.pos.x, this.pos.z) + EYE;
+    const floor = standHeight(this.pos.x, this.pos.z, this.pos.y - EYE) + EYE;
+    // the rock over your head is as real as the ground under your feet
+    const ceil = caveCeil(this.pos.x, this.pos.z, this.pos.y - EYE);
+    if (ceil !== Infinity && this.pos.y > ceil - 0.22) {
+      this.pos.y = Math.max(ceil - 0.22, floor);
+      if (this.vel.y > 0) this.vel.y = 0;
+    }
     if (this.pos.y <= floor) {
       // coming down fast enough and you don't land, you tumble: the run-out
       // scrubs off in the grass and the jolt rocks the camera
@@ -439,8 +467,9 @@ export class Player {
     // standing on a near-vertical face (a cliff lip, a mountain wall): the
     // ground sheds you downhill until you're back under ~50°
     if (this.grounded) {
-      const gx = islandHeight(this.pos.x + 0.5, this.pos.z) - islandHeight(this.pos.x - 0.5, this.pos.z);
-      const gz = islandHeight(this.pos.x, this.pos.z + 0.5) - islandHeight(this.pos.x, this.pos.z - 0.5);
+      const fy = this.pos.y - EYE;
+      const gx = standHeight(this.pos.x + 0.5, this.pos.z, fy) - standHeight(this.pos.x - 0.5, this.pos.z, fy);
+      const gz = standHeight(this.pos.x, this.pos.z + 0.5, fy) - standHeight(this.pos.x, this.pos.z - 0.5, fy);
       const steep = Math.hypot(gx, gz); // rise over the 1m probe baseline
       if (steep > 1.19) {
         const push = Math.min((steep - 1.19) * 8, 10);

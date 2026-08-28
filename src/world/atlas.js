@@ -142,7 +142,12 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   // works whatever bearing the sun is on, the gulls and the nesting turtle
   // pick their beach on the night, so none of them belong on a chart.
   add('parrots', live.parrotRoost, 'parrots');
-  add('bats', live.batRoost, 'bat roost');
+  // the cave gets the glyph and the label; the bats' own mark is dropped,
+  // because the roost IS the cave now and two glyphs on one spot is a mess
+  if (live.cave) {
+    add('cave', live.cave.mouth, `the ${live.cave.size === 'shelter' ? 'rock shelter' : live.cave.size}`);
+    if (live.cave.aven) add('aven', live.cave.aven, 'sinkhole');
+  }
   add('crab', live.crabDen, 'robber crab');
   add('gecko', live.geckoRock, 'lizard rock');
 
@@ -341,6 +346,45 @@ const GLYPH = {
         s * 0.28 + Math.cos(a) * s * 0.5, -s * 0.55 + Math.sin(a) * s * 0.42,
         s * 0.28 + Math.cos(a) * s * 0.95, -s * 0.55 + Math.sin(a) * s * 0.5 + s * 0.2,
       );
+      ctx.stroke();
+    }
+  },
+  cave(ctx, s) {
+    // the hillside the mouth is bitten out of
+    ctx.beginPath();
+    ctx.moveTo(-s * 1.15, s * 0.72);
+    ctx.bezierCurveTo(-s * 0.9, -s * 0.85, s * 0.9, -s * 0.85, s * 1.15, s * 0.72);
+    ctx.stroke();
+    // and the arch itself, filled solid: on a chart a cave is a hole
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.52, s * 0.72);
+    ctx.bezierCurveTo(-s * 0.5, -s * 0.18, s * 0.5, -s * 0.18, s * 0.52, s * 0.72);
+    ctx.closePath();
+    ctx.save();
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.globalAlpha = 0.55;
+    ctx.fill();
+    ctx.restore();
+    ctx.stroke();
+    // hachures on the slope above, the way a bank is drawn
+    for (let i = 0; i < 4; i++) {
+      const u = -0.85 + i * 0.57;
+      ctx.beginPath();
+      ctx.moveTo(u * s, -s * 0.55 + Math.abs(u) * s * 0.3);
+      ctx.lineTo(u * s * 1.1, -s * 0.9 + Math.abs(u) * s * 0.3);
+      ctx.stroke();
+    }
+  },
+  aven(ctx, s) {
+    // the sinkhole over the cave: a ring with its own hachures, falling in
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 0.62, s * 0.44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * s * 0.62, Math.sin(a) * s * 0.44);
+      ctx.lineTo(Math.cos(a) * s * 0.95, Math.sin(a) * s * 0.68);
       ctx.stroke();
     }
   },
@@ -808,11 +852,14 @@ export function drawAtlas(canvas, opts = {}) {
     [rose.rx - ROSE.r * 1.3, rose.ry - ROSE.r * 1.3, rose.rx + ROSE.r * 1.3, rose.ry + ROSE.r * 1.42],
   ];
   const hits = (b) => taken.some((t) => !(b[2] < t[0] || b[0] > t[2] || b[3] < t[1] || b[1] > t[3]));
-  const SCALED = { summit: 1.5, peak: 1.15, reef: 0.72, cay: 1.0, pond: 0, trailhead: 0.6 };
+  const SCALED = {
+    summit: 1.5, peak: 1.15, reef: 0.72, cay: 1.0, pond: 0, trailhead: 0.6,
+    cave: 1.25, aven: 0.85,
+  };
   // who gets to keep their true spot when two glyphs want the same paper
   const PRIORITY = [
-    'summit', 'peak', 'cay', 'pond', 'camp', 'fig', 'cairn', 'wreck',
-    'lookout', 'trailhead', 'parrots', 'bats', 'crab', 'gecko', 'reef',
+    'summit', 'peak', 'cay', 'pond', 'cave', 'aven', 'camp', 'fig', 'cairn',
+    'wreck', 'lookout', 'trailhead', 'parrots', 'bats', 'crab', 'gecko', 'reef',
   ];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

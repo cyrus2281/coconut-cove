@@ -272,7 +272,7 @@ class AudioStudio {
     this._ensureWorld();
     const audio = new OceanAudio();
     audio.attachWorld(this.world.player, this.world.crowns);
-    audio.start();
+    audio.start(true); // the zone re-point, the lp tap and the first solo() all need the graph now
     audio.refreshZones();
     const an = audio.ctx.createAnalyser();
     an.fftSize = 2048;

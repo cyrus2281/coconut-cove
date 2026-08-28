@@ -22,6 +22,7 @@ export const GROUPS = [
     id: 'creatures', label: 'creatures', sections: [
       ['shore', 'shore'],
       ['interior', 'forest & interior'],
+      ['cave', 'in the cave'],
       ['shallows', 'lagoon & shallows'],
       ['reef', 'the reef'],
       ['openwater', 'open water'],
@@ -50,6 +51,7 @@ export const GROUPS = [
   },
   {
     id: 'landscape', label: 'landscape', sections: [
+      ['cavescape', 'the cave'],
       ['inland', 'inland water'],
       ['horizon', 'horizon'],
     ],
@@ -71,6 +73,9 @@ export const GROUPS = [
 // the parrot without `blackbird` having to exist.
 const ALIASES = {
   bird: ['gull', 'parrot'],
+  cave: ['bat', 'olm', 'cricket', 'dripstone', 'glowworms', 'cavepool'],
+  dark: ['bat', 'olm', 'cricket', 'glowworms'],
+  amphibian: ['olm'],
   crab: ['crab', 'hermit', 'coconutcrab'],
   crustacean: ['crab', 'hermit', 'coconutcrab'],
   fish: [
@@ -82,7 +87,7 @@ const ALIASES = {
   turtle: ['turtleNester', 'hatchling', 'seaTurtle'],
   lizard: ['gecko'],
   mammal: ['bat', 'dolphin'],
-  insect: ['butterfly'],
+  insect: ['butterfly', 'cricket'],
   jellyfish: ['jelly'],
   tree: ['palm', 'frond', 'fig', 'kapok', 'almond', 'banana', 'fern'],
   plant: [

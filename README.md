@@ -242,12 +242,38 @@ Everything is generated at startup from seeded noise — geometry, textures
   (`E` to lie back and watch the fronds, clouds and shooting stars, `E`
   again to sleep: the screen fades out and you wake at midnight, or at
   sunrise if you turned in after dark).
-- **Dusk bats** — the handoff between those two shifts: at sunset a colony
-  of 20-40 bats streams out of one seeded roost (a notch in the sea cliffs,
-  or the deep forest canopy) and hawks insects over the pond and the dune
-  grass in fast, jinking flight, silhouetted against the afterglow. The
-  colony thins as true night settles and hangs back in the roost long
-  before dawn; once in a while you might half-hear a tiny chitter overhead.
+- **The cave** — every island has one, and the footpath will take you to it.
+  A defile cut into a rock face leads to an arch with moss and ferns on its
+  lip, and behind that a corridor of pale limestone bores in and gently down.
+  How far depends on the seed: a rock shelter you can see the back of from the
+  mouth, a proper cave with a chamber at the end of it, or a cavern of sixty
+  metres and more with two chambers, a still black pool, and a karst shaft in
+  the roof that drops a column of daylight into the dark (walk over it up on
+  the hill and you go in with the light). Inside: stalactites and the
+  stalagmites growing under them, columns where a pair finally met, flowstone
+  curtains down the walls, breakdown blocks off the roof, drips you can hear
+  finding the pool, guano under the roost, and a cold ring of fire-blacked
+  stones somebody left a long time ago. It gets darker the
+  further in you go, and past a certain point the only light is the
+  glowworms — colonies of them on the ceiling, each larva on its own silk
+  line, dousing when you walk under and coming back up once you have gone by.
+  Cave crickets sit on the damp rock and go off in every direction at once
+  when you pass; a pale crab works the guano; and on the bigger caves a blind
+  white olm drifts in the pool, flaring its red gills, sliding under the far
+  bank if you crowd it.
+- **Dusk bats** — the handoff between those two shifts. The colony of 20-40
+  hangs from the low ceiling at the back of the cave, and at sunset it streams
+  out of the mouth and hawks insects over the pond and the dune grass in fast,
+  jinking flight, silhouetted against the afterglow. The colony thins as true
+  night settles and everyone is back on their hooks long before dawn; once in
+  a while you might half-hear a tiny chitter overhead.
+  By day they are asleep, and they are the one thing on this island you can
+  walk right up to. Get close enough in the dark and the whole roost goes off
+  at once: they pour down the corridor and out of the arch in a roar of wings,
+  ring the entrance in a loose panicked circuit that keeps clear of wherever
+  you are, and will not settle until the cave has been left alone for a while.
+  Then they file back down the corridor, one behind another, and hang up
+  again.
 - **Sandcastles** — hold `B` on dry sand above the run-up line and one grows
   a couple of steps in front of you over ~6 s in three passes: a packed
   mound, then a crenellated curtain wall with a gateway and a
@@ -374,8 +400,10 @@ where they live rather than by when they were written:
   ends of the turtle's night — the nester (crawl / dig / rest) and a hatchling
   out of the nest. **Forest & interior**: the parrot flying the same instanced
   card the canopy sees, the coconut crab (patrolling, working a nut, frozen
-  still), butterflies, and the dusk bat hawking, hanging head-down in the
-  roost, or bursting out of it.
+  still) and butterflies. **In the cave**: the dusk bat (hawking, hanging
+  head-down on its claws, or bursting out of the roost), the blind olm
+  (holding station, sculling, flaring its gills) and cave crickets, perched
+  and then scattering.
   **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
   **The reef**: all eight reef fish and the moray in its den. **Open water**:
   the shark, the dolphin, the green turtle and the flying fish (wings stowed /
@@ -400,7 +428,12 @@ where they live rather than by when they were written:
 - **Coral garden** — **corals**: brain, staghorn in both morphs, table coral,
   sea fan, barrel sponge. **Sea floor**: anemone, urchin, sea star, seagrass,
   reef boulder, and a giant clam that slams shut on cue.
-- **Landscape** — the freshwater pond in its own basin (calm or in the rain);
+- **Landscape** — **the cave**: dripstone and flowstone lifted out of a real
+  chamber (at the arch, or deep in — the two ends of the cave's own dark), a
+  glowworm colony on its silk (lit up / doused) and the still pool with a drip
+  landing in it. Each is grown by regrowing islands until one hands over a
+  chamber worth looking at, so the specimen on the bench is literally a piece
+  of a cave. Then the freshwater pond in its own basin (calm or in the rain);
   and out on the **horizon** the volcano with its smoke column and night-lit
   crater (five kilometres out, and big enough to look it) under a clear sky,
   in a squall, or on a restless night, where it brings its own dark and works
@@ -481,6 +514,13 @@ __beach.volcano.rumble()        // make tonight restless + pulse now (rumble lan
 __beach.volcano.calm()          // settle the mountain back down for tonight
 __beach.turtle.visit()          // invite the sea turtle ashore right now
 __beach.bats()                  // force the bat colony's roost-burst right now
+__beach.batColony.panic()       // how far up the colony's fright is (0..1)
+__beach.cave()                  // the cave's shape: spine, chambers, aven, pool, roost
+__beach.caveRoom(x, z)          // the void over a spot: floor, ceiling, headroom, depth
+__beach.stand(x, z, feetY)      // the ground you'd stand on there (two of them over a cave)
+__beach.caveFits(x, z, feetY)   // could a body be there, or is that rock?
+__beach.caveInside()            // how deep in the dark the player is (0 outside)
+__beach.caveview('mouth')       // stand at the cave: outside | mouth | deep | aven | roof
 __beach.nestview()              // go and watch: her while she is ashore, the nest otherwise
 __beach.turtle.nest()           // where her nest is and which dusk it goes off
 __beach.turtle.hatch()          // bring the clutch up now (digs a nest if she has none)

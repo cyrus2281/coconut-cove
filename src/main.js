@@ -11,6 +11,7 @@ import {
   buildTerrain, bakeMapsGen, islandHeight, shoreRadius, reseedIsland, lagoonInfo,
   lagoonsInfo, summitPos, peaks, primaryGap, beachAz, coastInfo, biomeAt,
   shoreRange, trailInfo, trailQuery, cayCenter,
+  caveInfo, caveRoom, islandHeightRaw, standHeight, caveFits, caveCeil,
 } from './world/island.js';
 import { surveyIsland, drawAtlas, buildAtlas } from './world/atlas.js';
 import { buildPond } from './world/pond.js';
@@ -20,6 +21,7 @@ import { buildCampfire } from './world/campfire.js';
 import { buildFireflies } from './world/fireflies.js';
 import { buildButterflies } from './world/butterflies.js';
 import { buildBats } from './world/bats.js';
+import { buildCave } from './world/cave.js';
 import { buildCoconuts } from './world/coconuts.js';
 import { buildBottles, islandFacts, composeNote } from './world/bottles.js';
 import { buildHammock } from './world/hammock.js';
@@ -136,6 +138,12 @@ function worldPhases(w) {
     { label: 'raising the ground', weight: 0.08, run() {
       w.terrain = buildTerrain(w.maps);
       scene.add(w.terrain);
+      // the cave's shell hangs the hill back over the pit the carve left, and
+      // it does that with the TERRAIN's own material so the outcrop above the
+      // cave and the ground around it are one continuous piece of hillside —
+      // hence: after the terrain, and holding on to its material
+      w.cave = buildCave(w.terrain.children[0].material, audio);
+      scene.add(w.cave.group);
     } },
     { label: 'filling the sea', weight: 0.05, run() {
       w.ocean = buildOcean(w.maps.heightTex);
@@ -253,6 +261,14 @@ function freezeStatic(w) {
   freeze(w.scatterG);
   freeze(w.palms.group);
   freeze(w.pond.group);
+  // the cave's rock: shell, floor skin, dripstone, traces. Its LIFE (crickets,
+  // the crab, the olm, the worms, the drips) is deliberately not in here.
+  for (const o of w.cave.group.children) {
+    if (o.isMesh && !o.name.startsWith('caveCr') && o.name !== 'caveOlm') {
+      o.updateMatrixWorld(true);
+      o.matrixAutoUpdate = false;
+    }
+  }
   freeze(w.ocean.group);
   // the reef's instanced gardens are write-once; the clam groups beside
   // them keep their lids animating, so only the instanced meshes freeze
@@ -366,6 +382,7 @@ function disposeWorld() {
     world.terrain, world.ocean.group, world.pond.group, world.horizon.group,
     world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
     world.fireflies.group, world.butterflies.group, world.bats.group,
+    world.cave.group,
     world.coconuts.group, world.bottles.group, world.hammock.group,
     world.crabs.group,
     world.coconutCrab.group, world.parrots.group, world.gecko.group,
@@ -581,7 +598,7 @@ function surveyThisIsland() {
     live: {
       fires: world.campfire.fires.map((f) => ({ where: f.where, x: f.pos.x, z: f.pos.z })),
       reefs: world.reef.clusters,
-      batRoost: world.bats.roost,
+      cave: world.cave.info,
       crabDen: world.coconutCrab.den,
       geckoRock: world.gecko.rock,
       parrotRoost: world.parrots.center,
@@ -811,6 +828,7 @@ function stepFrame(dt, render = true) {
   world.fireflies.update(t, dt);
   world.butterflies.update(t, dt);
   world.bats.update(t, dt);
+  world.cave.update(t, dt, player, camera);
   world.coconuts.update(t, dt);
   world.bottles.update(t, dt);
   world.coconutCrab.update(t, dt); // after the nuts: it turns one where it lies
@@ -955,7 +973,16 @@ window.__beach = {
   fps: () => Math.round(fpsEMA),
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps: Math.round(fpsEMA) }),
   height: islandHeight,
+  rawHeight: islandHeightRaw,
   biome: (x, z) => biomeAt(x, z),
+  // the cave: its shape, the void over a spot, the ground you would stand on
+  // there, and a station at its mouth looking in
+  cave: () => caveInfo(),
+  caveRoom: (x, z) => caveRoom(x, z),
+  stand: (x, z, y) => standHeight(x, z, y),
+  caveFits: (x, z, y) => caveFits(x, z, y),
+  caveCeil: (x, z, y) => caveCeil(x, z, y),
+  caveInside: () => world.cave.insideness(),
   coast: (az) => coastInfo(az),
   peaks: () => peaks(),
   summit: () => summitPos(),
@@ -1231,10 +1258,44 @@ window.__beach = {
     player.yaw = v.yaw;
     player.pitch = v.pitch;
   },
-  teleport(x, z, yaw = 0, pitch = -0.1, eye = 1.66) {
+  // Stand at the cave: outside on the landing, in the arch, at the back, on
+  // the roof over it, or right under the aven's oculus.
+  caveview(where = 'mouth') {
+    const c = caveInfo();
+    if (!c) return 'no cave on this island';
+    const back = c.chambers[c.chambers.length - 1];
+    const look = (x, z, tx, tz, y, pitch = -0.05) => {
+      this.teleport(x, z, yawToward(x, z, tx, tz), pitch, 1.66, y);
+      return { where, at: [+x.toFixed(1), +z.toFixed(1)], size: c.size, wall: c.wall };
+    };
+    if (where === 'outside') {
+      const d = 16;
+      const x = c.mouth.x - c.mouth.inx * d, z = c.mouth.z - c.mouth.inz * d;
+      return look(x, z, c.mouth.x, c.mouth.z, null, 0.05);
+    }
+    if (where === 'roof') {
+      return look(back.x, back.z, c.mouth.x, c.mouth.z, islandHeightRaw(back.x, back.z), -0.2);
+    }
+    if (where === 'aven') {
+      if (!c.aven) return 'no aven on this cave';
+      const d = 7;
+      const x = c.aven.x + d, z = c.aven.z;
+      return look(x, z, c.aven.x, c.aven.z, null, 0.5);
+    }
+    if (where === 'deep') {
+      const x = back.x, z = back.z;
+      return look(x, z, c.mouth.x, c.mouth.z, null, 0.05);
+    }
+    const x = c.approach.x, z = c.approach.z;
+    return look(x, z, c.mouth.x, c.mouth.z, null, -0.02);
+  },
+  teleport(x, z, yaw = 0, pitch = -0.1, eye = 1.66, y = null) {
     overlay.classList.add('hidden');
     player.enabled = true;
-    player.pos.set(x, Math.max(islandHeight(x, z), -1) + eye, z);
+    // standHeight, not islandHeight: over a cave there are two grounds, and a
+    // station that means the floor must not land on the roof
+    const g = y === null ? standHeight(x, z, -1e4) : y;
+    player.pos.set(x, Math.max(g, -1) + eye, z);
     player.vel.set(0, 0, 0);
     player.yaw = yaw;
     player.pitch = pitch;
