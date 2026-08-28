@@ -24,7 +24,7 @@ import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import {
-  islandHeight, shoreRadius, lagoonInfo, primaryGap, caveInfo, caveRoom,
+  islandHeight, islandHeightRaw, shoreRadius, lagoonInfo, primaryGap, caveInfo, caveRoom,
 } from './island.js';
 import { SUNSET_TOD } from './sky.js';
 import { buildBatWings, BAT_HANG_PITCH } from '../creatures/bat.js';
@@ -110,6 +110,10 @@ export function buildBats(player, audio, sky) {
         const x = a.x + Math.cos(ang) * rr, z = a.z + Math.sin(ang) * rr;
         const r = caveRoom(x, z, room);
         if (!r || r.headroom < 2.3) continue;
+        // and never under thin roof: with less than ~2m of rock the shell
+        // culls (a collapse trench, open to the sky), and a bat hung there
+        // would dangle from mid-air
+        if (islandHeightRaw(x, z) < r.ceil + 2.15) continue;
         // and no two of them on the same hook
         let apart = Infinity;
         for (const h of hangs) apart = Math.min(apart, Math.hypot(h.x - x, h.z - z));

@@ -38,6 +38,10 @@ import { buildOlmMesh } from '../creatures/olm.js';
 import { buildCricketMesh } from '../creatures/cricket.js';
 
 const LIP = 1.5;    // must match island.js CAVE_LIP: the flat apron past the wall
+const LAYERED = 2.0; // must match island.js CAVE_LAYERED: under less rock than
+                    // this the COLLISION already calls the spot open sky, so
+                    // nothing may be DRAWN there either — a lid you fall
+                    // through is exactly the bug the cull exists to prevent
 const SEAM = 3.6;   // how far the shell's top laps over the untouched hill.
                     // The terrain draws FLAT triangles between 1.5m samples, so
                     // a cell straddling the carve boundary dives toward the pit
@@ -103,7 +107,7 @@ function darkness(C, x, y, z, s) {
   // sunlit apron and the mouth reads as a decal instead of a hole. Any spot
   // under real rock starts a third of the way into the dark.
   const r = caveRoom(x, z, _dkRoom);
-  if (r && r.ceil > r.floor + 0.3 && terrainHeightRaw(x, z) > r.ceil + 0.4) {
+  if (r && r.ceil > r.floor + 0.3 && terrainHeightRaw(x, z) > r.ceil + LAYERED) {
     k = Math.max(k, 0.34);
   }
   const A = C.aven;
@@ -133,9 +137,10 @@ function dayTint(col, i3, dk, tint) {
 // through the aven, where the void is open to the SKY — nothing that belongs
 // under a ceiling may be placed there, or it hangs in mid-air off the cliff.
 // terrainHeightRaw, not islandHeightRaw, because what has to be over it is the
-// hill as DRAWN.
+// hill as DRAWN — and the margin is LAYERED, because that is where the shell's
+// cull (and the collision) draw the line between roof and open trench.
 function roofed(x, z, ceil) {
-  return terrainHeightRaw(x, z) > ceil + 0.6;
+  return terrainHeightRaw(x, z) > ceil + LAYERED + 0.12;
 }
 
 // ------------------------------------------------------------- the materials
@@ -332,17 +337,20 @@ function buildShell(C, noise, rockMat) {
       inS[k] = 1;
       const t = terrainHeightRaw(x, z) + 0.02;
       const r = caveRoom(x, z, room);
-      // Where the arch has climbed past the hill there is no rock here at
-      // all: the void is OPEN to the sky. That is the entrance defile, the
-      // mouth aperture itself, and the aven's oculus — and the shell must
-      // STOP there rather than pinch into a closed 2cm lid at the height of
-      // a hill that is not there any more. The lid is what made every cave
-      // mouth invisible: an unbroken hillside you walked through like a
-      // curtain, which also held the daylight out of the cave behind it.
-      // Cells are culled when ANY corner is open (never leaving lens-thin
-      // slivers), and the rim curtain below seals the cut, so the aperture's
-      // brow is a real face of rock instead of a knife edge.
-      if (r && r.ceil > r.floor + 0.25 && r.ceil > t - 0.04) open[k] = 1;
+      // Where the hill holds less than LAYERED of rock over the arch, the
+      // COLLISION already calls the spot open sky (standHeight puts feet on
+      // the cave floor, caveFits stops fencing) — so the shell must not draw
+      // rock there either. Culling only where the arch poked past the hill
+      // left a band of lid that LOOKED like hillside but held nobody up: the
+      // sand path walked onto it and dropped straight into the cave. The cut
+      // therefore follows the same 2m-cover contour the collision uses
+      // (a hair wider, so drawn rock is always solid rock), which opens the
+      // mouth, the entrance defile, the oculus, and any corridor stretch too
+      // thin to hold a roof — a collapse trench, which is what thin karst
+      // roof does in real ground. Cells are culled when ANY corner is open
+      // (never leaving lens-thin slivers), and the rim strip below walls the
+      // cut, so every brow is a real face of rock.
+      if (r && r.ceil > r.floor + 0.25 && r.ceil > t - (LAYERED + 0.08)) open[k] = 1;
       let b = r ? r.ceil : -Infinity;
       // the ceiling wears its own relief; it only ever bulges UP, so the void
       // the player collides against is always a subset of the one drawn
@@ -1347,29 +1355,36 @@ function buildCrickets(C, rand) {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.name = 'caveCrickets';
 
-  // They perch where the arch is coming down — the wall, not the middle of the
-  // floor — so the hunt walks outward from the axis until the headroom runs
-  // low and stops one step short of the rock.
+  // They perch toward the walls, not the middle of the floor — the hunt walks
+  // outward from the axis until the headroom runs low, then steps BACK a
+  // stride. The stop line is the ANALYTIC void, and the drawn wall folds up
+  // to ~0.75m either side of it (the shell rides the terrain's 1.5m
+  // triangles), so a bug parked at the analytic edge stood behind the
+  // visible rock in roughly every other cell.
   const bugs = [];
   let guard = 0;
   while (bugs.length < COUNT && guard++ < COUNT * 20) {
     const ch = C.chambers[Math.floor(rand() * C.chambers.length)];
     const a = rand() * Math.PI * 2;
-    let bx = ch.x, bz = ch.z, ok = false;
+    let bx = ch.x, bz = ch.z, px = ch.x, pz = ch.z, ok = false;
     for (let k = 1; k <= 26; k++) {
       const x = ch.x + Math.cos(a) * k * 0.4, z = ch.z + Math.sin(a) * k * 0.4;
       const r = caveRoom(x, z, room);
-      if (!r || r.headroom < 1.3) { ok = k > 3; break; }
+      if (!r || r.headroom < 1.6) { ok = k > 3; break; }
+      px = bx; pz = bz;
       bx = x; bz = z;
     }
     if (!ok) continue;
-    const r = caveRoom(bx, bz, room);
-    if (!r || !roofed(bx, bz, r.ceil)) continue;
+    const r = caveRoom(px, pz, room);
+    if (!r || !roofed(px, pz, r.ceil)) continue;
     bugs.push({
-      x: bx, z: bz, y: r.floor + 0.01 + rand() * Math.min(r.headroom * 0.35, 1.1),
+      // low on the rock: the floor, the rubble, the first reach of the wall.
+      // Perches a metre up read fine at the analytic edge but float in
+      // mid-air a stride inside it.
+      x: px, z: pz, y: r.floor + 0.01 + rand() * rand() * Math.min(r.headroom * 0.25, 0.6),
       yaw: rand() * Math.PI * 2,
       scale: 0.8 + rand() * 0.5,
-      hop: 0, hx: 0, hz: 0, hy: 0, rest: rand() * 6,
+      hop: 0, hx: 0, hz: 0, hy: 0, sx: px, sz: pz, rest: rand() * 6,
       floor: r.floor, ceil: r.ceil,
     });
   }
@@ -1405,7 +1420,14 @@ function buildCrickets(C, rand) {
         if (b.hop <= 0) {
           b.hy = 0;
           const r = caveRoom(b.x, b.z, room);
-          if (r && r.headroom > 0.6) {
+          if (!r || r.headroom < 0.9 || !roofed(b.x, b.z, r.ceil)) {
+            // it hopped out of the void, or into the rock: back to the
+            // takeoff spot, facing the other way. A landing was never
+            // checked here, and every panic walked a few more of them
+            // through the wall into the nothing behind it.
+            b.x = b.sx; b.z = b.sz;
+            b.yaw += Math.PI;
+          } else {
             b.y = Math.min(Math.max(b.y, r.floor + 0.01), r.ceil - 0.05);
           }
         }
@@ -1417,6 +1439,7 @@ function buildCrickets(C, rand) {
         // away from whatever that was, and no two of them agree on where
         const away = Math.atan2(b.z - pz, b.x - px) + (Math.random() - 0.5) * 2.2;
         const sp = 2.0 + Math.random() * 2.2;
+        b.sx = b.x; b.sz = b.z;
         b.hx = Math.cos(away) * sp;
         b.hz = Math.sin(away) * sp;
         b.yaw = Math.atan2(b.hx, b.hz);
