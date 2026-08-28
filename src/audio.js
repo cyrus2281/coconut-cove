@@ -52,7 +52,7 @@ export class OceanAudio {
     return best;
   }
 
-  start() {
+  start(immediate = false) {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume();
       return;
@@ -60,10 +60,13 @@ export class OceanAudio {
     // The context must be born inside the user's gesture to be allowed to
     // sound, but the graph under it is thousands of samples of noise shaping
     // the click has no reason to wait for: build it on the next tick, once
-    // the title has started its fade.
+    // the title has started its fade. The /components bench asks for the
+    // graph `immediate`ly instead: the same gesture goes on to solo a layer
+    // and tap `lp` for its meter, and neither exists until the build runs.
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.ctx = ctx;
-    setTimeout(() => this._buildGraph(ctx), 0);
+    if (immediate) this._buildGraph(ctx);
+    else setTimeout(() => this._buildGraph(ctx), 0);
   }
 
   _buildGraph(ctx) {
