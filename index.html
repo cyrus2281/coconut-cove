@@ -151,16 +151,19 @@
     }
 
     /* regenerate-the-island button (above the title overlay, always reachable) */
+    /* ⟳ and the speed dial are one pair of pills along the top edge: same
+       type scale, same padding, same height, so neither reads as the louder
+       of the two. Change one and change the other. */
     #regen {
       position: fixed; left: 14px; top: 12px; z-index: 20;
-      display: inline-flex; align-items: center; gap: 8px;
+      display: inline-flex; align-items: center; gap: 6px;
       font-family: ui-monospace, Menlo, monospace;
-      font-size: 12px; letter-spacing: 0.06em;
+      font-size: 11px; letter-spacing: 0.05em;
       color: rgba(255, 255, 255, 0.85);
       background: rgba(10, 25, 35, 0.42);
       border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 999px;
-      padding: 8px 15px 8px 12px;
+      height: 26px; padding: 0 12px 0 10px;
       cursor: pointer;
       backdrop-filter: blur(4px);
       transition: background 0.25s;
@@ -168,15 +171,19 @@
     }
     #regen:hover { background: rgba(255, 235, 200, 0.26); }
     #regen.hidden { display: none; }
-    #regen .glyph { font-size: 14px; line-height: 1; }
+    #regen .glyph { font-size: 12px; line-height: 1; }
     #regen b {
-      border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 4px;
-      padding: 1px 5px; margin-left: 3px; font-weight: normal; font-size: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px;
+      padding: 0 4px; margin-left: 2px; font-weight: normal; font-size: 10px;
     }
     #regen.spun .glyph { animation: regenSpin 0.5s ease-out; }
     @keyframes regenSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    /* thumbs don't press R: hide the keycap once touch controls are up */
+    /* thumbs don't press R: hide the keycap once touch controls are up, and
+       shrink to the same phone-sized pill the dial wears (with the tap target
+       the pill no longer spends pixels on) */
     body.touch-ui #regen b { display: none; }
+    body.touch-ui #regen { height: 24px; padding: 0 11px 0 10px; gap: 5px; }
+    body.touch-ui #regen::after { content: ''; position: absolute; inset: -11px -8px; }
 
     /* world-speed dial. The top edge's one free spot: ⟳ owns the left corner
        and ? / 📷 the right one. Same pill dialect as ⟳, with the live rate as
@@ -184,14 +191,14 @@
     #speed {
       position: fixed; left: 50%; top: 12px; z-index: 20;
       transform: translateX(-50%);
-      display: inline-flex; align-items: center; gap: 8px;
+      display: inline-flex; align-items: center; gap: 6px;
       font-family: ui-monospace, Menlo, monospace;
-      font-size: 12px; letter-spacing: 0.06em;
+      font-size: 11px; letter-spacing: 0.05em;
       color: rgba(255, 255, 255, 0.85);
       background: rgba(10, 25, 35, 0.42);
       border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 999px;
-      padding: 8px 14px;
+      height: 26px; padding: 0 11px;
       cursor: pointer;
       backdrop-filter: blur(4px);
       transition: background 0.25s, border-color 0.25s, color 0.25s;
@@ -199,16 +206,16 @@
     }
     #speed:hover { background: rgba(255, 235, 200, 0.26); }
     #speed.hidden { display: none; }
-    #speed svg { display: block; opacity: 0.7; }
+    #speed svg { display: block; width: 11px; height: 11px; opacity: 0.7; }
     /* the widest rate (1.5×) sets the width, so cycling doesn't shuffle the pill */
-    #speedRate { min-width: 34px; text-align: center; }
+    #speedRate { min-width: 29px; text-align: center; }
     /* anything above 1× is a state you'd want to notice you left on */
     #speed.fast { border-color: rgba(255, 214, 148, 0.6); color: #ffe9c6; }
     #speed.fast svg { opacity: 1; }
-    #speed .caps { display: inline-flex; gap: 4px; }
+    #speed .caps { display: inline-flex; gap: 3px; }
     #speed b {
-      border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 4px;
-      padding: 1px 5px; font-weight: normal; font-size: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px;
+      padding: 0 4px; font-weight: normal; font-size: 10px;
     }
     /* one small nudge on every change, so a keypress you can't see the button
        for (pointer locked, eyes on the sea) still registers as something */
@@ -217,10 +224,15 @@
       from { transform: translateX(-50%) scale(0.9); }
       to { transform: translateX(-50%) scale(1); }
     }
-    /* thumbs don't press < or >: hide the keycaps, widen the target */
-    body.touch-ui #speed { padding: 10px 17px; font-size: 13px; }
-    body.touch-ui #speedRate { min-width: 38px; }
+    /* thumbs don't press < or >, so the touch pill drops the keycaps and is
+       the smaller of the two: a set-and-forget dial has no business crowding
+       the top of a phone screen */
+    body.touch-ui #speed { height: 24px; padding: 0 10px; gap: 5px; }
+    body.touch-ui #speedRate { min-width: 29px; }
     body.touch-ui #speed .caps { display: none; }
+    /* small to look at, full size to hit: the thumb gets the target the pill
+       used to be, without the pill taking up that much of the sky */
+    body.touch-ui #speed::after { content: ''; position: absolute; inset: -11px -8px; }
 
     /* on-screen touch controls */
     #touchui { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
