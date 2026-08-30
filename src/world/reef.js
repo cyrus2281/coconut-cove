@@ -1416,6 +1416,28 @@ export function buildReef() {
     };
   }
 
+  // the chunky props' footprints (world xz + a rough radius), read back off
+  // the already-composed matrices AFTER every draw above, so the stream is
+  // untouched — output only, like the bucketing. For anything that must site
+  // itself clear of the coral furniture (the octopus dens off this): the
+  // corals themselves are seed-frozen and cannot move out of anyone's way.
+  const props = [];
+  {
+    const reach = {
+      rock: 1.35, brain: 1.05, table: 1.1, stagA: 0.95, stagB: 0.95,
+      sponge: 0.55, fan: 0.6,
+    };
+    for (const [kind, rr] of Object.entries(reach)) {
+      for (const item of kinds[kind]) {
+        const e = item.m.elements;
+        props.push({
+          x: e[12], z: e[14],
+          r: rr * Math.hypot(e[0], e[1], e[2]),
+        });
+      }
+    }
+  }
+
   function update(t, dt, player) {
     for (const c of clams) {
       const d = Math.hypot(player.pos.x - c.x, player.pos.z - c.z);
@@ -1429,5 +1451,5 @@ export function buildReef() {
     }
   }
 
-  return { group, update, clusters, anemones, meadows, eelDen };
+  return { group, update, clusters, anemones, meadows, eelDen, props };
 }

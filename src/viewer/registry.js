@@ -944,9 +944,10 @@ export const CREATURES = [
             g.position.x = Math.cos(t * w) * 0.4;
             g.position.z = -Math.sin(t * w) * 0.4;
           } else if (mode === 'jet') {
-            // the trailing pose on a turntable, mantle-first surge and coast
-            g.position.x += ((Math.sin(t * 1.4) > 0 ? -0.35 : 0.1) - g.position.x)
-              * Math.min(dt * 1.2, 1);
+            // the trailing pose on a turntable: each mantle squeeze surges it
+            // along -x and the coast eases it back, one smooth pulse
+            const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 1.1), 1.6);
+            g.position.x += (-0.5 * pulse - g.position.x) * Math.min(dt * 2.2, 1);
             g.position.z += (0 - g.position.z) * Math.min(dt * 2, 1);
             g.rotation.y += ((Math.sin(t * 0.23) * 0.5) - g.rotation.y) * Math.min(dt, 1);
             g.position.y = 0.3 + Math.sin(t * 0.9) * 0.05;

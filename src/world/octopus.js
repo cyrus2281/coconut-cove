@@ -19,7 +19,7 @@ import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import { islandHeight, shoreRadius } from './island.js';
-import { holdUnder, swimBody } from './swim.js';
+import { holdUnder, swimBody, swimCeiling } from './swim.js';
 import { reefGeometry, reefMaterial } from './reef.js';
 import { buildOctopusMesh, buildInkCloud } from '../creatures/octopus.js';
 
@@ -46,24 +46,46 @@ export function buildOctopus(player, reef) {
     : [{ x: shoreRadius(0) + 20, z: 0, r: 4, h: -3 }];
   const cl = clusters[Math.min(1, clusters.length - 1)];
 
-  let dx = cl.x, dz = cl.z, dh = cl.h, dAz = 0;
-  for (let i = 0; i < 24; i++) {
+  // metres of open sand around (x, z) beyond the nearest coral prop's own
+  // footprint: the corals are seed-frozen and cannot move out of the den's
+  // way, so the den moves out of theirs
+  const clearOf = (x, z) => {
+    let worst = Infinity;
+    for (const o of reef.props || []) {
+      const d = Math.hypot(x - o.x, z - o.z) - o.r;
+      if (d < worst) worst = d;
+    }
+    return worst;
+  };
+
+  // site the den on the garden's skirt, scored by clearance: the core mound
+  // is crowded with the reef's own boulders, and a den planted into one of
+  // them buries the animal inside rock
+  let dx = cl.x + cl.r * 0.75, dz = cl.z, dh = islandHeight(dx, dz), dAz = 0;
+  let bestC = -Infinity;
+  for (let i = 0; i < 40; i++) {
     const az = rand() * Math.PI * 2;
-    const rr = cl.r * (0.35 + rand() * 0.25);
+    const rr = cl.r * (0.55 + rand() * 0.3);
     const x = cl.x + Math.cos(az) * rr, z = cl.z + Math.sin(az) * rr;
     const h = islandHeight(x, z);
-    dx = x; dz = z; dh = h; dAz = az;
-    if (h < -1.3 && h > -6.5) break;
+    if (h > -1.3 || h < -6.5) continue;
+    const c = clearOf(x, z);
+    if (c > bestC) { bestC = c; dx = x; dz = z; dh = h; dAz = az; }
+    if (c > 2.4) break;
   }
   const heading = dAz + Math.PI * (0.7 + rand() * 0.6);
   const den = { x: dx, z: dz, y: dh, heading };
 
-  // two stones leaning apart, the dark gap between them facing `heading`;
-  // the same weathered boulder the reef grows, so the den is of its garden
+  // three stones make the den: two flanks and a back wall, the dark slot
+  // between them opening along `heading`. Offsets come from the boulder's
+  // MEASURED reach, not guessed ones — the first den's stones were placed by
+  // eye and swallowed the animal whole.
   const rockG = reefGeometry('rock');
   const rockMat = reefMaterial('rock');
   rockG.computeBoundingBox();
-  const rockTopL = rockG.boundingBox.max.y;
+  const bb = rockG.boundingBox;
+  const rockTopL = bb.max.y;
+  const rockRadL = Math.max(bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
   const obstacles = []; // { x, z, r } — what a jet must not fly through
   const perp = heading + Math.PI / 2;
   const stone = (ox, oz, s, ys) => {
@@ -74,29 +96,38 @@ export function buildOctopus(player, reef) {
     m.updateMatrix();
     m.matrixAutoUpdate = false;
     group.add(m);
-    obstacles.push({ x: ox, z: oz, r: s * 1.05 });
+    obstacles.push({ x: ox, z: oz, r: rockRadL * s });
     return m;
   };
-  // the stones are unit-radius boulders before scale, so the offsets below
-  // leave a walkable dark slot about a body wide between their surfaces
-  stone(dx + Math.cos(perp) * 1.0 - Math.cos(heading) * 0.3,
-    dz + Math.sin(perp) * 1.0 - Math.sin(heading) * 0.3,
-    0.78 + rand() * 0.14, 0.62 + rand() * 0.14);
-  stone(dx - Math.cos(perp) * 0.95 - Math.cos(heading) * 0.24,
-    dz - Math.sin(perp) * 0.95 - Math.sin(heading) * 0.24,
-    0.66 + rand() * 0.12, 0.55 + rand() * 0.12);
+  const HALF_SLOT = 0.5; // half the slot's width: a coiled body plus a hand
+  {
+    const s1 = 0.6 + rand() * 0.1, y1 = 0.6 + rand() * 0.12;
+    stone(dx + Math.cos(perp) * (rockRadL * s1 + HALF_SLOT) - Math.cos(heading) * 0.25,
+      dz + Math.sin(perp) * (rockRadL * s1 + HALF_SLOT) - Math.sin(heading) * 0.25, s1, y1);
+    const s2 = 0.52 + rand() * 0.08, y2 = 0.52 + rand() * 0.1;
+    stone(dx - Math.cos(perp) * (rockRadL * s2 + HALF_SLOT) - Math.cos(heading) * 0.2,
+      dz - Math.sin(perp) * (rockRadL * s2 + HALF_SLOT) - Math.sin(heading) * 0.2, s2, y2);
+    const s3 = 0.5 + rand() * 0.08, y3 = 0.72 + rand() * 0.12;
+    stone(dx - Math.cos(heading) * (rockRadL * s3 + 0.55),
+      dz - Math.sin(heading) * (rockRadL * s3 + 0.55), s3, y3);
+  }
 
   // ---- the hunt stations: two low rocks it works at night ----
   const stations = [];
   for (let n = 0; n < 2; n++) {
-    let sx = dx, sz = dz, sh = dh, ss = 0.6, sy = 0.5;
-    for (let i = 0; i < 16; i++) {
+    let sx = dx + 3, sz = dz, sh = islandHeight(dx + 3, dz), ss = 0.6, sy = 0.5;
+    let bestS = -Infinity;
+    for (let i = 0; i < 24; i++) {
       const az = rand() * Math.PI * 2;
       const rr = cl.r * (0.45 + rand() * 0.45);
       const x = cl.x + Math.cos(az) * rr, z = cl.z + Math.sin(az) * rr;
       const h = islandHeight(x, z);
-      sx = x; sz = z; sh = h;
-      if (h < -1.3 && Math.hypot(x - dx, z - dz) > 2.5) break;
+      if (h > -1.3) continue;
+      if (Math.hypot(x - dx, z - dz) < 2.5) continue;
+      if (stations.length && Math.hypot(x - stations[0].x, z - stations[0].z) < 2) continue;
+      const c = clearOf(x, z);
+      if (c > bestS) { bestS = c; sx = x; sz = z; sh = h; }
+      if (c > 1.2) break;
     }
     ss = 0.55 + rand() * 0.2;
     sy = 0.42 + rand() * 0.16;
@@ -107,16 +138,22 @@ export function buildOctopus(player, reef) {
     m.updateMatrix();
     m.matrixAutoUpdate = false;
     group.add(m);
-    obstacles.push({ x: sx, z: sz, r: ss * 1.0 });
+    obstacles.push({ x: sx, z: sz, r: rockRadL * ss });
     stations.push({ x: sx, z: sz, y: sh - 0.15 + rockTopL * sy * ss });
   }
-  // the moray's rock is furniture a jet must round too
+  // the moray's rock is furniture a jet must round too, and so are the
+  // garden's own chunky corals: a burst through a brain coral reads as a bug
   if (reef.eelDen) obstacles.push({ x: reef.eelDen.x, z: reef.eelDen.z, r: 1.5 });
+  const jetProps = (reef.props || []).filter((o) =>
+    Math.hypot(o.x - cl.x, o.z - cl.z) < cl.r + 12);
 
   const size = 0.9 + rand() * 0.35;
-  // where it actually sits when denned: at the slot's mouth, eyes out
-  const mouthX = dx + Math.cos(heading) * 0.35;
-  const mouthZ = dz + Math.sin(heading) * 0.35;
+  // where it actually sits when denned: proud at the slot's mouth, eyes out
+  const mouthX = dx + Math.cos(heading) * 0.5;
+  const mouthZ = dz + Math.sin(heading) * 0.5;
+  // and where it withdraws to behind its own ink: deeper in the slot
+  const holdX = dx - Math.cos(heading) * 0.1;
+  const holdZ = dz - Math.sin(heading) * 0.1;
 
   // ---- the body ----
   const rig = buildOctopusMesh();
@@ -143,6 +180,14 @@ export function buildOctopus(player, reef) {
 
   const night = () => uniforms.uNightF.value > 0.45;
   const groundAt = (x, z) => islandHeight(x, z) + 0.012 * size;
+  // where it rests at (x, z): a hunt rock's top when it is stationed on one,
+  // the sand anywhere else — matching must settle onto whatever is under it
+  const restAt = (x, z) => {
+    for (const s of stations) {
+      if (Math.hypot(x - s.x, z - s.z) < 0.9) return s.y + 0.012 * size;
+    }
+    return groundAt(x, z);
+  };
 
   const substrate = (x, z) => {
     for (const o of obstacles) {
@@ -167,12 +212,17 @@ export function buildOctopus(player, reef) {
   // animal is already sitting on does not count: a jet climbs, so it clears
   // its own rock, and a check that counted it could never say yes at all.
   const pathClear = (cx, cz) => {
-    const obs = obstacles.filter((o) => Math.hypot(X - o.x, Z - o.z) > o.r + 0.4);
+    const near = (list, pad) => list.filter((o) => Math.hypot(X - o.x, Z - o.z) > o.r + pad);
+    const obs = near(obstacles, 0.4);
+    const corals = near(jetProps, 0.2);
     for (let k = 1; k <= 8; k++) {
       const px = X + cx * k, pz = Z + cz * k;
       if (islandHeight(px, pz) > -0.9) return false;
       for (const o of obs) {
         if (Math.hypot(px - o.x, pz - o.z) < o.r + 0.5) return false;
+      }
+      for (const o of corals) {
+        if (Math.hypot(px - o.x, pz - o.z) < o.r + 0.2) return false;
       }
     }
     return true;
@@ -182,12 +232,15 @@ export function buildOctopus(player, reef) {
     st = 'ink';
     ink.fire(X, Y + 0.2 * size, Z);
     inkCool = 25;
-    // the dart home: mantle-first at the crevice
-    const hx = mouthX - X;
-    const hz = mouthZ - Z;
+    // the retreat behind the cloud: deep into the slot, mantle-first. From
+    // the den itself that is a short withdraw, not a dart — pace it by how
+    // far there is to go, or a zero-length dart reads as a teleport.
+    const hx = holdX - X;
+    const hz = holdZ - Z;
     const d = Math.hypot(hx, hz) || 1e-4;
     vx = hx / d; vz = hz / d;
-    spd = 10;
+    spd = Math.min(2.6 + d * 1.4, 8);
+    jetT = 0;
     yawT = Math.atan2(vz, -vx);
     rig.posture('jet');
     rig.setMatch(0);
@@ -201,7 +254,7 @@ export function buildOctopus(player, reef) {
       if (pathClear(cx, cz)) {
         st = 'jet';
         vx = cx; vz = cz;
-        spd = 20;
+        spd = 13.5;
         jetT = 0;
         yawT = Math.atan2(cz, -cx); // mantle leads: local -x down the travel
         rig.posture('jet');
@@ -257,8 +310,12 @@ export function buildOctopus(player, reef) {
       && (lx * pdx + ly * pdy + lz * pdz) / pd > 0.55;
 
     if (st === 'den') {
-      X += (mouthX - X) * Math.min(step * 2, 1);
-      Z += (mouthZ - Z) * Math.min(step * 2, 1);
+      // hiding after an ink it stays tucked deep in the slot; settled again,
+      // it eases back out to the mouth where the eyes show
+      const ax = hideT > 0 ? holdX : mouthX;
+      const az3 = hideT > 0 ? holdZ : mouthZ;
+      X += (ax - X) * Math.min(step * 1.5, 1);
+      Z += (az3 - Z) * Math.min(step * 1.5, 1);
       Y += (groundAt(X, Z) - Y) * Math.min(step * 3, 1);
       yawT = -heading;
       if (pd < 6 && facing) enterMatch();
@@ -309,7 +366,9 @@ export function buildOctopus(player, reef) {
       else if (dwell <= 0) goCreep(nextStationTgt());
     } else if (st === 'match') {
       // frozen mid-substrate; it holds while you close, and only lets go
-      // once you have been gone a while
+      // once you have been gone a while. A jet hands over here mid-water, so
+      // the freeze also settles the body onto whatever it landed by.
+      Y += (restAt(X, Z) - Y) * Math.min(step * 2, 1);
       if (pd < 1.6) tryJet();
       else if (pd > 7.5) {
         relT += step;
@@ -320,28 +379,37 @@ export function buildOctopus(player, reef) {
         }
       } else relT = 0;
     } else if (st === 'jet') {
+      // the gather, then the burst: the first quarter second barely moves
+      // while the arms fold into the trail and the mantle fills, so the
+      // launch reads as a squeeze instead of a teleport
       jetT += step;
-      spd *= Math.exp(-2.5 * step);
-      X += vx * spd * step;
-      Z += vz * spd * step;
+      const gather = Math.min(jetT / 0.24, 1);
+      spd *= Math.exp(-1.7 * step);
+      X += vx * spd * gather * step;
+      Z += vz * spd * gather * step;
       const g = islandHeight(X, Z);
-      const wantY = g + 0.55 * size;
-      Y += (wantY - Y) * Math.min(step * 3, 1);
-      Y = holdUnder(Y, X, Z, g, body);
+      // the floor lives in the EASED target: a launching octopus starts on
+      // the sand, below the swim clamp's bed, and clamping Y itself pops it
+      // 20cm into the water on the first frame. Only the ceiling is hard —
+      // the surface is the one line it must never cross mid-burst.
+      const wantY = holdUnder(g + 0.55 * size, X, Z, g, body);
+      Y += (wantY - Y) * Math.min(step * 2.5, 1);
+      Y = Math.min(Y, swimCeiling(X, Z, g, body));
       yawT = Math.atan2(vz, -vx);
-      if (spd < 1.4 || jetT > 2.2) {
-        Y = groundAt(X, Z);
-        enterMatch(); // land and melt into somewhere new
-      }
+      if (spd < 1.1 || jetT > 2.6) enterMatch(); // land, melt in somewhere new
     } else if (st === 'ink') {
-      spd *= Math.exp(-3.2 * step);
-      X += vx * spd * step;
-      Z += vz * spd * step;
+      jetT += step;
+      const gather = Math.min(jetT / 0.14, 1);
+      spd *= Math.exp(-2.6 * step);
+      X += vx * spd * gather * step;
+      Z += vz * spd * gather * step;
       const g = islandHeight(X, Z);
-      Y += (g + 0.3 * size - Y) * Math.min(step * 4, 1);
-      Y = holdUnder(Y, X, Z, g, body);
-      const hd = Math.hypot(mouthX - X, mouthZ - Z);
-      if (hd < 0.35 || spd < 0.9) {
+      // floor in the target, ceiling hard: same reasoning as the jet above
+      const wantY = holdUnder(g + 0.3 * size, X, Z, g, body);
+      Y += (wantY - Y) * Math.min(step * 3, 1);
+      Y = Math.min(Y, swimCeiling(X, Z, g, body));
+      const hd = Math.hypot(holdX - X, holdZ - Z);
+      if (hd < 0.22 || spd < 0.5) {
         st = 'den';
         hideT = 14;
         rig.posture('den');
@@ -351,7 +419,7 @@ export function buildOctopus(player, reef) {
 
     let dy = yawT - yaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    yaw += dy * Math.min(step * (st === 'jet' || st === 'ink' ? 6 : 2.5), 1);
+    yaw += dy * Math.min(step * (st === 'jet' || st === 'ink' ? 4.5 : 2.5), 1);
 
     rig.group.position.set(X, Y, Z);
     _q.setFromAxisAngle(_up, yaw);
