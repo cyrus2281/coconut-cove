@@ -51,6 +51,7 @@ import { buildWeather } from './world/weather.js';
 import { buildVolcano } from './world/volcano.js';
 import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
+import { buildOctopus } from './world/octopus.js';
 import { buildUnderwater } from './world/underwater.js';
 import { Player } from './player.js';
 import { makeAudit } from './debug/audit.js';
@@ -208,6 +209,9 @@ function worldPhases(w) {
       scene.add(w.reef.group);
       w.sealife = buildSealife(player, w.reef);
       scene.add(w.sealife.group);
+      // the octopus dens off the reef's cluster data, on its own seed stream
+      w.octopus = buildOctopus(player, w.reef);
+      scene.add(w.octopus.group);
       // the pod works the deep water past the reef, on the sun's own bearing
       w.dolphins = buildDolphins(player, sky, audio);
       scene.add(w.dolphins.group);
@@ -388,7 +392,7 @@ function disposeWorld() {
     world.coconutCrab.group, world.parrots.group, world.gecko.group,
     world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
-    world.reef.group, world.sealife.group, world.dolphins.group,
+    world.reef.group, world.sealife.group, world.octopus.group, world.dolphins.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -875,6 +879,7 @@ function stepFrame(dt, render = true, real = dt) {
   underwater.update(t, dt); // after sky: it overrides the fog when submerged
   world.reef.update(t, dt, player);
   world.sealife.update(t, dt);
+  world.octopus.update(t, dt);
   world.crabs.update(t, dt);
   world.hermits.update(t, dt);
   world.campfire.update(t, dt);
@@ -1009,6 +1014,7 @@ window.__beach = {
   get flyers() { return world.flyingfish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
+  get octopus() { return world.octopus; },
   get dolphins() { return world.dolphins; },
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
@@ -1140,6 +1146,26 @@ window.__beach = {
       roost: [+c.x.toFixed(1), +c.z.toFixed(1)],
       crowns: pr.roost.length, birds: pr.birds.length,
       flush: pr.flush(),
+    };
+  },
+  // hang in the water off the octopus's den, looking at it. The default
+  // stands you outside the 6 m it freezes at; closer and you are the threat.
+  // __beach.octopus.force('match'|'jet'|'ink'|'hunt') drives it by hand.
+  octopusden(bearing, dist = 7) {
+    const oc = world.octopus;
+    const p = oc.pos();
+    const b = bearing === undefined ? oc.den.heading : bearing;
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const x = p.x + Math.cos(b) * dist, z = p.z + Math.sin(b) * dist;
+    player.pos.set(x, Math.max(islandHeight(x, z) + 1.1, p.y + 0.6), z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(-(p.x - x), -(p.z - z));
+    player.pitch = -0.18;
+    return {
+      at: [+p.x.toFixed(1), +p.z.toFixed(1)], state: p.state,
+      matchK: +oc.matchK().toFixed(2), depth: +(-oc.den.y).toFixed(1),
     };
   },
   // stand off the gecko's boulder, looking at it. The default keeps you

@@ -308,6 +308,10 @@ Everything is generated at startup from seeded noise — geometry, textures
   shy blacktip reef sharks patrolling the deeper water, moon jellies pulsing
   near the surface (they glow at night), and a moray eel gaping from its
   den. Everything swims — tails whip, wings ripple, flippers fly.
+- **A reef octopus** — denned in the coral-garden boulders (arm tips and gold
+  eyes by day, probing the rocks arm by arm at night), it freezes and matches
+  whatever it sits on when you swim up looking; crowd it and it jets away on
+  its siphon, or inks and slips into a crevice.
 - **Dolphins at golden hour** — a pod of four to six bottlenose dolphins
   works the deep water past the reef in the minutes either side of sunrise
   and sunset, and holds station on the sun's own bearing: from the beach the
