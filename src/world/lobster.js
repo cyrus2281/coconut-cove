@@ -1,12 +1,14 @@
-// The spiny lobsters: one or two Panulirus denned in crevices under the
-// coral gardens, placed against the reef's own cluster data the way the
-// moray's den is. By day the body stays hidden and only the antennae show,
-// sweeping slowly out of the dark and swinging onto your bearing when you
-// swim inside six metres. At night a lobster walks the garden floor on a
-// slow leg-ripple, stopping to pick at the substrate. Come inside a couple
-// of metres and it backs into its den antennae-last; press right up to it in
-// the open and you get the one move the whole animal is built around: a
-// single fast backwards tail-flip, a body length or two, then home.
+// The spiny lobsters: one or two Panulirus denned under boulder ledges by
+// the coral gardens, placed against the reef's own cluster data the way the
+// moray's den is. The den is a real pocket — sheltered sand under a
+// flat-bottomed slab in front of the boulder's measured face — so the animal
+// is never sunk inside solid rock: by day it crouches at the back wall,
+// silhouetted against the crevice dark, antennae sweeping out and swinging
+// onto your bearing when you swim inside six metres. At night it walks the
+// garden apron on a slow leg-ripple, stopping to pick at the substrate.
+// Come inside a couple of metres and it backs in antennae-last; press right
+// up to it in the open and you get the one move the whole animal is built
+// around: a single fast backwards tail-flip, a body length or two, then home.
 //
 // The body is built in src/creatures/lobster.js; this file is the brain.
 // All seeded values come from a fresh subSeed('lobster') stream — placement
@@ -30,7 +32,7 @@ const FLIP_R = 1.3;   // tail-flips inside this
 const WALK = 0.13;    // m/s of unhurried garden floor
 const RETREAT = 0.34; // m/s of backing up
 const FLIP_V = 2.9;   // the opening speed of the flip pulse
-const BURY = 0.26;    // how deep the body sits inside the crevice, denned
+const SLIDE = 0.42;   // the den run: back wall of the pocket to the threshold
 const FAR2 = 90 * 90, MID2 = 26 * 26; // the sealife gating bands
 
 export function buildLobsters(player, reef) {
@@ -47,9 +49,22 @@ export function buildLobsters(player, reef) {
   const homes = sorted.filter((c) => c.h < -1.6);
   const pool = homes.length ? homes : sorted;
 
-  // one shared boulder body for every den (scaled apart per site)
+  // one shared boulder body for every den (scaled apart per site), and a
+  // ledge cut from the same rock: the boulder clone keeps its lumpy top but
+  // has its underside planed flat, so the slab can roof the pocket the
+  // lobster actually sits in without its lumps stabbing down through the
+  // animal — the den is a real recess, never a body sunk inside solid rock
   const rockGeo = pool.length ? reefGeometry('rock') : null;
   const rockMat = pool.length ? reefMaterial('rock') : null;
+  let roofGeo = null;
+  if (rockGeo) {
+    roofGeo = rockGeo.clone();
+    const pA = roofGeo.attributes.position;
+    for (let v = 0; v < pA.count; v++) {
+      if (pA.getY(v) < -0.55) pA.setY(v, -0.55);
+    }
+    roofGeo.computeVertexNormals();
+  }
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a0705, roughness: 1 });
 
   const lobsters = [];
@@ -86,23 +101,61 @@ export function buildLobsters(player, reef) {
     rock.position.set(x, y - 0.16, z);
     rock.rotation.y = rockYaw;
     group.add(rock);
-    // a smaller stone shoulders the gap on one side
+
+    // Where the boulder's face actually is on the mouth bearing, measured on
+    // the vertices: the fbm rock is anything but round, and a lobe swung
+    // across the bearing by the random yaw once swallowed mouth, dark gap and
+    // antennae whole — a den with nothing showing at all. rotation.y = ψ maps
+    // local (lx, lz) to world (lx cosψ + lz sinψ, -lx sinψ + lz cosψ), so a
+    // scaled vertex's projection onto the world bearing h collapses to
+    // sx·lx·cos(ψ+h) + sz·lz·sin(ψ+h).
+    let reach = 0;
+    {
+      const pA = rockGeo.attributes.position;
+      const pc = Math.cos(rockYaw + heading), ps = Math.sin(rockYaw + heading);
+      for (let v = 0; v < pA.count; v++) {
+        reach = Math.max(reach,
+          rock.scale.x * pA.getX(v) * pc + rock.scale.z * pA.getZ(v) * ps);
+      }
+    }
+
+    // The pocket: half a metre of sheltered sand in front of the face, under
+    // the ledge. The animal LIVES here — tucked at the back wall when denned,
+    // sliding out over the threshold to walk — and no part of it ever shares
+    // space with a rock. The mouth is the threshold at the drip line.
+    const mouth = { x: x + dx * (reach + 0.72), z: z + dz * (reach + 0.72) };
+    mouth.y = islandHeight(mouth.x, mouth.z);
+
+    // the ledge: flat ceiling 17cm over the sand (a crouched lobster stands
+    // 14cm to its horn tips), lumpy rock above, heeled back into the boulder
+    const roof = new THREE.Mesh(roofGeo, rockMat);
+    roof.scale.set(0.58, 0.34, 0.52);
+    roof.position.set(
+      x + dx * (reach - 0.10), mouth.y + 0.175 + 0.55 * 0.34,
+      z + dz * (reach - 0.10));
+    roof.rotation.y = Math.PI / 2 - heading; // widest lobes lie across the mouth
+    group.add(roof);
+
+    // a smaller stone shoulders the pocket on one side, clear of the tail's
+    // turning circle
     const stone = new THREE.Mesh(rockGeo, rockMat);
-    stone.scale.set(0.62, 0.42, 0.55);
-    stone.position.set(x - dz * 0.58 + dx * 0.30, y - 0.10, z + dx * 0.58 + dz * 0.30);
+    stone.scale.set(0.5, 0.38, 0.45);
+    stone.position.set(
+      x - dz * 0.85 + dx * (reach + 0.05), y - 0.10,
+      z + dx * 0.85 + dz * (reach + 0.05));
     stone.rotation.y = rockYaw + 1.35;
     group.add(stone);
 
-    const mouth = { x: x + dx * 0.80, z: z + dz * 0.80 };
-    mouth.y = islandHeight(mouth.x, mouth.z);
-    // the dark of the crevice itself, tucked under the overhang
+    // the dark of the crevice: a thin black lens plastered over the boulder
+    // face at the back of the pocket, so the recess reads bottomless and the
+    // denned body sits silhouetted in front of it, not inside it
     const gap = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), darkMat);
-    gap.scale.set(0.34, 0.10, 0.27);
-    gap.position.set(x + dx * 0.44, mouth.y + 0.045, z + dz * 0.44);
+    gap.scale.set(0.07, 0.15, 0.34);
+    gap.position.set(x + dx * (reach - 0.02), mouth.y + 0.10, z + dz * (reach - 0.02));
     gap.rotation.y = -heading;
     group.add(gap);
 
-    const den = { x, z, y, heading, dx, dz, mouth, cluster: cl };
+    const den = { x, z, y, heading, dx, dz, mouth, reach, cluster: cl };
     dens.push(den);
 
     // the animal, its size and temperament off the same stream
@@ -118,12 +171,12 @@ export function buildLobsters(player, reef) {
     lobsters.push({
       rig, den, size, boldness, phase,
       state: 'den', out: 0,
-      pos: new THREE.Vector2(den.x + dx * (0.80 - BURY), den.z + dz * (0.80 - BURY)),
+      pos: new THREE.Vector2(mouth.x - dx * SLIDE, mouth.z - dz * SLIDE),
       yaw: heading, target: null,
       gait: 0, gaitAmp: 0, pawK: 0, pitch: 0,
       curlK: 0, curlTarget: 0, flipT: 0, flipVx: 0, flipVz: 0, flipY: 0,
       twoPulse: false,
-      antK: 0, timer: 2 + boldness * 3, fright: 0,
+      antK: 0, timer: 2 + boldness * 3, fright: 0, forceOut: 0,
       seq: 0, // the counter behind the runtime hash
       skip: 0, tick: 0, // gate state
     });
@@ -137,11 +190,12 @@ export function buildLobsters(player, reef) {
   };
 
   // where the body sits while denned, emerging or backing in: on the den
-  // axis, `out` of the way out (0 buried, 1 on the threshold)
+  // axis under the ledge, `out` of the way out (0 tucked at the pocket's
+  // back wall, 1 on the threshold) — always on sand, never inside rock
   function seatPos(L) {
     const d = L.den;
-    L.pos.set(d.mouth.x - d.dx * BURY * (1 - L.out),
-      d.mouth.z - d.dz * BURY * (1 - L.out));
+    L.pos.set(d.mouth.x - d.dx * SLIDE * (1 - L.out),
+      d.mouth.z - d.dz * SLIDE * (1 - L.out));
   }
 
   function pickTarget(L) {
@@ -154,8 +208,8 @@ export function buildLobsters(player, reef) {
       const a = d.heading + (hash(L, 0.3) - 0.5) * 2.4;
       const r = 1.3 + hash(L, 0.7) * (roam - 1.3);
       const x = d.mouth.x + Math.cos(a) * r, z = d.mouth.z + Math.sin(a) * r;
-      if (islandHeight(x, z) > tide - 0.6) continue;      // stays under water
-      if (Math.hypot(x - d.x, z - d.z) < 1.2) continue;   // clear of the rock
+      if (islandHeight(x, z) > tide - 0.6) continue;         // stays under water
+      if (Math.hypot(x - d.x, z - d.z) < d.reach + 0.5) continue; // clear of the pile
       return { x, z };
     }
     return { x: d.mouth.x + d.dx * 1.2, z: d.mouth.z + d.dz * 1.2 };
@@ -172,6 +226,7 @@ export function buildLobsters(player, reef) {
       player.pos.y - bodyY, player.pos.z - L.pos.y);
 
     L.fright = Math.max(L.fright - dt, 0);
+    L.forceOut = Math.max(L.forceOut - dt, 0); // rouse() holds the day gate open
     L.timer -= dt;
 
     // ---- the states
@@ -184,7 +239,8 @@ export function buildLobsters(player, reef) {
         L.timer = 4 + hash(L, 0.1) * 5;
         // nocturnal bias: the bolder animal stirs at dusk, the shy one waits
         // for full dark, and neither comes out with the diver at the door
-        if (night > 0.62 - L.boldness * 0.22 && L.fright <= 0 && pd > TRACK_R + 0.5) {
+        if ((night > 0.62 - L.boldness * 0.22 || L.forceOut > 0)
+          && L.fright <= 0 && pd > TRACK_R + 0.5) {
           L.state = 'emerge';
         }
       }
@@ -221,13 +277,13 @@ export function buildLobsters(player, reef) {
         L.state = 'pick';
         L.timer = 4 + hash(L, 0.5) * 5;
       }
-      if (!home && night < 0.35) L.state = 'return'; // dawn: go home
+      if (!home && night < 0.35 && !L.forceOut) L.state = 'return'; // dawn: go home
       if (pd < FLIP_R) startFlip(L);
       else if (!home && pd < SHY_R) L.state = 'retreat';
     } else if (L.state === 'pick') {
       L.gait += dt * 2.4;
       if (L.timer <= 0) {
-        if (night < 0.35) L.state = 'return';
+        if (night < 0.35 && !L.forceOut) L.state = 'return';
         else { L.state = 'walk'; L.target = pickTarget(L); }
       }
       if (pd < FLIP_R) startFlip(L);
@@ -262,9 +318,10 @@ export function buildLobsters(player, reef) {
       L.curlTarget = L.flipT < 0.16 ? 1
         : L.flipT < 0.30 ? 0.25
           : (L.twoPulse && L.flipT < 0.44) ? 1 : 0;
-      if (islandHeight(L.pos.x, L.pos.y) > tide - 0.45) {
+      if (islandHeight(L.pos.x, L.pos.y) > tide - 0.45
+        || Math.hypot(L.pos.x - d.x, L.pos.y - d.z) < d.reach + 0.35) {
         L.flipVx = 0;
-        L.flipVz = 0; // fetched up against the shallows: stop dead
+        L.flipVz = 0; // fetched up against the shallows or its own pile
       }
       if (L.flipT > 0.75) {
         L.flipY = 0;
@@ -313,10 +370,12 @@ export function buildLobsters(player, reef) {
     L.rig.body.rotation.z = L.pitch;
 
     const gh = islandHeight(L.pos.x, L.pos.y);
+    // denned it crouches, hips low over the sand, well under the ledge
+    const crouch = 1 - (1 - L.out) * 0.22;
     g.position.set(
       L.pos.x,
-      gh + L.rig.standY * L.size + Math.abs(Math.sin(L.gait * 0.5)) * 0.006 * L.gaitAmp
-        + L.flipY,
+      gh + L.rig.standY * L.size * crouch
+        + Math.abs(Math.sin(L.gait * 0.5)) * 0.006 * L.gaitAmp + L.flipY,
       L.pos.y
     );
     g.rotation.y = L.yaw;
@@ -373,6 +432,17 @@ export function buildLobsters(player, reef) {
 
   return {
     group, update, lobsters, dens,
+    // send the nth lobster out right now, whatever the hour (the bats'
+    // roost-burst convention): fright cleared, the day gate held open for a
+    // while. It still backs in if you press inside 2.5 m.
+    rouse(i = 0) {
+      const L = lobsters[i % Math.max(lobsters.length, 1)];
+      if (!L) return 'no lobster on this island';
+      L.fright = 0;
+      L.forceOut = 50;
+      if (L.state === 'den' || L.state === 'denning') L.state = 'emerge';
+      return { state: L.state, out: +L.out.toFixed(2), forcedSeconds: 50 };
+    },
     pos: (i = 0) => {
       const L = lobsters[i % Math.max(lobsters.length, 1)];
       if (!L) return null;

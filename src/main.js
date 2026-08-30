@@ -53,7 +53,7 @@ import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
 import { buildLobsters } from './world/lobster.js';
 import { buildUnderwater } from './world/underwater.js';
-import { Player } from './player.js';
+import { Player, SWIM_MAX } from './player.js';
 import { makeAudit } from './debug/audit.js';
 import { buildTouchUI } from './touchui.js';
 import { buildSleep } from './sleep.js';
@@ -1283,22 +1283,37 @@ window.__beach = {
     player.pitch = -0.12;
     return { cluster: [+cl.x.toFixed(1), +cl.z.toFixed(1)], depth: +(-cl.h).toFixed(1) };
   },
-  // hang in the water off the nth lobster's crevice, looking at it. The
-  // default keeps you outside the 6 m its antennae start tracking at;
-  // lobsterden(0, 2) swims you inside the retreat radius instead.
-  lobsterden(n = 0, dist = 7) {
+  // hang in the water off the nth lobster's crevice, looking into it. The
+  // default floats you ~3.4 m out: inside the 6 m its antennae start
+  // tracking you at, outside the 2.5 m that sends it backing in. By day it
+  // crouches under its ledge, antennae out; __beach.lobsters.rouse(n) sends
+  // it out for a daylight walk.
+  lobsterden(n = 0, dist = 3.4) {
     const lb = world.lobsters;
     if (!lb.dens.length) return 'no lobster on this island';
-    const den = lb.dens[n % lb.dens.length];
+    const which = n % lb.dens.length;
+    const den = lb.dens[which];
     overlay.classList.add('hidden');
     player.enabled = true;
-    const x = den.mouth.x + den.dx * dist, z = den.mouth.z + den.dz * dist;
-    player.pos.set(x, Math.max(islandHeight(x, z) + 1.1, den.mouth.y + 1.0), z);
+    let x = den.mouth.x + den.dx * dist, z = den.mouth.z + den.dz * dist;
+    // the mouth faces open water, and a den can sit near the swim fence:
+    // stand past it and the fence's clamp drags the view away mid-look
+    const rMax = shoreRadius(Math.atan2(z, x)) + SWIM_MAX - 10;
+    const rr = Math.hypot(x, z);
+    if (rr > rMax) { x *= rMax / rr; z *= rMax / rr; }
+    const eye = Math.max(
+      Math.min(den.mouth.y + 0.85, uniforms.uTide.value - 0.4),
+      islandHeight(x, z) + 0.45);
+    player.pos.set(x, eye, z);
     player.vel.set(0, 0, 0);
     player.swimming = true;
     player.yaw = Math.atan2(x - den.mouth.x, z - den.mouth.z);
-    player.pitch = -0.14;
-    return lb.pos(n % lb.dens.length);
+    player.pitch = Math.atan2(den.mouth.y + 0.15 - eye,
+      Math.hypot(x - den.mouth.x, z - den.mouth.z));
+    const p = lb.pos(which);
+    return p.state === 'den'
+      ? { ...p, hint: 'denned under its ledge · __beach.lobsters.rouse(' + which + ') sends it out' }
+      : p;
   },
   // put a school of flying fish up right now ('boat' flushes one off the
   // sloop's bow instead). __beach.flyers.ready() reports what the trigger
