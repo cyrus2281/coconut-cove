@@ -312,6 +312,10 @@ Everything is generated at startup from seeded noise — geometry, textures
   centimetres a minute, curling their feeding tentacles into the mouth one
   at a time, and slowly packing themselves shorter and fatter if you crowd
   one (leave it alone twenty seconds and it creaks back out).
+- **A reef octopus** — denned in the coral-garden boulders (arm tips and gold
+  eyes by day, probing the rocks arm by arm at night), it freezes and matches
+  whatever it sits on when you swim up looking; crowd it and it jets away on
+  its siphon, or inks and slips into a crevice.
 - **Spiny lobsters** — one or two den under boulder ledges by the coral
   gardens, crouched against the crevice dark with their long spiny antennae
   reaching out, sweeping the water and swinging onto your bearing as you
