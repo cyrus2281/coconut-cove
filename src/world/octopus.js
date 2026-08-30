@@ -169,7 +169,7 @@ export function buildOctopus(player, reef) {
   let Y = islandHeight(X, Z) + 0.012 * size;
   let yaw = -heading;
   let yawT = yaw;
-  let dwell = 0, probeT = 0, relT = 0;
+  let dwell = 0, probeT = 0, relT = 0, nerveT = 0;
   let hideT = 0, inkCool = 0, jetT = 0;
   let vx = 0, vz = 0, spd = 0;
   let target = null; // creep: { x, z, y, after }
@@ -202,6 +202,7 @@ export function buildOctopus(player, reef) {
   const enterMatch = () => {
     st = 'match';
     relT = 0;
+    nerveT = 0;
     const tone = substrate(X, Z);
     rig.posture('match');
     rig.setMatch(1, tone.c, tone.rough);
@@ -211,7 +212,10 @@ export function buildOctopus(player, reef) {
   // refuse any line that runs into rock or up onto the flats. Furniture the
   // animal is already sitting on does not count: a jet climbs, so it clears
   // its own rock, and a check that counted it could never say yes at all.
-  const pathClear = (cx, cz) => {
+  // `sparing` also refuses the diver's own bubble, so the polite lanes are
+  // tried first and a burst through the mask is the last resort, not the
+  // first.
+  const pathClear = (cx, cz, sparing) => {
     const near = (list, pad) => list.filter((o) => Math.hypot(X - o.x, Z - o.z) > o.r + pad);
     const obs = near(obstacles, 0.4);
     const corals = near(jetProps, 0.2);
@@ -219,11 +223,13 @@ export function buildOctopus(player, reef) {
       const px = X + cx * k, pz = Z + cz * k;
       if (islandHeight(px, pz) > -0.9) return false;
       for (const o of obs) {
-        if (Math.hypot(px - o.x, pz - o.z) < o.r + 0.5) return false;
+        if (Math.hypot(px - o.x, pz - o.z) < o.r + 0.35) return false;
       }
       for (const o of corals) {
         if (Math.hypot(px - o.x, pz - o.z) < o.r + 0.2) return false;
       }
+      if (sparing && k <= 3
+        && Math.hypot(px - player.pos.x, pz - player.pos.z) < 0.75) return false;
     }
     return true;
   };
@@ -231,7 +237,7 @@ export function buildOctopus(player, reef) {
   const enterInk = () => {
     st = 'ink';
     ink.fire(X, Y + 0.2 * size, Z);
-    inkCool = 25;
+    inkCool = 10;
     // the retreat behind the cloud: deep into the slot, mantle-first. From
     // the den itself that is a short withdraw, not a dart — pace it by how
     // far there is to go, or a zero-length dart reads as a teleport.
@@ -246,12 +252,18 @@ export function buildOctopus(player, reef) {
     rig.setMatch(0);
   };
 
+  // The candidate lanes sweep the WHOLE circle, nearest-to-away first: a
+  // cornered animal whose only open water is out the den mouth, past the
+  // diver's shoulder, takes it — the first den never jetted at all, because
+  // every lane it was willing to try pointed into its own stones.
+  const JET_OFFS = [0, 0.6, -0.6, 1.1, -1.1, 1.7, -1.7, 2.2, -2.2, 2.7, -2.7, Math.PI];
   const tryJet = () => {
     const ax = X - player.pos.x, az2 = Z - player.pos.z;
     const base = Math.atan2(az2, ax);
-    for (const off of [0, 0.6, -0.6, 1.1, -1.1, 1.7, -1.7]) {
-      const cx = Math.cos(base + off), cz = Math.sin(base + off);
-      if (pathClear(cx, cz)) {
+    for (const sparing of [true, false]) {
+      for (const off of JET_OFFS) {
+        const cx = Math.cos(base + off), cz = Math.sin(base + off);
+        if (!pathClear(cx, cz, sparing)) continue;
         st = 'jet';
         vx = cx; vz = cz;
         spd = 13.5;
@@ -311,14 +323,14 @@ export function buildOctopus(player, reef) {
 
     if (st === 'den') {
       // hiding after an ink it stays tucked deep in the slot; settled again,
-      // it eases back out to the mouth where the eyes show
-      const ax = hideT > 0 ? holdX : mouthX;
-      const az3 = hideT > 0 ? holdZ : mouthZ;
-      X += (ax - X) * Math.min(step * 1.5, 1);
-      Z += (az3 - Z) * Math.min(step * 1.5, 1);
+      // it oozes slowly in and out of the mouth on a half-minute breath, so
+      // a denned octopus is a living thing and not a prop
+      const out = hideT > 0 ? -0.15 : 0.5 + Math.sin(t * 0.06) * 0.18;
+      X += (den.x + Math.cos(heading) * out - X) * Math.min(step * 1.5, 1);
+      Z += (den.z + Math.sin(heading) * out - Z) * Math.min(step * 1.5, 1);
       Y += (groundAt(X, Z) - Y) * Math.min(step * 3, 1);
       yawT = -heading;
-      if (pd < 6 && facing) enterMatch();
+      if (hideT <= 0 && pd < 6 && facing) enterMatch();
       else if (pd < 1.6) tryJet();
       else if (night() && hideT <= 0) goCreep(nextStationTgt());
     } else if (st === 'creep') {
@@ -367,9 +379,14 @@ export function buildOctopus(player, reef) {
     } else if (st === 'match') {
       // frozen mid-substrate; it holds while you close, and only lets go
       // once you have been gone a while. A jet hands over here mid-water, so
-      // the freeze also settles the body onto whatever it landed by.
+      // the freeze also settles the body onto whatever it landed by. And a
+      // diver PARKED on top of it breaks its nerve after a few breaths — a
+      // camouflage that is not working is abandoned, so the encounter always
+      // ends in motion, never in an hour of staring at a statue.
       Y += (restAt(X, Z) - Y) * Math.min(step * 2, 1);
-      if (pd < 1.6) tryJet();
+      if (pd < 3) nerveT += step;
+      else nerveT = Math.max(nerveT - step, 0);
+      if (pd < 1.6 || nerveT > 7) tryJet();
       else if (pd > 7.5) {
         relT += step;
         if (relT > 2.5) {
@@ -411,7 +428,7 @@ export function buildOctopus(player, reef) {
       const hd = Math.hypot(holdX - X, holdZ - Z);
       if (hd < 0.22 || spd < 0.5) {
         st = 'den';
-        hideT = 14;
+        hideT = 10;
         rig.posture('den');
         rig.setMatch(0.6, TONES.boulder.c, TONES.boulder.rough);
       }
@@ -433,6 +450,11 @@ export function buildOctopus(player, reef) {
     state: () => st,
     matchK: () => rig.matchK(),
     pos: () => ({ x: X, y: Y, z: Z, state: st }),
+    // furniture grown by later builders (the lobsters' den ledges) that a
+    // jet must round too: positions only, so this moves no seeded draw
+    addObstacles(list, r = 1.3) {
+      for (const o of list || []) obstacles.push({ x: o.x, z: o.z, r });
+    },
     // tooling: push it into a state without swimming up to it
     force(kind) {
       if (kind === 'match') enterMatch();

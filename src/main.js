@@ -216,6 +216,8 @@ function worldPhases(w) {
       // the lobsters den against the same gardens, off their own seed stream
       w.lobsters = buildLobsters(player, w.reef);
       scene.add(w.lobsters.group);
+      // the octopus's escape jets must round the lobsters' ledges too
+      w.octopus.addObstacles(w.lobsters.dens);
       // the pod works the deep water past the reef, on the sun's own bearing
       w.dolphins = buildDolphins(player, sky, audio);
       scene.add(w.dolphins.group);
