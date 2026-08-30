@@ -24,6 +24,7 @@ import { wigAttribute } from '../creatures/fishcraft.js';
 import { rayGeometry, rayMaterial } from '../creatures/ray.js';
 import { jellyGeometry, jellyMaterial } from '../creatures/jelly.js';
 import { buildEel } from '../creatures/eel.js';
+import { buildLobster } from '../creatures/lobster.js';
 import { buildShark } from '../creatures/shark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
@@ -891,6 +892,82 @@ export const CREATURES = [
         anims: [{ id: 'lurk', label: 'lurk' }],
         state,
         tick(t) { eel.update(t); },
+      };
+    },
+  },
+  {
+    id: 'lobster', label: 'spiny lobster', section: 'reef', env: 'water',
+    build(rand) {
+      const root = new THREE.Group();
+      const rig = buildLobster(rand);
+      rig.group.position.y = rig.standY;
+      root.add(rig.group);
+      // the crevice: a low pile of dark stones behind the animal, so the
+      // denned pose reads as a lobster and not a lobster in open water
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x4e463a, roughness: 0.95 });
+      for (let i = 0; i < 5; i++) {
+        const r = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11 + rand() * 0.09, 1), rockMat);
+        r.position.set(-0.42 - rand() * 0.16, 0.05 + i * 0.055, (rand() - 0.5) * 0.42);
+        r.scale.y = 0.6;
+        root.add(r);
+      }
+      const state = { anim: 'walk', gait: 0, amp: 0, out: 1, curl: 0, paw: 0, flipT: 9 };
+      return {
+        object: root,
+        anims: [
+          { id: 'walk', label: 'walk' },
+          { id: 'den', label: 'denned' },
+          { id: 'sweep', label: 'antennae sweep' },
+          { id: 'flip', label: 'tail-flip' },
+        ],
+        state,
+        tick(t, dt) {
+          const denned = state.anim === 'den' || state.anim === 'sweep';
+          const walking = state.anim === 'walk';
+          // the body slides back between the stones for the denned poses
+          state.out += ((denned ? 0 : 1) - state.out) * Math.min(dt * 1.6, 1);
+          rig.group.position.x = -0.36 * (1 - state.out) + 0.04 * state.out;
+          state.amp += ((walking ? 1 : 0) - state.amp) * Math.min(dt * 4, 1);
+          state.gait += dt * (2 + state.amp * 6);
+          // a flip every few seconds: snap under, lurch back, ease out again
+          let flipCurl = 0;
+          if (state.anim === 'flip') {
+            state.flipT += dt;
+            if (state.flipT > 2.6) state.flipT = 0;
+            const T = state.flipT;
+            flipCurl = T < 0.16 ? 1 : T < 0.3 ? 0.25 : T < 0.44 ? 1 : 0;
+            rig.group.position.x += -Math.max(0.55 - T, 0) * 0.5 * dt * 4;
+            rig.group.position.y = rig.standY + Math.sin(Math.min(T / 0.55, 1) * Math.PI) * 0.07;
+          } else {
+            state.flipT = 9;
+            rig.group.position.y = rig.standY
+              + Math.abs(Math.sin(state.gait * 0.5)) * 0.006 * state.amp;
+          }
+          state.curl += (flipCurl - state.curl) * Math.min(dt * (flipCurl ? 16 : 5), 1);
+          rig.curl(state.curl);
+          rig.poseLegs(state.gait, state.anim === 'flip' ? 0.4 : state.amp, 0.55, 0,
+            1 - state.out);
+          // heading sway so the light works across the shell
+          rig.group.rotation.y = walking ? Math.sin(t * 0.3) * 0.4 : 0;
+          // the antennae: wide V walking, narrowed and sweeping from the den,
+          // and locked onto a slow prowling bearing for the sweep pose
+          const spread = denned ? 0.14 : state.anim === 'flip' ? 0.10 : 0.30;
+          const trackK = state.anim === 'sweep' ? 1 : 0;
+          const psi = Math.sin(t * 0.45) * 0.8 + Math.sin(t * 0.17) * 0.2;
+          for (let k = 0; k < rig.antennae.length; k++) {
+            const ant = rig.antennae[k];
+            const sweep = Math.sin(t * 0.55 + k * Math.PI) * (denned ? 0.17 : 0.11);
+            const base = -ant.side * spread + sweep * (1 - trackK);
+            ant.pivot.rotation.y = base + (psi - ant.side * 0.12 - base) * trackK;
+            ant.pivot.rotation.z = 0.02 + Math.sin(t * 0.9 + k * 2.4) * 0.035;
+          }
+          for (let k = 0; k < rig.antennules.length; k++) {
+            rig.antennules[k].pivot.rotation.z = Math.sin(t * 3.3 + k * 2.1) * 0.1;
+          }
+          for (let k = 0; k < rig.palps.length; k++) {
+            rig.palps[k].rotation.z = Math.sin(t * 5.1 + k * 2.6) * 0.05;
+          }
+        },
       };
     },
   },

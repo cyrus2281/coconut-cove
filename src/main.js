@@ -51,6 +51,7 @@ import { buildWeather } from './world/weather.js';
 import { buildVolcano } from './world/volcano.js';
 import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
+import { buildLobsters } from './world/lobster.js';
 import { buildUnderwater } from './world/underwater.js';
 import { Player } from './player.js';
 import { makeAudit } from './debug/audit.js';
@@ -208,6 +209,9 @@ function worldPhases(w) {
       scene.add(w.reef.group);
       w.sealife = buildSealife(player, w.reef);
       scene.add(w.sealife.group);
+      // the lobsters den against the same gardens, off their own seed stream
+      w.lobsters = buildLobsters(player, w.reef);
+      scene.add(w.lobsters.group);
       // the pod works the deep water past the reef, on the sun's own bearing
       w.dolphins = buildDolphins(player, sky, audio);
       scene.add(w.dolphins.group);
@@ -388,7 +392,7 @@ function disposeWorld() {
     world.coconutCrab.group, world.parrots.group, world.gecko.group,
     world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
-    world.reef.group, world.sealife.group, world.dolphins.group,
+    world.reef.group, world.sealife.group, world.lobsters.group, world.dolphins.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -875,6 +879,7 @@ function stepFrame(dt, render = true, real = dt) {
   underwater.update(t, dt); // after sky: it overrides the fog when submerged
   world.reef.update(t, dt, player);
   world.sealife.update(t, dt);
+  world.lobsters.update(t, dt);
   world.crabs.update(t, dt);
   world.hermits.update(t, dt);
   world.campfire.update(t, dt);
@@ -1009,6 +1014,7 @@ window.__beach = {
   get flyers() { return world.flyingfish; },
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
+  get lobsters() { return world.lobsters; },
   get dolphins() { return world.dolphins; },
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
@@ -1276,6 +1282,23 @@ window.__beach = {
     player.yaw = Math.atan2(x - cl.x, z - cl.z);
     player.pitch = -0.12;
     return { cluster: [+cl.x.toFixed(1), +cl.z.toFixed(1)], depth: +(-cl.h).toFixed(1) };
+  },
+  // hang in the water off the nth lobster's crevice, looking at it. The
+  // default keeps you outside the 6 m its antennae start tracking at;
+  // lobsterden(0, 2) swims you inside the retreat radius instead.
+  lobsterden(n = 0, dist = 7) {
+    const lb = world.lobsters;
+    if (!lb.dens.length) return 'no lobster on this island';
+    const den = lb.dens[n % lb.dens.length];
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const x = den.mouth.x + den.dx * dist, z = den.mouth.z + den.dz * dist;
+    player.pos.set(x, Math.max(islandHeight(x, z) + 1.1, den.mouth.y + 1.0), z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - den.mouth.x, z - den.mouth.z);
+    player.pitch = -0.14;
+    return lb.pos(n % lb.dens.length);
   },
   // put a school of flying fish up right now ('boat' flushes one off the
   // sloop's bow instead). __beach.flyers.ready() reports what the trigger

@@ -308,6 +308,11 @@ Everything is generated at startup from seeded noise — geometry, textures
   shy blacktip reef sharks patrolling the deeper water, moon jellies pulsing
   near the surface (they glow at night), and a moray eel gaping from its
   den. Everything swims — tails whip, wings ripple, flippers fly.
+- **Spiny lobsters** — one or two den in crevices under the coral boulders,
+  only their long spiny antennae showing, sweeping the water and swinging
+  onto your bearing as you close in; at night they walk the garden floor
+  picking at the substrate, back into the den antennae-last if you press
+  them, and a too-close pass earns one fast backwards tail-flip.
 - **Dolphins at golden hour** — a pod of four to six bottlenose dolphins
   works the deep water past the reef in the minutes either side of sunrise
   and sunset, and holds station on the sun's own bearing: from the beach the
