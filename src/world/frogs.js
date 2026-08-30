@@ -514,7 +514,7 @@ export function buildFrogs(player, audio) {
           // so an off-axis approach lands instead of orbiting the spot
           const arrived = !f.way && d <= 0.32;
           if (arrived) {
-            // waiting out the scare settled on the bed, legs gathered
+            // waiting out the scare tucked low in the shallows, legs gathered
             f.ext += (0.25 - f.ext) * Math.min(dt * 3, 1);
           } else {
             // the stroke clock: gather, kick, glide — legs and speed together
@@ -542,10 +542,16 @@ export function buildFrogs(player, audio) {
             f.p.x += Math.sin(f.yaw) * step;
             f.p.z += Math.cos(f.yaw) * step;
           }
-          // hug the bed without ever sinking through it; over a shallow hump
-          // the back may crest the sheet for a beat, as a real frog's does
+          // cruise just under the sheet — a dark shape you can SEE streak
+          // off — and climb the wall only at the shallow ends. Hugging the
+          // bed hid it under a metre of murk, and on the dish's sloped walls
+          // a 7cm body pivoting on its origin dipped its nose and heels into
+          // the sand; up here the bed is never within reach. The ease turns
+          // the dive and the climb-out into curves; the floor is hard.
           const bed = islandHeight(f.p.x, f.p.z);
-          f.p.y = Math.max(Math.min(bed + 0.012, f.pond.level - 0.03), bed + 0.004);
+          const cruise = Math.max(f.pond.level - 0.05, bed + 0.02);
+          f.p.y += (cruise - f.p.y) * Math.min(dt * 6, 1);
+          if (f.p.y < bed + 0.015) f.p.y = bed + 0.015;
           placeGround(f);
           poseHind(f.parts, f.ext);
           poseArms(f.parts, 0.35 + 0.35 * f.ext);
