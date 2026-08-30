@@ -312,6 +312,12 @@ Everything is generated at startup from seeded noise — geometry, textures
   eyes by day, probing the rocks arm by arm at night), it freezes and matches
   whatever it sits on when you swim up looking; crowd it and it jets away on
   its siphon, or inks and slips into a crevice.
+- **Spiny lobsters** — one or two den under boulder ledges by the coral
+  gardens, crouched against the crevice dark with their long spiny antennae
+  reaching out, sweeping the water and swinging onto your bearing as you
+  close in; at night they walk the garden floor picking at the substrate,
+  back into the den antennae-last if you press them, and a too-close pass
+  earns one fast backwards tail-flip.
 - **Dolphins at golden hour** — a pod of four to six bottlenose dolphins
   works the deep water past the reef in the minutes either side of sunrise
   and sunset, and holds station on the sun's own bearing: from the beach the

@@ -52,8 +52,9 @@ import { buildVolcano } from './world/volcano.js';
 import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
 import { buildOctopus } from './world/octopus.js';
+import { buildLobsters } from './world/lobster.js';
 import { buildUnderwater } from './world/underwater.js';
-import { Player } from './player.js';
+import { Player, SWIM_MAX } from './player.js';
 import { makeAudit } from './debug/audit.js';
 import { buildTouchUI } from './touchui.js';
 import { buildSleep } from './sleep.js';
@@ -212,6 +213,9 @@ function worldPhases(w) {
       // the octopus dens off the reef's cluster data, on its own seed stream
       w.octopus = buildOctopus(player, w.reef);
       scene.add(w.octopus.group);
+      // the lobsters den against the same gardens, off their own seed stream
+      w.lobsters = buildLobsters(player, w.reef);
+      scene.add(w.lobsters.group);
       // the pod works the deep water past the reef, on the sun's own bearing
       w.dolphins = buildDolphins(player, sky, audio);
       scene.add(w.dolphins.group);
@@ -392,7 +396,8 @@ function disposeWorld() {
     world.coconutCrab.group, world.parrots.group, world.gecko.group,
     world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
-    world.reef.group, world.sealife.group, world.octopus.group, world.dolphins.group,
+    world.reef.group, world.sealife.group, world.octopus.group,
+    world.lobsters.group, world.dolphins.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -880,6 +885,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.reef.update(t, dt, player);
   world.sealife.update(t, dt);
   world.octopus.update(t, dt);
+  world.lobsters.update(t, dt);
   world.crabs.update(t, dt);
   world.hermits.update(t, dt);
   world.campfire.update(t, dt);
@@ -1015,6 +1021,7 @@ window.__beach = {
   get reef() { return world.reef; },
   get sealife() { return world.sealife; },
   get octopus() { return world.octopus; },
+  get lobsters() { return world.lobsters; },
   get dolphins() { return world.dolphins; },
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
@@ -1302,6 +1309,38 @@ window.__beach = {
     player.yaw = Math.atan2(x - cl.x, z - cl.z);
     player.pitch = -0.12;
     return { cluster: [+cl.x.toFixed(1), +cl.z.toFixed(1)], depth: +(-cl.h).toFixed(1) };
+  },
+  // hang in the water off the nth lobster's crevice, looking into it. The
+  // default floats you ~3.4 m out: inside the 6 m its antennae start
+  // tracking you at, outside the 2.5 m that sends it backing in. By day it
+  // crouches under its ledge, antennae out; __beach.lobsters.rouse(n) sends
+  // it out for a daylight walk.
+  lobsterden(n = 0, dist = 3.4) {
+    const lb = world.lobsters;
+    if (!lb.dens.length) return 'no lobster on this island';
+    const which = n % lb.dens.length;
+    const den = lb.dens[which];
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    let x = den.mouth.x + den.dx * dist, z = den.mouth.z + den.dz * dist;
+    // the mouth faces open water, and a den can sit near the swim fence:
+    // stand past it and the fence's clamp drags the view away mid-look
+    const rMax = shoreRadius(Math.atan2(z, x)) + SWIM_MAX - 10;
+    const rr = Math.hypot(x, z);
+    if (rr > rMax) { x *= rMax / rr; z *= rMax / rr; }
+    const eye = Math.max(
+      Math.min(den.mouth.y + 0.85, uniforms.uTide.value - 0.4),
+      islandHeight(x, z) + 0.45);
+    player.pos.set(x, eye, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - den.mouth.x, z - den.mouth.z);
+    player.pitch = Math.atan2(den.mouth.y + 0.15 - eye,
+      Math.hypot(x - den.mouth.x, z - den.mouth.z));
+    const p = lb.pos(which);
+    return p.state === 'den'
+      ? { ...p, hint: 'denned under its ledge · __beach.lobsters.rouse(' + which + ') sends it out' }
+      : p;
   },
   // put a school of flying fish up right now ('boat' flushes one off the
   // sloop's bow instead). __beach.flyers.ready() reports what the trigger
