@@ -40,6 +40,7 @@ import { buildCrabs } from './world/crabs.js';
 import { buildCoconutCrabs } from './world/coconutcrab.js';
 import { buildParrots } from './world/parrots.js';
 import { buildGeckos } from './world/gecko.js';
+import { buildFrogs } from './world/frogs.js';
 import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
@@ -199,6 +200,8 @@ function worldPhases(w) {
       scene.add(w.parrots.group);
       w.gecko = buildGeckos(player); // after scatter: it lives on a boulder
       scene.add(w.gecko.group);
+      w.frogs = buildFrogs(player, audio); // the pond was dug in phase one
+      scene.add(w.frogs.group);
       w.hermits = buildHermits(player, footprints);
       scene.add(w.hermits.group);
     } },
@@ -400,7 +403,7 @@ function disposeWorld() {
     world.coconuts.group, world.bottles.group, world.hammock.group,
     world.crabs.group,
     world.coconutCrab.group, world.parrots.group, world.gecko.group,
-    world.hermits.group, world.fish.group, world.flyingfish.group,
+    world.frogs.group, world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group,
     world.lobsters.group, world.cucumbers.group, world.dolphins.group,
@@ -495,7 +498,7 @@ function rebuildShadowTrackers() {
   _shadowAnchors = [];
   _shadowHash = NaN; // force a refresh on the first frame after any rebuild
   // only families whose meshes actually cast — gulls, crabs, hermits,
-  // turtles ashore, the fallen nuts, the robber crab, the gecko
+  // turtles ashore, the fallen nuts, the robber crab, the gecko, the frogs
   const roots = (g) => { if (g) for (const c of g.children) _shadowRoots.push(c); };
   roots(world.birds.group);
   roots(world.crabs.group);
@@ -504,6 +507,7 @@ function rebuildShadowTrackers() {
   roots(world.coconuts.group);
   roots(world.coconutCrab.group);
   roots(world.gecko.group);
+  roots(world.frogs.group);
   // parrots animate their instance matrices in place up in the roost; the
   // version counter only ticks on frames their update really writes
   const pr = world.parrots;
@@ -905,6 +909,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.coconutCrab.update(t, dt); // after the nuts: it turns one where it lies
   world.parrots.update(t, dt);
   world.gecko.update(t, dt);
+  world.frogs.update(t, dt);
   world.hammock.update(t, dt);
   world.swing.update(t, dt);
   sandcastles.update(t, dt);
@@ -1022,6 +1027,9 @@ window.__beach = {
   get coconutCrab() { return world.coconutCrab; },
   get parrots() { return world.parrots; },
   get gecko() { return world.gecko; },
+  get frogs() { return world.frogs; },
+  // cue the whole frog chorus right now (whatever the hour or the weather)
+  frogsong: () => world.frogs.chorus(),
   get hermits() { return world.hermits; },
   get fish() { return world.fish; },
   get flyers() { return world.flyingfish; },
@@ -1192,6 +1200,19 @@ window.__beach = {
     const x = r.x + Math.cos(bearing) * dist, z = r.z + Math.sin(bearing) * dist;
     this.teleport(x, z, Math.atan2(-(r.x - x), -(r.z - z)), -0.3);
     return { ...gk.pos(), boulder: +r.size.toFixed(2) };
+  },
+  // stand off one of the frogs, looking at it. The default distance keeps
+  // you outside the hush radius, so a chorus keeps singing while you watch;
+  // step closer yourself to see the crab-eater dive or the bullfrog puff.
+  frogview(i = 0, dist = 4) {
+    const fr = world.frogs;
+    if (!fr.frogs.length) return 'no frogs on this island';
+    const f = fr.frogs[Math.min(i, fr.frogs.length - 1)];
+    const p = f.pos;
+    const bearing = Math.atan2(p.x - f.pond.x, p.z - f.pond.z); // from the dry side
+    const x = p.x + Math.sin(bearing) * dist, z = p.z + Math.cos(bearing) * dist;
+    this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), -0.28);
+    return { species: f.species, state: f.state, at: [+p.x.toFixed(1), +p.z.toFixed(1)] };
   },
   // sit on the fig's rope swing from wherever you are (W/S pump, space flies)
   swing() {

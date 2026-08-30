@@ -147,6 +147,22 @@ The cave is the only place on the island where the ground is not a function of
   screen's `done` class before sweeping seeds, or you will measure the boot
   island and believe it.
 
+## Frogs (frogs.js)
+
+- Placement draws only from `subSeed('frogs')` at build; everything at
+  runtime rolls `Math.random()`, so the update is gate-legal and can never
+  disturb another system's seeded draws.
+- Call SCHEDULING runs at any distance — the chorus reaches further than the
+  meshes — while pose work stops past `FAR`. Every frog hushes inside
+  `CALL_HUSH` of the player: the chorus falling silent as you walk up is the
+  intended experience, not a bug to fix.
+- The floating crab-eater rides at pond level minus 2mm with its nose
+  pitched up. Any deeper and the pond sheet blends it away to nothing.
+- A tree frog never leaves its reed: shyness is theta around the stem (the
+  gecko's trick at a hundredth the size), and the perch stem is deliberately
+  NOT windified — a frog cannot ride a vertex-shader sway, and a stem with a
+  frog's weight on it is stilled anyway.
+
 ## Bats (bats.js)
 
 - The roost IS the cave: `caveInfo().roost` gives the anchors, and the colony

@@ -175,6 +175,35 @@ export const AUDIO_TRACKS = [
     },
   }),
   oneShot({
+    id: 'aud-croak', label: 'frog chorus', layer: 'fx',
+    blurb: 'the pond after sundown, one voice at a time. The white-lipped tree frog barks from its reed, the crab-eating frog rattles off a dry run of clicks that hurries as it goes, and the banded bullfrog lows like a far-off cow — the sound every rain squall leaves behind it.',
+    spec: 'whitelip: 2 to 4 sawtooth barks 460 to 310 Hz, square rasp 74 to 100 Hz on the gain · crabeater: 6 to 9 pulses at 46 ms closing to 30 ms, bandpass 1650 Hz · chubby: triangle 225 to 180 Hz over a half-octave sawtooth chest, lowpass 540 Hz, 21 to 27 Hz tremolo',
+    anims: [
+      { id: 'whitelip', label: 'tree frog bark' },
+      { id: 'crabeater', label: 'crab-eater rattle' },
+      { id: 'chubby', label: 'bullfrog honk' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 2); },
+    shot(audio, s) {
+      const q = s.ahead(7);
+      audio.croak(q.x, q.z, s.pose);
+    },
+  }),
+  oneShot({
+    id: 'aud-plop', label: 'frog plop', layer: 'fx',
+    blurb: 'a frog-sized body taking the pond: a soft knuckle of noise closing over, then the little rising blip of the bubble it trapped. Much smaller and rounder than a splash.',
+    spec: 'noise burst, bandpass 1050 to 340 Hz over 120 ms · sine bubble 430 Hz rising 1.7x over 50 ms',
+    anims: [
+      { id: 'near', label: 'at the margin' },
+      { id: 'off', label: 'across the pond' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 1); },
+    shot(audio, s) {
+      const q = s.ahead(s.pose === 'off' ? 12 : 3);
+      audio.plop(q.x, q.z, 0.6);
+    },
+  }),
+  oneShot({
     id: 'aud-thock', label: 'coconut thock', layer: 'fx',
     blurb: 'the hollow knock of a booted coconut. Goes silent past thirty metres.',
     spec: 'sine 210 to 70 Hz · 110 ms exponential decay',

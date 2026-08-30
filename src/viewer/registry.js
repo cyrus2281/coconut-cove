@@ -15,6 +15,8 @@ import { buildCrab } from '../creatures/crab.js';
 import { buildCoconutCrab } from '../creatures/coconutcrab.js';
 import { buildParrotFlock } from '../creatures/parrot.js';
 import { buildGecko } from '../creatures/gecko.js';
+import { buildFrog, poseHind, poseArms, poseFloat } from '../creatures/frog.js';
+import { buildPerch } from '../world/frogs.js';
 import {
   buildHermitAssets, buildHermit, shellExtentY, HERMIT_SHELL_TINTS,
 } from '../creatures/hermit.js';
@@ -559,6 +561,154 @@ export const CREATURES = [
           composeAt(inst, 0, y, 0,
             flying ? Math.sin(t * 0.7) * 0.6 : 0,
             0, flying ? Math.sin(t * 2.2) * 0.14 : 0, 2.4);
+        },
+      };
+    },
+  },
+  {
+    // clamped to the same hand-drawn reed stem the pond margin gives it out
+    // on the island, with the swivel-away shyness driven from a button
+    id: 'treefrog', label: 'white-lipped tree frog', section: 'interior', env: 'beach',
+    build(rand) {
+      const wrap = new THREE.Group();
+      const perch = buildPerch(rand, 0, 0, () => 0);
+      wrap.add(perch.mesh);
+      const parts = buildFrog('whitelip', 1 + Math.floor(rand() * 90));
+      wrap.add(parts.group);
+      const state = { anim: 'cling', theta: 0, press: 0, call: 0, blink: 0, blinkT: 3 };
+      const P = new THREE.Vector3(), T = new THREE.Vector3(), R = new THREE.Vector3(),
+        right = new THREE.Vector3(), fwd = new THREE.Vector3(),
+        q = new THREE.Quaternion(), m = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0);
+      const TT = 0.6;
+      const place = () => {
+        perch.curve(TT, P);
+        perch.tangent(TT, T);
+        R.set(0, 0, 1).addScaledVector(T, -T.z).normalize();
+        q.setFromAxisAngle(T, state.theta);
+        R.applyQuaternion(q);
+        parts.group.position.copy(P).addScaledVector(R, perch.width(TT) + 0.0095 * (1 - 0.35 * state.press));
+        right.crossVectors(R, T).normalize();
+        fwd.crossVectors(right, R).normalize();
+        m.makeBasis(right, R, fwd);
+        parts.group.quaternion.setFromRotationMatrix(m);
+        q.setFromAxisAngle(X, -0.3 * (1 - state.press));
+        parts.group.quaternion.multiply(q);
+      };
+      place();
+      return {
+        object: wrap,
+        anims: [
+          { id: 'cling', label: 'cling' },
+          { id: 'call', label: 'call' },
+          { id: 'shy', label: 'swivel away' },
+        ],
+        state,
+        tick(t, dt) {
+          const shy = state.anim === 'shy';
+          const dth = (shy ? Math.PI : 0) - state.theta;
+          state.theta += dth * Math.min(dt * 3, 1);
+          state.press += ((shy ? 1 : 0) - state.press) * Math.min(dt * 3, 1);
+          place();
+          poseHind(parts, 0.1 + 0.06 * state.press);
+          for (const a of parts.arms) {
+            a.pivot.rotation.x = -0.25 - 0.3 * state.press;
+            a.pivot.rotation.z = 0.35 * a.side;
+          }
+          // the call: the sac balloons in barked pulses
+          state.call = state.anim === 'call' ? (state.call + dt * 1.6) % 1.6 : 0;
+          const sacK = state.call < 0.55 ? Math.sin(Math.PI * state.call / 0.55) : 0;
+          parts.sacG.scale.setScalar(0.55 + 1.25 * sacK);
+          parts.bodyG.scale.y = 1 + 0.05 * sacK;
+          state.blinkT -= dt;
+          if (state.blinkT <= 0) { state.blink = 0.16; state.blinkT = 4 + Math.sin(t * 7.7) * 2 + 4; }
+          if (state.blink > 0) state.blink -= dt;
+          const bk = state.blink > 0 ? 1 - Math.abs(1 - 2 * (1 - state.blink / 0.16)) : 0;
+          for (const e of parts.eyes) e.scale.y = 1 - 0.85 * bk;
+        },
+      };
+    },
+  },
+  {
+    id: 'marshfrog', label: 'crab-eating frog', section: 'interior', env: 'beach',
+    build(rand) {
+      const parts = buildFrog('crabeater', 1 + Math.floor(rand() * 90));
+      const state = { anim: 'sit', k: 1, ext: 0, call: 0 };
+      return {
+        object: parts.group,
+        anims: [
+          { id: 'sit', label: 'sit' },
+          { id: 'hop', label: 'hop' },
+          { id: 'call', label: 'call' },
+          { id: 'float', label: 'float' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim === 'float') {
+            poseFloat(parts, 1);
+            parts.group.position.y = 0.004 + Math.sin(t * 1.6) * 0.002;
+            parts.group.rotation.x = 0;
+          } else if (state.anim === 'hop') {
+            state.k += dt / 1.3;
+            if (state.k >= 1) state.k = 0;
+            const e = THREE.MathUtils.smoothstep(Math.min(state.k * 2.9, 1), 0.08, 1);
+            state.ext = e < 0.3 ? e / 0.3 : Math.max(1 - (e - 0.3) * 0.9, 0);
+            parts.group.position.y = Math.sin(Math.PI * e) * 0.14;
+            parts.group.rotation.x = -Math.sin(Math.PI * Math.min(e * 1.15, 1)) * 0.3;
+            poseHind(parts, state.ext);
+            poseArms(parts, Math.max(0, state.ext - 0.25) * 1.2);
+          } else {
+            state.ext += (0 - state.ext) * Math.min(dt * 8, 1);
+            poseHind(parts, state.ext);
+            poseArms(parts, 0);
+            parts.group.position.y = 0;
+            parts.group.rotation.x = 0;
+          }
+          state.call = state.anim === 'call' ? (state.call + dt * 1.4) % 1.5 : 0;
+          const sacK = state.call < 0.5 ? Math.sin(Math.PI * state.call / 0.5) : 0;
+          parts.sacG.scale.setScalar(0.55 + 1.25 * sacK);
+        },
+      };
+    },
+  },
+  {
+    id: 'chubbyfrog', label: 'banded bullfrog', section: 'interior', env: 'beach',
+    build(rand) {
+      const parts = buildFrog('chubby', 1 + Math.floor(rand() * 90));
+      const state = { anim: 'sit', k: 0, ext: 0, puff: 0, call: 0 };
+      return {
+        object: parts.group,
+        anims: [
+          { id: 'sit', label: 'sit' },
+          { id: 'waddle', label: 'waddle' },
+          { id: 'puff', label: 'puff up' },
+          { id: 'call', label: 'call' },
+        ],
+        state,
+        tick(t, dt) {
+          state.puff += ((state.anim === 'puff' ? 1 : 0) - state.puff) * Math.min(dt * 3, 1);
+          if (state.anim === 'waddle') {
+            state.k += dt / 1.1;
+            if (state.k >= 1) state.k = 0;
+            const e = THREE.MathUtils.smoothstep(Math.min(state.k * 2.2, 1), 0.1, 1);
+            state.ext = (e < 0.35 ? e / 0.35 : Math.max(1 - (e - 0.35), 0)) * 0.55;
+            parts.group.position.y = Math.sin(Math.PI * e) * 0.05;
+          } else {
+            state.ext += (0 - state.ext) * Math.min(dt * 8, 1);
+            parts.group.position.y = state.puff * 0.004;
+          }
+          poseHind(parts, state.ext);
+          for (const a of parts.arms) {
+            a.pivot.rotation.x = -0.3 * state.puff;
+            a.pivot.rotation.z = 0.2 * state.puff * a.side;
+          }
+          state.call = state.anim === 'call' ? (state.call + dt) % 1.6 : 0;
+          const sacK = state.call < 0.85 ? Math.sin(Math.PI * state.call / 0.85) : 0;
+          parts.sacG.scale.setScalar(0.55 + 1.25 * sacK);
+          parts.bodyG.scale.set(
+            1 + 0.2 * state.puff,
+            (1 + 0.3 * state.puff) * (1 + 0.05 * sacK),
+            1 + 0.12 * state.puff
+          );
         },
       };
     },
