@@ -28,7 +28,7 @@ export function buildBirds(player, audio) {
 
   const gulls = [];
   const kit = gullAssets();   // textures and geometry, shared by the flock
-  const N = 2 + Math.floor(rand() * 4); // 2-5 gulls, the seed decides
+  const N = 4 + Math.floor(rand() * 4); // 4-7 gulls, the seed decides
   const meanShore = (shoreRange().min + shoreRange().max) / 2;
   for (let i = 0; i < N; i++) {
     const parts = buildGull(kit, rand);
