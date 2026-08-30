@@ -53,6 +53,7 @@ import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
 import { buildOctopus } from './world/octopus.js';
 import { buildLobsters } from './world/lobster.js';
+import { buildSeaCucumbers } from './world/seacucumber.js';
 import { buildUnderwater } from './world/underwater.js';
 import { Player, SWIM_MAX } from './player.js';
 import { makeAudit } from './debug/audit.js';
@@ -218,6 +219,9 @@ function worldPhases(w) {
       scene.add(w.lobsters.group);
       // the octopus's escape jets must round the lobsters' ledges too
       w.octopus.addObstacles(w.lobsters.dens);
+      // the sea cucumbers graze the meadows and the sand between the gardens
+      w.cucumbers = buildSeaCucumbers(player, w.reef);
+      scene.add(w.cucumbers.group);
       // the pod works the deep water past the reef, on the sun's own bearing
       w.dolphins = buildDolphins(player, sky, audio);
       scene.add(w.dolphins.group);
@@ -399,7 +403,7 @@ function disposeWorld() {
     world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group,
-    world.lobsters.group, world.dolphins.group,
+    world.lobsters.group, world.cucumbers.group, world.dolphins.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -888,6 +892,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.sealife.update(t, dt);
   world.octopus.update(t, dt);
   world.lobsters.update(t, dt);
+  world.cucumbers.update(t, dt);
   world.crabs.update(t, dt);
   world.hermits.update(t, dt);
   world.campfire.update(t, dt);
@@ -1024,6 +1029,7 @@ window.__beach = {
   get sealife() { return world.sealife; },
   get octopus() { return world.octopus; },
   get lobsters() { return world.lobsters; },
+  get seacucumbers() { return world.cucumbers; },
   get dolphins() { return world.dolphins; },
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
@@ -1343,6 +1349,28 @@ window.__beach = {
     return p.state === 'den'
       ? { ...p, hint: 'denned under its ledge · __beach.lobsters.rouse(' + which + ') sends it out' }
       : p;
+  },
+  // hang in the water over the nth sea cucumber, looking down at it. The
+  // default keeps you just outside the 0.85 m that makes it pack itself;
+  // swim in (or __beach.seacucumbers.poke(n)) to watch the contraction.
+  cucumbers(n = 0, dist = 1.15) {
+    const sc = world.cucumbers;
+    if (!sc.cucumbers.length) return 'no sea cucumbers on this island';
+    const which = n % sc.cucumbers.length;
+    const c = sc.pos(which);
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const az = Math.atan2(c.z, c.x); // stood shoreward of it, looking out
+    const x = c.x - Math.cos(az) * dist, z = c.z - Math.sin(az) * dist;
+    const eye = Math.max(
+      Math.min(islandHeight(c.x, c.z) + 0.95, uniforms.uTide.value - 0.35),
+      islandHeight(x, z) + 0.45);
+    player.pos.set(x, eye, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - c.x, z - c.z);
+    player.pitch = Math.atan2(islandHeight(c.x, c.z) + 0.06 - eye, dist);
+    return c;
   },
   // put a school of flying fish up right now ('boat' flushes one off the
   // sloop's bow instead). __beach.flyers.ready() reports what the trigger

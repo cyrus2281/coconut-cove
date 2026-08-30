@@ -307,7 +307,11 @@ Everything is generated at startup from seeded noise — geometry, textures
   the sand to rest), cruising green sea turtles that rise to breathe,
   shy blacktip reef sharks patrolling the deeper water, moon jellies pulsing
   near the surface (they glow at night), and a moray eel gaping from its
-  den. Everything swims — tails whip, wings ripple, flippers fly.
+  den. Everything swims — tails whip, wings ripple, flippers fly. And on the
+  meadow sand, warty sea cucumbers doing gloriously little: creeping
+  centimetres a minute, curling their feeding tentacles into the mouth one
+  at a time, and slowly packing themselves shorter and fatter if you crowd
+  one (leave it alone twenty seconds and it creaks back out).
 - **A reef octopus** — denned in the coral-garden boulders (arm tips and gold
   eyes by day, probing the rocks arm by arm at night), it freezes and matches
   whatever it sits on when you swim up looking; crowd it and it jets away on
@@ -416,7 +420,8 @@ where they live rather than by when they were written:
   (holding station, sculling, flaring its gills) and cave crickets, perched
   and then scattering.
   **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
-  **The reef**: all eight reef fish and the moray in its den. **Open water**:
+  **The reef**: all eight reef fish, the moray in its den, the spiny lobster
+  and a sea cucumber (feeding, resting, or packing itself up). **Open water**:
   the shark, the dolphin, the green turtle and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).

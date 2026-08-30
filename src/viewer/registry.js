@@ -25,6 +25,7 @@ import { rayGeometry, rayMaterial } from '../creatures/ray.js';
 import { jellyGeometry, jellyMaterial } from '../creatures/jelly.js';
 import { buildEel } from '../creatures/eel.js';
 import { buildLobster } from '../creatures/lobster.js';
+import { buildSeaCucumber, cucumberAssets, CUCUMBER_VARIANTS } from '../creatures/seacucumber.js';
 import { buildShark } from '../creatures/shark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
@@ -1051,6 +1052,43 @@ export const CREATURES = [
           for (let k = 0; k < rig.palps.length; k++) {
             rig.palps[k].rotation.z = Math.sin(t * 5.1 + k * 2.6) * 0.05;
           }
+        },
+      };
+    },
+  },
+  {
+    id: 'seacucumber', label: 'sea cucumber', section: 'reef', env: 'water',
+    build(rand) {
+      const root = new THREE.Group();
+      // the bench's sand is not dead flat either: a soft dish under the
+      // body, so the sole's sag and the baked contact shadow have work to do
+      const dish = (lx, lz) =>
+        -0.011 * Math.cos(lx * 5.4) - 0.006 * Math.cos(lz * 8.1 + 0.7) + 0.014;
+      const vi = Math.floor(rand() * CUCUMBER_VARIANTS.length);
+      const rig = buildSeaCucumber(rand, {
+        variant: vi, size: 1.15, assets: cucumberAssets(vi), groundAt: dish,
+      });
+      root.add(rig.group);
+      const state = { anim: 'feeding', contract: 0, curl: 0, feed: 0 };
+      return {
+        object: root,
+        anims: [
+          { id: 'feeding', label: 'feeding' },
+          { id: 'rest', label: 'rest' },
+          { id: 'contract', label: 'contract' },
+        ],
+        state,
+        tick(t, dt) {
+          const scare = state.anim === 'contract' ? 1 : 0;
+          state.contract += (scare - state.contract) * Math.min(dt * (scare ? 1.3 : 0.3), 1);
+          state.curl += (scare - state.curl) * Math.min(dt * (scare ? 2.4 : 0.5), 1);
+          // the island's cycle, hurried a little so the pose demonstrates
+          if (state.anim === 'feeding') state.feed = (state.feed + dt * 0.35) % rig.nTent;
+          rig.uniforms.uFeed.value = state.feed;
+          rig.uniforms.uCurl.value = state.curl;
+          rig.pose(state.contract, Math.sin(t * 0.11) * 0.013);
+          // a slow heading sway walks the light across the warts
+          root.rotation.y = Math.sin(t * 0.2) * 0.55;
         },
       };
     },
