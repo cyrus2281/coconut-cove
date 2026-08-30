@@ -491,6 +491,177 @@ export class OceanAudio {
     }
   }
 
+  // The pond's three frog voices, by species. The white-lipped tree frog
+  // barks — two to four downward 'wark's with a coarse rasp buzzing through
+  // them; the crab-eating frog rattles — a run of dry clicks that hurries as
+  // it goes; the banded bullfrog lows like a distant cow horn, one long
+  // swelling honk with a slow wobble. Positional like the gull, and long
+  // legged: a chorus should reach you before the pond does.
+  croak(x, z, voice = 'whitelip') {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 75) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+
+    if (voice === 'whitelip') {
+      const amp = 0.2 / (1 + dist * 0.07);
+      const n = 2 + Math.floor(Math.random() * 3);
+      let at = 0;
+      for (let i = 0; i < n; i++) {
+        const dur = 0.085 + Math.random() * 0.03;
+        const f0 = 460 + Math.random() * 90;
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(f0, now + at);
+        o.frequency.exponentialRampToValueAtTime(f0 * 0.68, now + at + dur);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 950;
+        bp.Q.value = 1.1;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now + at);
+        g.gain.exponentialRampToValueAtTime(amp, now + at + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + at + dur);
+        // the rasp that makes it a bark and not a beep
+        const rasp = ctx.createOscillator();
+        rasp.type = 'square';
+        rasp.frequency.value = 74 + Math.random() * 26;
+        const rg = ctx.createGain();
+        rg.gain.setValueAtTime(0, now + at);
+        rg.gain.linearRampToValueAtTime(amp * 0.5, now + at + 0.02);
+        rg.gain.linearRampToValueAtTime(0, now + at + dur);
+        rasp.connect(rg).connect(g.gain);
+        o.connect(bp).connect(g).connect(out);
+        o.start(now + at);
+        o.stop(now + at + dur + 0.03);
+        rasp.start(now + at);
+        rasp.stop(now + at + dur + 0.03);
+        at += dur + 0.06 + Math.random() * 0.04;
+      }
+    } else if (voice === 'crabeater') {
+      const amp = 0.11 / (1 + dist * 0.09);
+      const n = 6 + Math.floor(Math.random() * 4);
+      let at = 0, gap = 0.046;
+      for (let i = 0; i < n; i++) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        const f0 = 1120 + Math.random() * 160;
+        o.frequency.setValueAtTime(f0, now + at);
+        o.frequency.exponentialRampToValueAtTime(f0 * 0.8, now + at + 0.03);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1650;
+        bp.Q.value = 2.2;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now + at);
+        g.gain.exponentialRampToValueAtTime(amp, now + at + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.03);
+        o.connect(bp).connect(g).connect(out);
+        o.start(now + at);
+        o.stop(now + at + 0.05);
+        // a dry tick of noise on each pulse
+        const s = ctx.createBufferSource();
+        s.buffer = this.noiseBuf;
+        s.playbackRate.value = 1.3 + Math.random() * 0.4;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.value = 3400 + Math.random() * 900;
+        hp.Q.value = 4;
+        const sg = ctx.createGain();
+        sg.gain.setValueAtTime(0.0001, now + at);
+        sg.gain.exponentialRampToValueAtTime(amp * 0.5, now + at + 0.002);
+        sg.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.018);
+        s.connect(hp).connect(sg).connect(out);
+        s.start(now + at, Math.random() * 3, 0.03);
+        at += gap;
+        gap *= 0.96; // the rattle hurries toward its end
+      }
+    } else { // chubby: the lowing honk
+      const amp = 0.17 / (1 + dist * 0.07);
+      const dur = 0.55 + Math.random() * 0.2;
+      const f0 = 225 + Math.random() * 35;
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f0, now);
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.8, now + dur);
+      const o2 = ctx.createOscillator(); // the chest under the tone
+      o2.type = 'sawtooth';
+      o2.frequency.setValueAtTime(f0 * 0.5, now);
+      o2.frequency.exponentialRampToValueAtTime(f0 * 0.41, now + dur);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 540;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(amp, now + 0.06);
+      g.gain.setValueAtTime(amp, now + dur - 0.16);
+      g.gain.linearRampToValueAtTime(0.0001, now + dur);
+      // the slow wobble that makes it cattle and not a foghorn
+      const trem = ctx.createOscillator();
+      trem.type = 'sine';
+      trem.frequency.value = 21 + Math.random() * 6;
+      const tg = ctx.createGain();
+      tg.gain.value = amp * 0.3;
+      trem.connect(tg).connect(g.gain);
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.4;
+      o2.connect(g2).connect(lp);
+      o.connect(lp).connect(g).connect(out);
+      o.start(now);
+      o.stop(now + dur + 0.05);
+      o2.start(now);
+      o2.stop(now + dur + 0.05);
+      trem.start(now);
+      trem.stop(now + dur + 0.05);
+    }
+  }
+
+  // A frog-sized body taking the pond: a soft knuckle of noise closing over,
+  // with the little rising blip a trapped bubble makes. Much smaller and
+  // rounder than splash(), and positional where splash() is not.
+  plop(x, z, size = 0.5) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 30) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = (0.05 + size * 0.09) / (1 + dist * 0.25);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const s = ctx.createBufferSource();
+    s.buffer = this.noiseBuf;
+    s.playbackRate.value = 0.9 + Math.random() * 0.3;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1050, now);
+    bp.frequency.exponentialRampToValueAtTime(340, now + 0.12);
+    bp.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(amp, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    s.connect(bp).connect(g).connect(out);
+    s.start(now, Math.random() * 3, 0.2);
+    // the bubble: a sine whose pitch rises as it collapses
+    const f0 = 520 - size * 180;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f0, now + 0.02);
+    o.frequency.exponentialRampToValueAtTime(f0 * 1.7, now + 0.07);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, now + 0.02);
+    og.gain.exponentialRampToValueAtTime(amp * 0.7, now + 0.028);
+    og.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    o.connect(og).connect(out);
+    o.start(now + 0.02);
+    o.stop(now + 0.13);
+  }
+
   // A parrot's squawk out of the canopy: one to three rasping syllables,
   // each a tone tearing downward with a hard tremolo buzzing through it (the
   // rasp is what makes a macaw a macaw) over a breathy attack. Positional,

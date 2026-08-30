@@ -7,12 +7,14 @@
 // rideable and clear of her trunk, wreck on sand, crabs and palms on beaches,
 // hermits dry on the drift line, forest off the path, the coconut crab in
 // real shade with nuts to hand, the parrots up in a tight stand of crowns,
-// the gecko on a dry boulder). Zero fails = a healthy island.
+// the gecko on a dry boulder, the frogs keeping to their pond). Zero fails
+// = a healthy island.
 
 import * as THREE from 'three';
 import {
   islandHeight, islandNormal, shoreRadius, summitPos, trailInfo, coastInfo,
-  isSandyShore, biomeAt, lagoonInfo, lagoonFreeboard, shoreRange, trailQuery,
+  isSandyShore, biomeAt, lagoonInfo, lagoonFreeboard, lagoonDepth, shoreRange,
+  trailQuery,
 } from '../world/island.js';
 import { SWIM_MAX } from '../player.js';
 import { uniforms } from '../core/env.js';
@@ -264,6 +266,23 @@ export function makeAudit(deps) {
       if (gd > gk.rock.size * 2.2) fails.push('gecko off its boulder');
       if (gp.y < uniforms.uTide.value + 0.2) fails.push('gecko basking under water');
     } else fails.push('no boulder for the gecko');
+    // frogs: a pond keeps a chorus — tree frogs clamped above the water,
+    // crab-eaters on the margin (or under it, mid-dive), bullfrogs on dry
+    // litter within earshot. An island with no pond rightly has none.
+    const fr = world.frogs;
+    notes.frogs = fr.frogs.length;
+    if (L && !fr.frogs.length) fails.push('a pond with no frogs');
+    for (const f of fr.frogs) {
+      const fd = Math.hypot(f.pos.x - f.pond.x, f.pos.z - f.pond.z);
+      if (f.species === 'chubby') {
+        if (fd > f.pond.rOuter * 2.4 + 4) { fails.push('bullfrog out of earshot of its pond'); break; }
+        if (lagoonDepth(f.pos.x, f.pos.z) > 0.02) { fails.push('bullfrog sitting in the pond'); break; }
+      } else if (fd > f.pond.rOuter + 6) { fails.push('frog strayed from its pond'); break; }
+      if (f.species === 'whitelip' && f.pos.y < f.pond.level + 0.05) {
+        fails.push('tree frog clinging under water');
+        break;
+      }
+    }
     // hermits live on the wrack line: sand, dry, and never so far up the
     // beach that they have left it (they carry a house, they cannot outrun
     // a wave, so the band is pinned above the local run-up)
