@@ -39,6 +39,11 @@ const CALL_HUSH = 3.4; // frogs this close to the player do not sing
 const SPOOK = 2.3;     // a crab-eater bolts for the water inside this
 const LOOM = 1.9;      // a bullfrog puffs up inside this
 const CALL_DUR = { whitelip: 0.55, crabeater: 0.5, chubby: 0.85 };
+// one swim stroke: gather the legs, kick, then a long glide. The stroke
+// clock drives the pose AND the speed, so the frog surges on the kick and
+// bleeds way through the glide the way a real one does.
+const KICK_FOLD = 0.30; // s spent drawing the legs up
+const KICK_END = 0.45;  // the thrust ends here; the rest of the cycle glides
 
 const _v1 = new THREE.Vector3();
 const _P = new THREE.Vector3(), _T = new THREE.Vector3(), _R = new THREE.Vector3(),
@@ -159,7 +164,7 @@ export function buildFrogs(player, audio) {
       state: 'sit', timer: 1 + rand() * 4,
       ext: 0, squash: 0, puff: 0, emerge: 0,
       hopA: new THREE.Vector3(), hopB: { x: 0, z: 0, h: 0 }, hopK: 0, hopT: 0.42,
-      fleeHops: 0, underT: 0, exit: null,
+      fleeHops: 0, underT: 0, exit: null, kickPh: 0,
       calling: 0, callDur: CALL_DUR[species], callT: 2 + rand() * 6,
       duty: rand(), ph: rand() * Math.PI * 2,
       blinkT: 2 + rand() * 8, blink: 0,
@@ -240,6 +245,18 @@ export function buildFrogs(player, audio) {
         if (Math.hypot(x - f.home.x, z - f.home.z) > 4.5) continue;
       }
       return { x, z, h, a };
+    }
+    return null;
+  }
+
+  // the first spot along a flee bearing deep enough to take a plunge —
+  // hopSpot() can never land one (its freeboard floor is the waterline), so
+  // without this a "dive" was only ever the blind fallback getting lucky
+  function diveSpot(f, ang) {
+    for (let s = 0.45; s <= 1.25; s += 0.1) {
+      const x = f.p.x + Math.sin(ang) * s, z = f.p.z + Math.cos(ang) * s;
+      const h = islandHeight(x, z);
+      if (f.pond.level - h > 0.12) return { x, z, h };
     }
     return null;
   }
@@ -381,9 +398,9 @@ export function buildFrogs(player, audio) {
           if (pd < SPOOK) {
             // bolt for the water, chaining hops until it is deep enough
             const toWater = Math.atan2(f.pond.x - f.p.x, f.pond.z - f.p.z);
-            const tgt = hopSpot(f, toWater, 0.5, 1.0)
+            const tgt = diveSpot(f, toWater) || hopSpot(f, toWater, 0.5, 1.0)
               || { x: f.p.x + Math.sin(toWater) * 0.8, z: f.p.z + Math.cos(toWater) * 0.8, h: 0 };
-            tgt.h = islandHeight(tgt.x, tgt.z);
+            if (!tgt.h) tgt.h = islandHeight(tgt.x, tgt.z);
             f.fleeHops = 3;
             startHop(f, tgt, true);
           } else if (f.timer <= 0) {
@@ -418,7 +435,7 @@ export function buildFrogs(player, audio) {
               f.fleeHops = 0;
             } else if (f.fleeHops > 0 && pd < SPOOK + 1.2 && --f.fleeHops > 0) {
               const toWater = Math.atan2(f.pond.x - f.p.x, f.pond.z - f.p.z);
-              const tgt = hopSpot(f, toWater, 0.5, 1.0);
+              const tgt = diveSpot(f, toWater) || hopSpot(f, toWater, 0.5, 1.0);
               if (tgt) { startHop(f, tgt, true); } else { f.state = 'sit'; f.timer = 1; }
             } else {
               f.state = 'sit';
@@ -443,44 +460,115 @@ export function buildFrogs(player, audio) {
             f.exit = null;
           }
         } else if (f.state === 'under') {
-          // a dark shape gliding under the murk toward wherever it will
-          // surface; the pond is barely a metre deep, so it hugs the bed
+          // a dark shape kicking and gliding under the murk. The route runs
+          // through open water first and only then turns out to the bank:
+          // the reed belt grows at rW 0.76-1.18, and a chord that hugs it
+          // clips stem after stem, while a radial crossing is one body long.
           f.underT -= dt;
           if (!f.exit) {
+            // the dry band between waterline and berm is a THIN ring, and the
+            // player can stand over half of it: try hard for a distant bank,
+            // then settle for a nearer one before giving up on land at all
             let ex = null;
-            for (let i = 0; i < 12 && !ex; i++) {
+            for (let i = 0; i < 24 && !ex; i++) {
               const a = rnd() * Math.PI * 2;
-              const rr = f.pond.rW * (0.85 + rnd() * 0.45);
+              const rr = f.pond.rW * (0.9 + rnd() * 0.55);
               const x = f.pond.x + Math.sin(a) * rr, z = f.pond.z + Math.cos(a) * rr;
               const h = islandHeight(x, z);
               const fb = h - f.pond.level;
-              if (fb > 0.02 && fb < 0.3 && Math.hypot(x - px, z - pz) > 5) ex = { x, z, h };
+              if (fb > 0.02 && fb < 0.45 && Math.hypot(x - px, z - pz) > (i < 12 ? 5 : 2.5)) {
+                ex = { x, z, h, land: true };
+              }
             }
-            f.exit = ex || { x: f.pond.x, z: f.pond.z, h: islandHeight(f.pond.x, f.pond.z) };
+            // no bank: it will surface mid-pond and float it out instead —
+            // the old center fallback POPPED it onto the bed, a frog sitting
+            // under eighty centimetres of water
+            f.exit = ex
+              || { x: f.pond.x, z: f.pond.z, h: islandHeight(f.pond.x, f.pond.z), land: false };
+            // walk in off the bank until the water can hold a swimming frog:
+            // that is where it surfaces. Gliding all the way to the LAND
+            // point drove it through the rising bed like a mole.
+            const cx = f.pond.x - f.exit.x, cz = f.pond.z - f.exit.z;
+            const cl = Math.hypot(cx, cz) || 1;
+            let sx = f.exit.x, sz = f.exit.z;
+            for (let s = 0.12; s < 3.4; s += 0.12) {
+              sx = f.exit.x + (cx / cl) * s;
+              sz = f.exit.z + (cz / cl) * s;
+              if (f.pond.level - islandHeight(sx, sz) > 0.07) break;
+            }
+            f.exitSwim = { x: sx, z: sz };
+            const wr = f.pond.rW * 0.6;
+            f.way = Math.hypot(sx - f.pond.x, sz - f.pond.z) > wr
+              ? {
+                x: f.pond.x + ((sx - f.pond.x) / Math.hypot(sx - f.pond.x, sz - f.pond.z)) * wr,
+                z: f.pond.z + ((sz - f.pond.z) / Math.hypot(sx - f.pond.x, sz - f.pond.z)) * wr,
+              }
+              : null;
+            f.kickPh = KICK_FOLD; // it hit the water mid-stroke: kick NOW
           }
-          const ex = f.exit;
-          const d = Math.hypot(ex.x - f.p.x, ex.z - f.p.z);
-          if (d > 0.05) {
-            const sp = Math.min(0.55 * dt / d, 1);
-            f.p.x += (ex.x - f.p.x) * sp;
-            f.p.z += (ex.z - f.p.z) * sp;
-            f.yaw = Math.atan2(ex.x - f.p.x, ex.z - f.p.z);
+          const tgt = f.way || f.exitSwim;
+          const ddx = tgt.x - f.p.x, ddz = tgt.z - f.p.z;
+          const d = Math.hypot(ddx, ddz);
+          if (f.way && d < 0.3) f.way = null;
+          // 0.32 clears the turn radius at full glide (spd/turn rate ≈ 0.31),
+          // so an off-axis approach lands instead of orbiting the spot
+          const arrived = !f.way && d <= 0.32;
+          if (arrived) {
+            // waiting out the scare settled on the bed, legs gathered
+            f.ext += (0.25 - f.ext) * Math.min(dt * 3, 1);
+          } else {
+            // the stroke clock: gather, kick, glide — legs and speed together
+            const T = 1.05 + f.duty * 0.5;
+            f.kickPh = (f.kickPh + dt) % T;
+            const u = f.kickPh;
+            let spd;
+            if (u < KICK_FOLD) {
+              const k = u / KICK_FOLD;
+              f.ext = 0.95 - 0.8 * k;
+              spd = 0.14;
+            } else if (u < KICK_END) {
+              const k = (u - KICK_FOLD) / (KICK_END - KICK_FOLD);
+              f.ext = 0.15 + 0.85 * k;
+              spd = 0.25 + 1.15 * k;
+            } else {
+              const k = (u - KICK_END) / (T - KICK_END);
+              f.ext = 0.95;
+              spd = 0.16 + 1.24 * (1 - k) * (1 - k);
+            }
+            // it swims where its nose points, and the nose comes round on a
+            // damp, so the turn out of the dive is an arc rather than a snap
+            f.yaw += shortWay(f.yaw, Math.atan2(ddx, ddz)) * Math.min(dt * 4.5, 1);
+            const step = Math.min(spd * dt, d);
+            f.p.x += Math.sin(f.yaw) * step;
+            f.p.z += Math.cos(f.yaw) * step;
           }
+          // hug the bed without ever sinking through it; over a shallow hump
+          // the back may crest the sheet for a beat, as a real frog's does
           const bed = islandHeight(f.p.x, f.p.z);
-          f.p.y = Math.min(bed + 0.012, f.pond.level - 0.02);
+          f.p.y = Math.max(Math.min(bed + 0.012, f.pond.level - 0.03), bed + 0.004);
           placeGround(f);
-          poseHind(f.parts, 0.85);
-          poseArms(f.parts, 0.7);
-          if (f.underT <= 0 && d <= 0.6) {
-            // pop out on the far margin
-            f.p.set(ex.x, ex.h, ex.z);
-            f.h = ex.h;
-            f.home = { x: ex.x, z: ex.z };
-            f.state = 'sit';
-            f.timer = 2 + rnd() * 5;
-            f.yaw = Math.atan2(f.pond.x - ex.x, f.pond.z - ex.z) + Math.PI; // facing away from open water
-            audio.plop(f.p.x, f.p.z, 0.22);
-            placeGround(f);
+          poseHind(f.parts, f.ext);
+          poseArms(f.parts, 0.35 + 0.35 * f.ext);
+          f.parts.bodyG.rotation.x += (0.06 - f.parts.bodyG.rotation.x) * Math.min(dt * 5, 1);
+          if (arrived && f.underT <= 0) {
+            if (f.exit.land) {
+              // pop out on the bank it was making for
+              const ex = f.exit;
+              f.p.set(ex.x, ex.h, ex.z);
+              f.h = ex.h;
+              f.home = { x: ex.x, z: ex.z };
+              f.state = 'sit';
+              f.timer = 2 + rnd() * 5;
+              f.yaw = Math.atan2(f.pond.x - ex.x, f.pond.z - ex.z) + Math.PI; // facing away from open water
+              audio.plop(f.p.x, f.p.z, 0.22);
+              placeGround(f);
+            } else {
+              // up for air where it stands, eyes out, riding the sheet
+              f.state = 'float';
+              f.anchor = { x: f.p.x, z: f.p.z };
+              f.p.y = f.pond.level - 0.002;
+              audio.plop(f.p.x, f.p.z, 0.2);
+            }
           }
         }
         if (f.state !== 'float' && f.state !== 'under') {
