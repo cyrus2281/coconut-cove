@@ -30,6 +30,7 @@ import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/do
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
 import { buildOlmMesh } from '../creatures/olm.js';
+import { buildOctopusMesh, buildInkCloud } from '../creatures/octopus.js';
 import { buildCricketMesh } from '../creatures/cricket.js';
 import { silversideAsset } from '../creatures/shorefish.js';
 import { flyingFishAsset, flightAttribute } from '../creatures/flyingfish.js';
@@ -892,6 +893,89 @@ export const CREATURES = [
         anims: [{ id: 'lurk', label: 'lurk' }],
         state,
         tick(t) { eel.update(t); },
+      };
+    },
+  },
+  {
+    id: 'octopus', label: 'reef octopus', section: 'reef', env: 'water',
+    build(rand) {
+      const root = new THREE.Group();
+      const rig = buildOctopusMesh();
+      rig.group.position.y = 0.02;
+      root.add(rig.group);
+      // a den's worth of stones behind it, so the tucked pose has its crevice
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x5b544a, roughness: 0.95 });
+      for (const [ox, oz, s] of [[-0.3, 0.3, 0.26], [-0.34, -0.26, 0.22], [-0.5, 0.02, 0.3]]) {
+        const r = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), rockMat);
+        r.position.set(ox + rand() * 0.06, s * 0.55, oz + rand() * 0.06);
+        r.scale.y = 0.7;
+        r.rotation.y = rand() * Math.PI * 2;
+        root.add(r);
+      }
+      const ink = buildInkCloud();
+      root.add(ink.group);
+      const state = { anim: 'creep' };
+      const TONE = { boulder: 0x8f8078, sand: 0xd1b184 };
+      let mode = '', inkT = 0, dart = 0;
+      return {
+        object: root,
+        anims: [
+          { id: 'den', label: 'denned' },
+          { id: 'creep', label: 'creep' },
+          { id: 'match', label: 'match the rock' },
+          { id: 'jet', label: 'jet' },
+          { id: 'ink', label: 'ink and slip away' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== mode) {
+            mode = state.anim;
+            rig.posture(mode === 'ink' ? 'jet' : mode);
+            if (mode === 'match') rig.setMatch(1, TONE.boulder, 0.9);
+            else if (mode === 'den') rig.setMatch(0.45, TONE.boulder, 0.9);
+            else rig.setMatch(0);
+            dart = 0;
+            inkT = 1.2;
+          }
+          const g = rig.group;
+          if (mode === 'creep') {
+            // a slow lap of the bench, arms leading the way they do on sand
+            const w = 0.55;
+            g.rotation.y = -(t * w) % (Math.PI * 2);
+            g.position.x = Math.cos(t * w) * 0.4;
+            g.position.z = -Math.sin(t * w) * 0.4;
+          } else if (mode === 'jet') {
+            // the trailing pose on a turntable: each mantle squeeze surges it
+            // along -x and the coast eases it back, one smooth pulse
+            const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 1.1), 1.6);
+            g.position.x += (-0.5 * pulse - g.position.x) * Math.min(dt * 2.2, 1);
+            g.position.z += (0 - g.position.z) * Math.min(dt * 2, 1);
+            g.rotation.y += ((Math.sin(t * 0.23) * 0.5) - g.rotation.y) * Math.min(dt, 1);
+            g.position.y = 0.3 + Math.sin(t * 0.9) * 0.05;
+          } else if (mode === 'ink') {
+            inkT -= dt;
+            if (inkT <= 0) {
+              ink.fire(g.position.x + 0.15, 0.35, g.position.z);
+              dart = 1;
+              inkT = 3.6;
+            }
+            dart *= Math.exp(-dt * 1.4);
+            g.rotation.y += (0 - g.rotation.y) * Math.min(dt * 3, 1);
+            g.position.x += ((dart > 0.12 ? -0.75 : 0) - g.position.x) * Math.min(dt * 5, 1);
+            g.position.y = 0.06 + dart * 0.22;
+            g.position.z += (0 - g.position.z) * Math.min(dt * 2, 1);
+          } else {
+            // den and match sit still; den tucks back into the stones
+            const hx = mode === 'den' ? -0.24 : 0;
+            g.position.x += (hx - g.position.x) * Math.min(dt * 1.5, 1);
+            g.position.z += (0 - g.position.z) * Math.min(dt * 1.5, 1);
+            g.position.y += (0.02 - g.position.y) * Math.min(dt * 2, 1);
+            g.rotation.y += (0 - g.rotation.y) * Math.min(dt * 2, 1);
+          }
+          rig.update(t, dt);
+          ink.update(dt);
+        },
+        dispose: [ink.texture],
       };
     },
   },
