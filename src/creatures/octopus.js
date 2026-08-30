@@ -424,40 +424,46 @@ function parkUV(geo, rect, u, v) {
 // them, so every transition is a stream and never a switch. `fore` is +1 on
 // the leading arms and -1 on the trailing ones, which is how a crawl leads
 // with its arms without any arm being special-cased.
-// A grounded arm keeps its coil energy in `side` — a flat spiral laid on the
-// sand, which is how a real octopus parks an arm — and curls its TIP upward
-// (negative curlTip): a strong downward coil just presses into the floor
-// clamp and irons the tip into a straight rod sliding along the bottom.
+// A grounded arm at rest lays its last third in a flat spiral ON the sand —
+// that is `sideTip`, the tip-weighted lateral coil, and it is what a parked
+// octopus arm actually does. Vertical coil energy is poison here: curled
+// down it presses into the floor clamp and irons into a straight rod, and
+// curled up on every arm at once it reads as a candelabra, so only a crawl's
+// leading arms lift their tips, feeling the water ahead.
 const POSTURES = {
   den: {
     arm: (a, fore) => (FRONT.includes(a)
-      ? { lift: 0.1, curl: 0.5, curlTip: -0.5, side: 0, reach: 0.66, waveAmp: 0.05 }
-      : { lift: 0.24, curl: 0.6, curlTip: -0.25, side: a % 2 ? 2.6 : -2.6, reach: 0.78, waveAmp: 0.02 }),
+      ? { lift: 0.1, curl: 0.42, curlTip: -0.35, side: 0, sideTip: a % 2 ? 0.7 : -0.7, reach: 0.62, waveAmp: 0.05 }
+      : { lift: 0.2, curl: 0.5, curlTip: -0.08, side: a % 2 ? 0.5 : -0.5, sideTip: a % 2 ? 2.3 : -2.3, reach: 0.72, waveAmp: 0.03 }),
     tilt: -0.1, gait: 0.4, agility: 2.0, breath: 0.55, siphon: 0, bundle: 0, grounded: 1,
   },
   creep: {
     arm: (a, fore) => ({
-      lift: 0.24 + 0.1 * fore, curl: 0.62 - 0.14 * fore, curlTip: -0.55,
-      side: 0, reach: 0.96 + 0.06 * fore, waveAmp: 0.34,
+      lift: 0.22 + 0.1 * fore, curl: 0.6 - 0.13 * fore,
+      curlTip: fore > 0 ? -0.5 : -0.12,
+      side: 0, sideTip: fore > 0 ? (a % 2 ? 0.35 : -0.35) : (a % 2 ? 1.1 : -1.1),
+      reach: 0.96 + 0.06 * fore, waveAmp: 0.34,
     }),
     tilt: -0.34, gait: 2.6, agility: 3.0, breath: 1.0, siphon: 0.15, bundle: 0, grounded: 1,
   },
   hunt: {
     arm: (a) => ({
-      lift: 0.16, curl: 0.85, curlTip: -0.5,
-      side: a % 2 ? 1.5 : -1.5, reach: 0.9, waveAmp: 0.07,
+      lift: 0.15, curl: 0.78, curlTip: -0.15,
+      side: a % 2 ? 0.4 : -0.4, sideTip: a % 2 ? 1.9 : -1.9,
+      reach: 0.9, waveAmp: 0.07,
     }),
     tilt: -0.42, gait: 0.8, agility: 2.6, breath: 1.1, siphon: 0.1, bundle: 0, grounded: 1,
   },
   match: {
     arm: (a) => ({
-      lift: 0.04, curl: 0.5, curlTip: -0.3,
-      side: a % 2 ? 0.55 : -0.55, reach: 1.0, waveAmp: 0.012,
+      lift: 0.04, curl: 0.48, curlTip: -0.08,
+      side: a % 2 ? 0.3 : -0.3, sideTip: a % 2 ? 1.6 : -1.6,
+      reach: 1.0, waveAmp: 0.012,
     }),
     tilt: -0.06, gait: 0.25, agility: 3.2, breath: 0.35, siphon: 0, bundle: 0, grounded: 1,
   },
   jet: {
-    arm: () => ({ lift: 0.02, curl: 0.1, curlTip: 0.3, side: 0, reach: 1.04, waveAmp: 0.1 }),
+    arm: () => ({ lift: 0.02, curl: 0.1, curlTip: 0.3, side: 0, sideTip: 0, reach: 1.04, waveAmp: 0.1 }),
     tilt: -0.02, gait: 5.0, agility: 7.0, breath: 0.2, siphon: 1, bundle: 1, grounded: 0,
   },
 };
@@ -676,8 +682,8 @@ export function buildOctopusMesh() {
   // per-arm live parameters and their targets; POSTURES writes targets only
   const arms = [], targets = [];
   for (let a = 0; a < 8; a++) {
-    arms.push({ lift: 0.18, curl: 0.75, curlTip: 0.9, side: 0, reach: 1, waveAmp: 0 });
-    targets.push({ lift: 0.18, curl: 0.75, curlTip: 0.9, side: 0, reach: 1, waveAmp: 0 });
+    arms.push({ lift: 0.18, curl: 0.75, curlTip: 0.9, side: 0, sideTip: 0, reach: 1, waveAmp: 0 });
+    targets.push({ lift: 0.18, curl: 0.75, curlTip: 0.9, side: 0, sideTip: 0, reach: 1, waveAmp: 0 });
   }
   const glob = { tilt: -0.25, gait: 0.5, agility: 2.5, breath: 0.8, siphon: 0, bundle: 0, grounded: 1 };
   const globT = { ...glob };
@@ -731,7 +737,7 @@ export function buildOctopusMesh() {
       const we = Math.min(s * 2.4, 1) * A.waveAmp;
       const th = A.lift - A.curl * s - A.curlTip * 2.2 * s * s * s
         + Math.sin(rig.gaitPh - s * 6.8 + PHO[a]) * we;
-      const phl = azEff + A.side * s
+      const phl = azEff + A.side * s + A.sideTip * 2.2 * s * s * s
         + Math.cos(rig.gaitPh * 0.83 - s * 4.6 + PHO[a] * 1.31) * we * 0.55;
       const ct = Math.cos(th);
       _P[i].set(
@@ -828,7 +834,7 @@ export function buildOctopusMesh() {
   // ---- the rest pose bakes the normal frames, once ----
   {
     for (let a = 0; a < 8; a++) {
-      evalArm(a, { lift: 0.18, curl: 0.75, curlTip: 0.9, side: 0, reach: 1, waveAmp: 0 }, true);
+      evalArm(a, { lift: 0.18, curl: 0.75, curlTip: 0.9, side: 0, sideTip: 0, reach: 1, waveAmp: 0 }, true);
       writeArm(a, false);
     }
     const probe = new THREE.BufferGeometry();
@@ -884,6 +890,7 @@ export function buildOctopusMesh() {
       pa.reach = 1.02 + 0.06 * Math.sin(pp * 0.9);
       pa.waveAmp = 0.18;
       pa.side = 0.35 * Math.sin(pp * 0.53);
+      pa.sideTip = 0.4 * Math.sin(pp * 0.91);
     }
     // denned, the two showing tips keep stirring: the tell you came to find
     if (rig.mode === 'den') {
@@ -897,6 +904,7 @@ export function buildOctopusMesh() {
       A.curl += (T2.curl - A.curl) * ease;
       A.curlTip += (T2.curlTip - A.curlTip) * ease;
       A.side += (T2.side - A.side) * ease;
+      A.sideTip += (T2.sideTip - A.sideTip) * ease;
       A.reach += (T2.reach - A.reach) * ease;
       A.waveAmp += (T2.waveAmp - A.waveAmp) * ease;
     }

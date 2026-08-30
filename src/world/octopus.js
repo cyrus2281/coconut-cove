@@ -170,6 +170,7 @@ export function buildOctopus(player, reef) {
   let yaw = -heading;
   let yawT = yaw;
   let dwell = 0, probeT = 0, relT = 0, nerveT = 0;
+  let forayT = 10 + Math.random() * 12; // the first daytime walkabout comes soon
   let hideT = 0, inkCool = 0, jetT = 0;
   let vx = 0, vz = 0, spd = 0;
   let target = null; // creep: { x, z, y, after }
@@ -333,6 +334,12 @@ export function buildOctopus(player, reef) {
       if (hideT <= 0 && pd < 6 && facing) enterMatch();
       else if (pd < 1.6) tryJet();
       else if (night() && hideT <= 0) goCreep(nextStationTgt());
+      else if (hideT <= 0 && (forayT -= step) <= 0) {
+        // a denned octopus is not glued in: every half minute or so it walks
+        // out to a rock, picks it over briefly, and ambles home — the den is
+        // a base, and an animal that never leaves it reads as furniture
+        goCreep(nextStationTgt());
+      }
     } else if (st === 'creep') {
       const tx = target.x - X, tz = target.z - Z;
       const d = Math.hypot(tx, tz);
@@ -341,20 +348,22 @@ export function buildOctopus(player, reef) {
         if (st === 'hunt') {
           rig.posture('hunt');
           rig.setMatch(0);
-          dwell = 20 + Math.random() * 25;
+          // a night station is worked over properly; a daytime foray is a
+          // quick pick-over before the amble home
+          dwell = night() ? 20 + Math.random() * 25 : 7 + Math.random() * 8;
           probeT = 0;
         } else {
           rig.posture('den');
           rig.setMatch(0.45, TONES.boulder.c, TONES.boulder.rough);
+          forayT = 25 + Math.random() * 45;
         }
       } else {
         yawT = Math.atan2(-tz, tx);
-        const sp = 0.3 * size;
+        const sp = 0.38 * size;
         X += Math.cos(yaw) * sp * step;
         Z += -Math.sin(yaw) * sp * step;
         const wantY = target.y !== null && d < 1.2 ? target.y : groundAt(X, Z);
         Y += (wantY - Y) * Math.min(step * 3, 1);
-        if (!night() && target.after === 'hunt') target = homeTgt();
       }
       if (pd < 6 && facing) enterMatch();
       else if (pd < 1.6) tryJet();
@@ -374,8 +383,7 @@ export function buildOctopus(player, reef) {
       dwell -= step;
       if (pd < 6 && facing) enterMatch();
       else if (pd < 1.6) tryJet();
-      else if (!night()) goCreep(homeTgt());
-      else if (dwell <= 0) goCreep(nextStationTgt());
+      else if (dwell <= 0) goCreep(night() ? nextStationTgt() : homeTgt());
     } else if (st === 'match') {
       // frozen mid-substrate; it holds while you close, and only lets go
       // once you have been gone a while. A jet hands over here mid-water, so
