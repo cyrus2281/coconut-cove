@@ -332,6 +332,15 @@ Everything is generated at startup from seeded noise — geometry, textures
   blowhole chuff carrying in from the lane. Now and then the pod cuts the
   corner to meet the sloop, rides the pressure wave off her bow for half a
   lap and peels away. The whole pod is one draw call.
+- **A whale shark, rarely** — once or twice a lunar month, on the island's
+  own seeded calendar, nine metres of whale shark rise out of the haze and
+  cruise the drop-off past the reef for a few minutes at six to twelve
+  metres: checkerboard rows of pale spots and bars over blue-grey, three
+  ridges down each flank, the letterbox mouth slowly working as it filters.
+  Then it carries on out past the swim limit and is gone. It ignores you
+  completely — every other animal in the cove reacts to you somehow, and
+  holding course while you swim beside it is the whole point
+  (`__beach.whaleshark()` summons one now).
 - **Flying fish** — sprint (`Shift`, or the stick at the rim) along the surface over deep water and a
   handful of them erupt ahead of you: a leap out of the swell, wing-fins
   snapping open, a flat glide of 10-20 m about a metre over the water, the odd
@@ -422,7 +431,8 @@ where they live rather than by when they were written:
   **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
   **The reef**: all eight reef fish, the moray in its den, the spiny lobster
   and a sea cucumber (feeding, resting, or packing itself up). **Open water**:
-  the shark, the dolphin, the green turtle and the flying fish (wings stowed /
+  the shark, the whale shark (cruise / filter feed / dive away), the dolphin,
+  the green turtle and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
 - **Flora** — **palms** (a coconut palm, a single frond green or dead),
@@ -544,6 +554,8 @@ __beach.turtle.hatch()          // bring the clutch up now (digs a nest if she h
 __beach.hatchlings.report()     // every nest on the island, and the live boil
 __beach.dolphins.visit()        // summon the dolphin pod ('escort' sends it after the sloop)
 __beach.podview()               // stand on the beach the pod is working, looking out
+__beach.whaleshark()            // summon the rare whale shark up the drop-off (.state() reads its calendar)
+__beach.whalesharkview()        // hang in the water ahead of its track (summons one if the lane is empty)
 __beach.hermit.find()           // stand over a hermit crab on the drift line
 __beach.hermit.swap()           // wash a roomier shell up beside the nearest one
 __beach.hermit.list()           // where they are, what they are doing, shell size

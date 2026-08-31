@@ -29,6 +29,7 @@ import { buildEel } from '../creatures/eel.js';
 import { buildLobster } from '../creatures/lobster.js';
 import { buildSeaCucumber, cucumberAssets, CUCUMBER_VARIANTS } from '../creatures/seacucumber.js';
 import { buildShark } from '../creatures/shark.js';
+import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
@@ -1274,6 +1275,43 @@ export const CREATURES = [
           swimmer.rotation.y = 0.17 * Math.sin(t * 0.11) + 0.05 * Math.sin(t * 0.29);
           swimmer.rotation.z = -0.075 * Math.sin(t * 0.11 + 0.6);
           swimmer.rotation.x = 0.035 * Math.sin(t * 0.19);
+        },
+      };
+    },
+  },
+  {
+    id: 'whaleshark', label: 'whale shark', section: 'openwater', env: 'water',
+    // the hide, the fin sheet and the five materials are session-shared; the
+    // hull, gullet, fins and eyes rebuild per view, so the viewer may drop them
+    shared: true,
+    build() {
+      const rig = buildWhaleSharkMesh();
+      const swimmer = new THREE.Group(); // the slow drift the circuit gives it
+      swimmer.add(rig.group);
+      const state = { anim: 'cruise', beat: 0, gape: 0.2, pitch: 0 };
+      return {
+        object: swimmer,
+        anims: [
+          { id: 'cruise', label: 'cruise' },
+          { id: 'feed', label: 'filter feed' },
+          { id: 'dive', label: 'dive away' },
+        ],
+        state,
+        tick(t, dt) {
+          // whale-shark cadence: about a quarter of the blacktip's beat, the
+          // head near still and the whole sweep growing down the body
+          state.beat += dt * (state.anim === 'dive' ? 0.21 : 0.16);
+          const gapeT = state.anim === 'feed' ? 0.5 + 0.42 * Math.sin(t * 0.55)
+            : state.anim === 'dive' ? 0.04 : 0.14 + 0.08 * Math.sin(t * 0.3);
+          state.gape += (gapeT - state.gape) * Math.min(dt * 1.4, 1);
+          rig.update(state.beat, state.anim === 'dive' ? 1.25 : 1, state.gape);
+          // leaving, it noses down toward the deep the way the circuit does
+          const pitchT = state.anim === 'dive' ? -0.24 : 0;
+          state.pitch += (pitchT - state.pitch) * Math.min(dt * 1.2, 1);
+          swimmer.position.y = 2.9 + 0.2 * Math.sin(t * 0.12);
+          swimmer.rotation.y = 0.12 * Math.sin(t * 0.06);
+          swimmer.rotation.z = state.pitch + 0.02 * Math.sin(t * 0.17);
+          swimmer.rotation.x = 0.03 * Math.sin(t * 0.09);
         },
       };
     },

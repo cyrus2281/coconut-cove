@@ -46,6 +46,7 @@ import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
 import { buildFlyingFish } from './world/flyingfish.js';
 import { buildDolphins } from './world/dolphins.js';
+import { buildWhaleShark } from './world/whaleshark.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
 import { buildWeather } from './world/weather.js';
@@ -228,6 +229,10 @@ function worldPhases(w) {
       // the pod works the deep water past the reef, on the sun's own bearing
       w.dolphins = buildDolphins(player, sky, audio);
       scene.add(w.dolphins.group);
+      // and the whale shark cruises the drop-off past all of it, once or
+      // twice a lunation, on its own seeded calendar and its own stream
+      w.whaleshark = buildWhaleShark(player, sky);
+      scene.add(w.whaleshark.group);
     } },
     { label: 'waking the birds', weight: 0.03, run() {
       w.birds = buildBirds(player, audio);
@@ -407,6 +412,7 @@ function disposeWorld() {
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group,
     world.lobsters.group, world.cucumbers.group, world.dolphins.group,
+    world.whaleshark.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -916,6 +922,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.horizon.update(t);
   boat.update(t);
   world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
+  world.whaleshark.update(t, dt); // after the sky too: its calendar reads the day clock
   world.fish.update(t, dt);
   world.flyingfish.update(t, dt);
   world.turtles.update(t, dt);
@@ -1039,6 +1046,12 @@ window.__beach = {
   get lobsters() { return world.lobsters; },
   get seacucumbers() { return world.cucumbers; },
   get dolphins() { return world.dolphins; },
+  // summon the rare whale shark onto the drop-off lane right now;
+  // .state() reads its calendar without summoning, .dismiss() sends it home
+  whaleshark: Object.assign(() => world.whaleshark.visit(), {
+    state: () => world.whaleshark.state(),
+    dismiss: () => world.whaleshark.dismiss(),
+  }),
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
   get fireflies() { return world.fireflies; },
@@ -1249,6 +1262,29 @@ window.__beach = {
     const x = Math.cos(az) * r, z = Math.sin(az) * r;
     this.teleport(x, z, Math.atan2(-(c.x - x), -(c.z - z)), 0.02);
     return d.state();
+  },
+  // Hang in the water ahead of the whale shark's track, watching it come on
+  // (summons one first if the lane is empty). It will not react to you: hold
+  // still and nine metres of it slides past within arm's reach.
+  whalesharkview(dist = 16) {
+    const ws = world.whaleshark;
+    if (ws.center().mode === 'away') ws.visit();
+    const c = ws.center();
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const az = Math.atan2(c.z, c.x);
+    // stand off shoreward of the lane so the fence current never drags the
+    // view away mid-look, floated a little over its cruising depth
+    const r = Math.max(Math.hypot(c.x, c.z) - dist, shoreRadius(az) + 30);
+    const x = Math.cos(az) * r, z = Math.sin(az) * r;
+    const eye = Math.max(Math.min(c.y + 2.5, uniforms.uTide.value - 0.5),
+      islandHeight(x, z) + 0.6);
+    player.pos.set(x, eye, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - c.x, z - c.z);
+    player.pitch = Math.atan2(c.y - eye, Math.hypot(x - c.x, z - c.z));
+    return ws.state();
   },
   // Go and watch the turtle's night, whichever part of it is running: she
   // gets the camera while she is ashore (stood off far enough not to freeze
