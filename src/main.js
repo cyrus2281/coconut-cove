@@ -363,6 +363,9 @@ async function buildWorldAsync(onProgress) {
 function disposeDeep(obj) {
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
+    // instanced meshes hang their instanceMatrix/instanceColor GL buffers off
+    // the mesh, not the geometry — only the mesh's own dispose() frees them
+    if (o.isInstancedMesh) o.dispose();
     // skinned meshes grow a bone matrix texture on first render, hung off the
     // skeleton rather than the material — nothing below would ever find it
     if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
