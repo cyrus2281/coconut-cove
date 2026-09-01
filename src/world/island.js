@@ -1842,8 +1842,20 @@ export function terrainHeightRaw(x, z) {
   return drawnHeight(x, z, islandHeightRaw);
 }
 
-function drawnHeight(x, z, hf) {
-  const pitch = CHUNK / 32; // local: CHUNK is declared further down the file
+// The drawn SEABED: the same triangle surface, but on the pitch buildTerrain
+// actually laid down at this spot — fine 1.5m inshore, coarse 6m past the
+// 35m line (terrainHeight above hard-codes the fine grid; nothing ashore
+// needs more). On the drop-off the coarse triangles can bow a hand's width
+// off the analytic field, which is a whole sea urchin: hand-sized reef props
+// (urchins, sea stars, anemones, the clams' seats) sit on THIS, exactly the
+// way hatchlings sit on terrainHeight.
+export function seabedHeight(x, z) {
+  const fine = chunkClass(Math.floor(x / CHUNK) * CHUNK, Math.floor(z / CHUNK) * CHUNK).fine;
+  return drawnHeight(x, z, islandHeight, fine ? CHUNK / 32 : CHUNK / 8);
+}
+
+function drawnHeight(x, z, hf, pitch = CHUNK / 32) {
+  // CHUNK is declared further down the file; only called after module init
   const x0 = Math.floor(x / pitch) * pitch;
   const z0 = Math.floor(z / pitch) * pitch;
   const u = (x - x0) / pitch, v = (z - z0) / pitch;
@@ -2031,6 +2043,25 @@ export function* bakeMapsGen(size = 1024) {
 // frustum-cull individually — a mountain island can't be one giant mesh.
 const CHUNK = 48;
 
+// One chunk's grid class, from a coarse lattice of signed shore distances:
+// fine 1.5m cells inshore and on the cay's islet, coarse 6m out to sea.
+// Shared by buildTerrain and seabedHeight — the two MUST read the same
+// answer, or props seated on the drawn floor reproduce the wrong triangles.
+function chunkClass(x0, z0) {
+  let dMin = Infinity;
+  for (let j = 0; j <= 4; j++) {
+    for (let i = 0; i <= 4; i++) {
+      const x = x0 + (i / 4) * CHUNK, z = z0 + (j / 4) * CHUNK;
+      const d = Math.hypot(x, z) - shoreRadius(Math.atan2(z, x));
+      if (d < dMin) dMin = d;
+    }
+  }
+  // the cay is a walkable islet — keep it on the fine grid
+  const ccx = x0 + CHUNK / 2 - S.CAY_POS.x, ccz = z0 + CHUNK / 2 - S.CAY_POS.z;
+  const nearCay = Math.hypot(ccx, ccz) < 26 + CHUNK * 0.75;
+  return { dMin, fine: dMin < 35 || nearCay };
+}
+
 function chunkGeometry(x0, z0, segs, skirt) {
   const pitch = CHUNK / segs;
   const n = segs + 1;
@@ -2154,20 +2185,8 @@ export function buildTerrain(maps) {
   for (let cj = -half; cj < half; cj++) {
     for (let ci = -half; ci < half; ci++) {
       const x0 = ci * CHUNK, z0 = cj * CHUNK;
-      // classify from a coarse lattice of signed shore distances
-      let dMin = Infinity;
-      for (let j = 0; j <= 4; j++) {
-        for (let i = 0; i <= 4; i++) {
-          const x = x0 + (i / 4) * CHUNK, z = z0 + (j / 4) * CHUNK;
-          const d = Math.hypot(x, z) - shoreRadius(Math.atan2(z, x));
-          if (d < dMin) dMin = d;
-        }
-      }
+      const { dMin, fine } = chunkClass(x0, z0);
       if (dMin > 105) continue; // flat deep floor: the ocean covers it
-      // the cay is a walkable islet — keep it on the fine grid
-      const ccx = x0 + CHUNK / 2 - S.CAY_POS.x, ccz = z0 + CHUNK / 2 - S.CAY_POS.z;
-      const nearCay = Math.hypot(ccx, ccz) < 26 + CHUNK * 0.75;
-      const fine = dMin < 35 || nearCay;
 
       const geo = chunkGeometry(x0, z0, fine ? 32 : 8, !fine);
       const mesh = new THREE.Mesh(geo, mat);

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32, Simplex2 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
-import { islandHeight, shoreRadius, cayCenter } from './island.js';
+import { islandHeight, seabedHeight, shoreRadius, cayCenter } from './island.js';
 import { uwPatch } from './underwater.js';
 
 // ---------------------------------------------------------------- helpers
@@ -1411,16 +1411,23 @@ export function buildReef() {
     scatter(cl, 2 + Math.floor(rand() * 3), (x, y, z) =>
       put(kinds.sponge, x, y - 0.02, z, 0.7 + rand() * 0.8, undefined,
         SPONGE_TINTS[Math.floor(rand() * SPONGE_TINTS.length)]));
-    scatter(cl, 2 + Math.floor(rand() * 4), (x, y, z) =>
-      put(kinds.urchin, x, y + 0.01, z, 0.8 + rand() * 0.9));
+    // the hand-sized floor-sitters seat on the DRAWN triangles, not the
+    // analytic field: past the fine grid the coarse cells bow a hand's
+    // width over islandHeight, which is a whole urchin (seabedHeight in
+    // island.js). Big kinds shrug the misfit off; these vanish into it.
+    scatter(cl, 2 + Math.floor(rand() * 4), (x, y, z) => {
+      const s = 0.8 + rand() * 0.9;
+      put(kinds.urchin, x, seabedHeight(x, z) + 0.028 * s, z, s);
+    });
     scatter(cl, 1 + Math.floor(rand() * 2), (x, y, z) =>
-      put(kinds.star, x, y + 0.005, z, 0.8 + rand() * 0.7, undefined,
+      put(kinds.star, x, seabedHeight(x, z) + 0.006, z, 0.8 + rand() * 0.7, undefined,
         STAR_TINTS[Math.floor(rand() * STAR_TINTS.length)]));
     if (rand() < 0.8) {
       scatter(cl, 1 + (rand() < 0.4 ? 1 : 0), (x, y, z) => {
-        put(kinds.anemone, x, y - 0.01, z, 0.9 + rand() * 0.8, undefined,
+        const ys = seabedHeight(x, z);
+        put(kinds.anemone, x, ys - 0.005, z, 0.9 + rand() * 0.8, undefined,
           ANEM_TINTS[Math.floor(rand() * ANEM_TINTS.length)]);
-        anemones.push({ x, y: y + 0.12, z });
+        anemones.push({ x, y: ys + 0.12, z });
       });
     }
     // the floral fill: rosettes on the skirts, whip sprays between them,
@@ -1462,7 +1469,10 @@ export function buildReef() {
       const s = 0.6 + rand() * 0.6;
       put(kinds.whip, x, h - 0.01, z, s, Math.min(s, Math.max((-h - 0.5) / 1.25, 0.35)),
         WHIP_TINTS[Math.floor(rand() * WHIP_TINTS.length)]);
-    } else put(kinds.urchin, x, h + 0.01, z, 0.8 + rand() * 0.6);
+    } else {
+      const s = 0.8 + rand() * 0.6;
+      put(kinds.urchin, x, seabedHeight(x, z) + 0.028 * s, z, s);
+    }
   }
 
   // seagrass meadows in the sandy shallows
@@ -1575,15 +1585,20 @@ export function buildReef() {
       put(kinds.stagB, x, y - 0.02, z, 0.9 + randD() * 1.0, undefined, null, 0.06, randD), 0.8);
     scatterD(3, (x, y, z) =>
       put(kinds.table, x, y - 0.02, z, 1.0 + randD() * 1.2, undefined, null, 0.06, randD));
-    scatterD(8, (x, y, z) =>
-      put(kinds.urchin, x, y + 0.01, z, 0.9 + randD() * 0.9, undefined, null, 0.06, randD));
+    // floor-sitters seat on the drawn triangles (see the shallow gardens):
+    // down here EVERY cell is the coarse 6m grid, where the misfit peaks
+    scatterD(8, (x, y, z) => {
+      const s = 0.9 + randD() * 0.9;
+      put(kinds.urchin, x, seabedHeight(x, z) + 0.028 * s, z, s, undefined, null, 0.06, randD);
+    });
     scatterD(5, (x, y, z) =>
-      put(kinds.star, x, y + 0.005, z, 0.9 + randD() * 0.7,
+      put(kinds.star, x, seabedHeight(x, z) + 0.006, z, 0.9 + randD() * 0.7,
         undefined, pick(STAR_TINTS), 0.06, randD));
     scatterD(6, (x, y, z) => {
-      put(kinds.anemone, x, y - 0.01, z, 1.0 + randD() * 0.8, undefined,
+      const ys = seabedHeight(x, z);
+      put(kinds.anemone, x, ys - 0.005, z, 1.0 + randD() * 0.8, undefined,
         pick(ANEM_TINTS), 0.06, randD);
-      deepAnemones.push({ x, y: y + 0.12, z });
+      deepAnemones.push({ x, y: ys + 0.12, z });
     }, 0.85);
   }
 
@@ -1639,7 +1654,7 @@ export function buildReef() {
       const a = rand() * Math.PI * 2;
       const rr = Math.sqrt(rand()) * cl.r * 0.7;
       const x = cl.x + Math.cos(a) * rr, z = cl.z + Math.sin(a) * rr;
-      const y = islandHeight(x, z);
+      const y = seabedHeight(x, z); // seated on the drawn sand, like the urchins
       const s = 0.35 + rand() * 0.25;
       const { g, lid, mantle } = clamRig(s, assets);
       g.position.set(x, y - 0.03, z);
@@ -1653,7 +1668,7 @@ export function buildReef() {
       const a = randD() * Math.PI * 2;
       const rr = Math.sqrt(randD()) * deep.r * 0.6;
       const x = deep.x + Math.cos(a) * rr, z = deep.z + Math.sin(a) * rr;
-      const y = islandHeight(x, z);
+      const y = seabedHeight(x, z);
       const s = 0.5 + randD() * 0.25;
       const { g, lid, mantle } = clamRig(s, assets);
       g.position.set(x, y - 0.04, z);
