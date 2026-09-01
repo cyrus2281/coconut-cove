@@ -363,6 +363,9 @@ async function buildWorldAsync(onProgress) {
 function disposeDeep(obj) {
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
+    // instanced meshes hang their instanceMatrix/instanceColor GL buffers off
+    // the mesh, not the geometry — only the mesh's own dispose() frees them
+    if (o.isInstancedMesh) o.dispose();
     // skinned meshes grow a bone matrix texture on first render, hung off the
     // skeleton rather than the material — nothing below would ever find it
     if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
@@ -823,7 +826,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat) return; // holding a key is one press, not a stream of them
-  if (e.code === 'Tab') {
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter')
+    && !player.enabled && !overlay.classList.contains('hidden')) {
+    // the title screen's button, from the keyboard: Enter walks the beach.
+    // Only there: once you're in (or the overlay is back in its seeding
+    // dress, where `building` already ate the key) this can never re-fire.
+    enterWorld(touchIntent);
+  } else if (e.code === 'Tab') {
     openAtlas();
   } else if (e.code === 'KeyH') {
     openGuide();
