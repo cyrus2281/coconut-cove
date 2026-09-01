@@ -1701,6 +1701,36 @@ export function buildReef() {
     };
   }
 
+  // a second moray, half the time — denned well down the size order (the
+  // 6th-biggest garden or lower), past the clusters the octopuses claim
+  // (they take the 2nd through 5th), and never within two swims of the
+  // first den, so the pair never reads as one animal seen twice
+  let eelDen2 = null;
+  if (eelDen && rand() < 0.5) {
+    const sorted = [...clusters].sort((a, b) => b.r - a.r);
+    for (const cand of sorted.slice(5)) {
+      if (Math.hypot(cand.x - eelDen.x, cand.z - eelDen.z) < 40) continue;
+      const a = rand() * Math.PI * 2;
+      const x = cand.x + Math.cos(a) * cand.r * 0.5;
+      const z = cand.z + Math.sin(a) * cand.r * 0.5;
+      const y = islandHeight(x, z);
+      const den = new THREE.Mesh(rockGeo(subSeed('eelRock2')), mats.rock);
+      den.scale.set(1.3, 0.9, 1.1);
+      den.position.set(x, y - 0.15, z);
+      den.rotation.y = rand() * Math.PI * 2;
+      group.add(den);
+      const heading = a + Math.PI * (0.7 + rand() * 0.6);
+      eelDen2 = {
+        x: x + Math.cos(heading) * 0.9,
+        y: y + 0.28,
+        z: z + Math.sin(heading) * 0.9,
+        heading,
+      };
+      break;
+    }
+  }
+  const eelDens = eelDen ? (eelDen2 ? [eelDen, eelDen2] : [eelDen]) : [];
+
   // the chunky props' footprints (world xz + a rough radius), read back off
   // the already-composed matrices AFTER every draw above, so the stream is
   // untouched — output only, like the bucketing. For anything that must site
@@ -1757,5 +1787,8 @@ export function buildReef() {
     }
   }
 
-  return { group, update, clusters, anemones, meadows, eelDen, props, deep, deepAnemones };
+  return {
+    group, update, clusters, anemones, meadows,
+    eelDen, eelDens, props, deep, deepAnemones,
+  };
 }

@@ -291,7 +291,7 @@ function makeBaitBall(lib, rand, sharkPos) {
 // school could not, so the flex drops to a quarter rate once they are too far
 // off for the tail beat to read.
 function makeSharks(rand) {
-  const n = 1 + (rand() < 0.4 ? 1 : 0);
+  const n = 2 + Math.floor(rand() * 3); // a patrol of 2-4
   const group = new THREE.Group();
   group.name = 'sharks';
   const sharks = [];
@@ -417,7 +417,7 @@ function makeSharks(rand) {
 
 // ----------------------------------------------------------------- rays
 function makeRays(rand, meadows) {
-  const n = 2 + (rand() < 0.5 ? 1 : 0);
+  const n = 3 + Math.floor(rand() * 4); // a fever of 3-6
   const geo = rayGeometry();
   wigAttribute(geo, n, rand);
   // the wings flap in the vertex shader, which carries the tips past the rest
@@ -533,7 +533,7 @@ function makeRays(rand, meadows) {
 
 // -------------------------------------------------------------- turtles
 function makeTurtles(rand) {
-  const n = 1 + (rand() < 0.4 ? 1 : 0);
+  const n = 2 + Math.floor(rand() * 3); // 2-4 cruisers
   const group = new THREE.Group();
   group.name = 'sea-turtles';
   const turtles = [];
@@ -824,10 +824,13 @@ export function buildSealife(player, reef) {
   group.add(jellies.inst);
   systems.push(jellies);
 
-  const eel = makeEel(reef.eelDen);
-  if (eel) {
-    group.add(eel.group);
-    systems.push({ update: (t) => eel.update(t) });
+  // one moray per den the reef dug (one always, a second half the time)
+  for (const den of reef.eelDens || (reef.eelDen ? [reef.eelDen] : [])) {
+    const eel = makeEel(den);
+    if (eel) {
+      group.add(eel.group);
+      systems.push({ update: (t) => eel.update(t) });
+    }
   }
 
   // ---- the garden boost: more life where the gardens are ----

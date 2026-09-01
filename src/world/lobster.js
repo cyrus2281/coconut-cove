@@ -40,7 +40,7 @@ export function buildLobsters(player, reef) {
   group.name = 'lobsters';
   const rand = mulberry32(subSeed('lobster'));
 
-  const n = 1 + (rand() < 0.45 ? 1 : 0);
+  const nWant = 4 + Math.floor(rand() * 5); // a colony of 4-8, gardens allowing
 
   // den sites: against the gardens, deep enough to stay wet at any tide,
   // and never on the moray's doorstep. The biggest cluster is the eel's, so
@@ -48,6 +48,9 @@ export function buildLobsters(player, reef) {
   const sorted = [...reef.clusters].sort((a, b) => b.r - a.r);
   const homes = sorted.filter((c) => c.h < -1.6);
   const pool = homes.length ? homes : sorted;
+  // one den per garden at most: the modulo walk below never doubles up
+  // while the colony fits the pool
+  const n = Math.min(nWant, pool.length);
 
   // one shared boulder body for every den (scaled apart per site), and a
   // ledge cut from the same rock: the boulder clone keeps its lumpy top but
@@ -82,8 +85,8 @@ export function buildLobsters(player, reef) {
       x = cl.x + Math.cos(a) * cl.r * 0.6;
       z = cl.z + Math.sin(a) * cl.r * 0.6;
       y = islandHeight(x, z);
-      const eelClear = !reef.eelDen
-        || Math.hypot(x - reef.eelDen.x, z - reef.eelDen.z) > 3.5;
+      const eelClear = (reef.eelDens || (reef.eelDen ? [reef.eelDen] : []))
+        .every((d) => Math.hypot(x - d.x, z - d.z) > 3.5);
       if (y < -1.3 && eelClear) break;
       a += 2.399963; // the golden angle
     }

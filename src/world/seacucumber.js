@@ -47,7 +47,9 @@ export function buildSeaCucumbers(player, reef) {
     for (const c of clusters) {
       if (Math.hypot(x - c.x, z - c.z) < c.r * 0.75) return false; // out of the thicket
     }
-    if (reef.eelDen && Math.hypot(x - reef.eelDen.x, z - reef.eelDen.z) < 3) return false;
+    for (const d of reef.eelDens || (reef.eelDen ? [reef.eelDen] : [])) {
+      if (Math.hypot(x - d.x, z - d.z) < 3) return false;
+    }
     for (const s of sites) {
       if (Math.hypot(x - s.x, z - s.z) < 2.2) return false;
     }

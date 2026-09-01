@@ -215,8 +215,32 @@ function worldPhases(w) {
       scene.add(w.reef.group);
       w.sealife = buildSealife(player, w.reef);
       scene.add(w.sealife.group);
-      // the octopus dens off the reef's cluster data, on its own seed stream
-      w.octopus = buildOctopus(player, w.reef);
+      // the octopuses den off the reef's cluster data, each on its own seed
+      // stream: two to four of them, marching down the garden size order
+      // behind the moray's (the biggest garden stays the eel's). The first
+      // keeps the classic 'octopus' stream, so old islands keep their old
+      // resident in its old den.
+      {
+        const oCount = mulberry32(subSeed('octopusCount'));
+        const nOct = 2 + Math.floor(oCount() * 3);
+        const oList = [];
+        const oGroup = new THREE.Group();
+        oGroup.name = 'octopuses';
+        for (let i = 0; i < nOct; i++) {
+          const oc = buildOctopus(player, w.reef, i ? String(i) : '', 1 + i);
+          oGroup.add(oc.group);
+          oList.push(oc);
+        }
+        w.octopus = {
+          group: oGroup, list: oList,
+          update(t, dt) { for (const oc of oList) oc.update(t, dt); },
+          addObstacles(obs) { for (const oc of oList) oc.addObstacles(obs); },
+          // the first animal still answers the single-octopus debug surface
+          den: oList[0].den, stations: oList[0].stations, rig: oList[0].rig,
+          ink: oList[0].ink, state: oList[0].state, matchK: oList[0].matchK,
+          pos: oList[0].pos, force: oList[0].force,
+        };
+      }
       scene.add(w.octopus.group);
       // the lobsters den against the same gardens, off their own seed stream
       w.lobsters = buildLobsters(player, w.reef);
@@ -1185,11 +1209,13 @@ window.__beach = {
       flush: pr.flush(),
     };
   },
-  // hang in the water off the octopus's den, looking at it. The default
+  // hang in the water off the ith octopus's den, looking at it. The default
   // stands you outside the 6 m it freezes at; closer and you are the threat.
-  // __beach.octopus.force('match'|'jet'|'ink'|'hunt') drives it by hand.
-  octopusden(bearing, dist = 7) {
-    const oc = world.octopus;
+  // __beach.octopus.force(...) drives the first by hand; the others answer
+  // __beach.octopus.list[i].force('match'|'jet'|'ink'|'hunt').
+  octopusden(bearing, dist = 7, i = 0) {
+    const list = world.octopus.list || [world.octopus];
+    const oc = list[i % list.length];
     const p = oc.pos();
     const b = bearing === undefined ? oc.den.heading : bearing;
     overlay.classList.add('hidden');
