@@ -2,8 +2,9 @@
 // The two surf layers sit on their surge beaches (stereo-panned by where you
 // face, louder as you approach the waterline), a gentle lap rides the shore
 // everywhere, wind swells on the dune tops and in squalls, palms hiss when
-// you stand under a crown, rain drums during a squall, and gulls cry from
-// wherever they actually are, parrots squawk out of the kapok canopy, and
+// you stand under a crown, rain drums during a squall, and crested terns cry
+// from wherever they actually are, eclectus parrots squawk out of the kapok
+// canopy, and
 // thunder (synthesized next door in thunder.js) rolls in late from wherever
 // the bolt landed.
 
@@ -93,7 +94,7 @@ export class OceanAudio {
     this.lp.Q.value = 0.4;
     this.master.connect(this.lp).connect(ctx.destination);
 
-    // every one-shot (gull, thock, splash, bubble, the fire pops) rides this
+    // every one-shot (tern, thock, splash, bubble, the fire pops) rides this
     // bus instead of going straight to master, so solo() can hold them back
     // while a single bed is being auditioned in the component viewer
     this.fx = ctx.createGain();
@@ -164,7 +165,7 @@ export class OceanAudio {
     // sixty control writes a second cannot resolve through that. ~12Hz is
     // audibly identical and drops ~1500 automation events a second (and the
     // nearest-palm scan and terrain query that ride along) to a couple
-    // hundred. The one-shots (splash, gull, thock…) are separate methods
+    // hundred. The one-shots (splash, tern, thock…) are separate methods
     // and stay instant.
     if (t - this._ctlT < 0.083) return;
     this._ctlT = t;
@@ -280,8 +281,11 @@ export class OceanAudio {
     }
   }
 
-  // a two-syllable "kee-yah" from a world position
-  gullCry(x, z) {
+  // the crested tern's "kerrak" from a world position: a clipped onset, then
+  // a longer grating syllable, both torn up by a hard square-wave tremolo on
+  // the gain. Raucous and crow-like, nearly flat in pitch — nothing rings
+  // the way a gull's kee-yah did.
+  ternCry(x, z) {
     if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 95) return;
@@ -292,27 +296,39 @@ export class OceanAudio {
     out.pan.value = pan;
     out.connect(this.fx);
     const syllables = [
-      [0, 1380, 920, 0.30],
-      [0.34, 1260, 800, 0.40],
+      [0, 1150, 900, 0.13],     // ke
+      [0.17, 980, 720, 0.32],   // rraak
     ];
     for (const [at, f0, f1, dur] of syllables) {
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = (f0 + f1) * 0.5;
-      bp.Q.value = 2.4;
+      bp.frequency.value = (f0 + f1) * 0.72;
+      bp.Q.value = 1.8;
       const og = ctx.createGain();
       og.gain.value = 0;
       o.connect(bp).connect(og).connect(out);
       o.frequency.setValueAtTime(f0, now + at);
       o.frequency.exponentialRampToValueAtTime(f1, now + at + dur);
       og.gain.setValueAtTime(0, now + at);
-      og.gain.linearRampToValueAtTime(amp, now + at + 0.06);
-      og.gain.setValueAtTime(amp * 0.85, now + at + dur - 0.12);
+      og.gain.linearRampToValueAtTime(amp, now + at + 0.03);
+      og.gain.setValueAtTime(amp * 0.9, now + at + dur - 0.08);
       og.gain.linearRampToValueAtTime(0, now + at + dur);
+      // the grate: the tremolo rides the same gain node, so it dies with
+      // the tone instead of buzzing on alone
+      const rasp = ctx.createOscillator();
+      rasp.type = 'square';
+      rasp.frequency.value = 96 + Math.random() * 34;
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0, now + at);
+      rg.gain.linearRampToValueAtTime(amp * 0.5, now + at + 0.04);
+      rg.gain.linearRampToValueAtTime(0, now + at + dur);
+      rasp.connect(rg).connect(og.gain);
       o.start(now + at);
       o.stop(now + at + dur + 0.05);
+      rasp.start(now + at);
+      rasp.stop(now + at + dur + 0.05);
     }
   }
 
@@ -495,7 +511,7 @@ export class OceanAudio {
   // barks — two to four downward 'wark's with a coarse rasp buzzing through
   // them; the crab-eating frog rattles — a run of dry clicks that hurries as
   // it goes; the banded bullfrog lows like a distant cow horn, one long
-  // swelling honk with a slow wobble. Positional like the gull, and long
+  // swelling honk with a slow wobble. Positional like the tern, and long
   // legged: a chorus should reach you before the pond does.
   croak(x, z, voice = 'whitelip') {
     if (!this.master || this.muted) return;
@@ -662,11 +678,13 @@ export class OceanAudio {
     o.stop(now + 0.13);
   }
 
-  // A parrot's squawk out of the canopy: one to three rasping syllables,
-  // each a tone tearing downward with a hard tremolo buzzing through it (the
-  // rasp is what makes a macaw a macaw) over a breathy attack. Positional,
-  // like the gull, so a call places itself in the trees around you.
-  parrotSquawk(x, z) {
+  // An eclectus's squawk out of the canopy: one to three deep, resonant
+  // syllables — an octave under the macaw rasp this replaced — each a slow
+  // tone bending downward through a hard resonant bandpass, with a lazy
+  // flutter (not a buzz) on the gain and a low breath under the attack.
+  // Positional, like the tern, so a call places itself in the trees
+  // around you.
+  eclectusSquawk(x, z) {
     if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 130) return;
@@ -679,29 +697,29 @@ export class OceanAudio {
     const n = 1 + (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0);
     let at = 0;
     for (let i = 0; i < n; i++) {
-      const dur = 0.15 + Math.random() * 0.13;
-      const f0 = 760 + Math.random() * 300;
+      const dur = 0.24 + Math.random() * 0.14;
+      const f0 = 470 + Math.random() * 180;
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
-      o.frequency.setValueAtTime(f0 * 1.2, now + at);
-      o.frequency.exponentialRampToValueAtTime(f0 * 0.6, now + at + dur);
+      o.frequency.setValueAtTime(f0 * 1.15, now + at);
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.62, now + at + dur);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(2000, now + at);
-      bp.frequency.exponentialRampToValueAtTime(1050, now + at + dur);
-      bp.Q.value = 1.5;
+      bp.frequency.setValueAtTime(1350, now + at);
+      bp.frequency.exponentialRampToValueAtTime(680, now + at + dur);
+      bp.Q.value = 2.6; // the high Q is the resonance: a horn, not a scrape
       const og = ctx.createGain();
       og.gain.setValueAtTime(0, now + at);
-      og.gain.linearRampToValueAtTime(amp * 0.55, now + at + 0.025);
-      og.gain.setValueAtTime(amp * 0.55, now + at + dur - 0.06);
+      og.gain.linearRampToValueAtTime(amp * 0.6, now + at + 0.035);
+      og.gain.setValueAtTime(amp * 0.6, now + at + dur - 0.08);
       og.gain.linearRampToValueAtTime(0, now + at + dur);
-      // the rasp rides the same gain node, so the buzz fades with the tone
+      // the flutter rides the same gain node, so it fades with the tone
       const rasp = ctx.createOscillator();
       rasp.type = 'square';
-      rasp.frequency.value = 58 + Math.random() * 40;
+      rasp.frequency.value = 30 + Math.random() * 22;
       const rg = ctx.createGain();
       rg.gain.setValueAtTime(0, now + at);
-      rg.gain.linearRampToValueAtTime(amp * 0.42, now + at + 0.03);
+      rg.gain.linearRampToValueAtTime(amp * 0.3, now + at + 0.04);
       rg.gain.linearRampToValueAtTime(0, now + at + dur);
       rasp.connect(rg).connect(og.gain);
       o.connect(bp).connect(og).connect(out);
@@ -709,20 +727,20 @@ export class OceanAudio {
       o.stop(now + at + dur + 0.03);
       rasp.start(now + at);
       rasp.stop(now + at + dur + 0.03);
-      // the breath behind the attack
+      // the breath behind the attack, low and chesty
       const br = ctx.createBufferSource();
       br.buffer = this.noiseBuf;
-      br.playbackRate.value = 1.5 + Math.random() * 0.6;
+      br.playbackRate.value = 1.1 + Math.random() * 0.4;
       const hp = ctx.createBiquadFilter();
       hp.type = 'bandpass';
-      hp.frequency.value = 2400 + Math.random() * 900;
+      hp.frequency.value = 1500 + Math.random() * 600;
       hp.Q.value = 0.8;
       const bg = ctx.createGain();
-      bg.gain.setValueAtTime(amp * 0.3, now + at);
-      bg.gain.exponentialRampToValueAtTime(0.001, now + at + 0.09);
+      bg.gain.setValueAtTime(amp * 0.26, now + at);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + at + 0.11);
       br.connect(hp).connect(bg).connect(out);
-      br.start(now + at, Math.random() * 3, 0.12);
-      at += dur + 0.03 + Math.random() * 0.06;
+      br.start(now + at, Math.random() * 3, 0.14);
+      at += dur + 0.05 + Math.random() * 0.08;
     }
   }
 
