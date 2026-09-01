@@ -336,6 +336,18 @@ export function makeAudit(deps) {
     for (const cl of world.reef.clusters) {
       if (cl.h > -1 || cl.h < -7.5) { fails.push('reef cluster out of its depth'); break; }
     }
+    {
+      const dg = world.reef.deep;
+      if (!dg) fails.push('no deep garden');
+      else {
+        const d = Math.hypot(dg.x, dg.z) - shoreRadius(Math.atan2(dg.z, dg.x));
+        notes.deepGarden = { offshoreM: Math.round(d), depth: +(-dg.h).toFixed(1), r: +dg.r.toFixed(1) };
+        // down the fall (past the shelf's -8m line), but its centre still
+        // inside the swim fence, or the garden is scenery no one can reach
+        if (dg.h > -8 || dg.h < -13.5) fails.push('deep garden off the drop-off');
+        if (d > SWIM_MAX) fails.push('deep garden beyond the swim fence');
+      }
+    }
     if (shoreRange().max + SWIM_MAX > 760) fails.push('boat lap too tight');
 
     return { seed: deps.getSeed(), pass: fails.length === 0, fails, notes };

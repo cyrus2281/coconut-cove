@@ -927,6 +927,122 @@ function grassGeo(seed) {
   return mergeGeometries(geos);
 }
 
+// strap kelp: a stand of tall ribbon fronds, the filler that makes a garden
+// read LUSH from a distance. Deliberately the cheapest thing on the reef —
+// five one-quad-wide strips (~80 triangles an instance, a fiftieth of a
+// boulder) so hundreds of them can forest the drop-off. All the life is in
+// the vertex shader: uwPatch sway does the swimming, the mesh just leans.
+function kelpGeo(seed) {
+  const rand = mulberry32(seed);
+  const geos = [];
+  for (let b = 0; b < 5; b++) {
+    const H = 1.5 + rand() * 1.2;
+    const blade = new THREE.PlaneGeometry(0.13, H, 1, 8);
+    blade.translate(0, H / 2, 0);
+    const p = blade.attributes.position;
+    const col = new Float32Array(p.count * 3);
+    const lean = (rand() - 0.5) * 0.5;
+    const ph = rand() * 6;
+    const hue = rand();
+    for (let i = 0; i < p.count; i++) {
+      const k = Math.max(p.getY(i) / H, 0);
+      const x0 = p.getX(i);
+      // straps stay wide most of the way, bulge slightly mid-blade, then
+      // round off at the tip the way real strap kelp does
+      const w = (0.75 + 0.45 * Math.sin(k * 2.6 + ph * 0.3)) * (1 - Math.pow(k, 6) * 0.9);
+      p.setXYZ(i,
+        x0 * w + k * k * lean * H + Math.sin(k * 3.4 + ph) * 0.05 * k,
+        p.getY(i),
+        Math.sin(k * 2.2 + ph * 1.3) * 0.06 * k);
+      // olive-brown holdfast climbing to translucent amber-gold at the tip
+      const mid = 1 - Math.min(Math.abs(x0) / 0.055, 1) * 0.28; // dark midrib
+      col[i * 3] = (0.10 + 0.36 * k + hue * 0.08) * mid;
+      col[i * 3 + 1] = (0.13 + 0.30 * k + hue * 0.05) * mid;
+      col[i * 3 + 2] = (0.05 + 0.08 * k) * mid;
+    }
+    blade.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    blade.rotateY(rand() * Math.PI * 2);
+    blade.translate((rand() - 0.5) * 0.12, 0, (rand() - 0.5) * 0.12);
+    geos.push(blade);
+  }
+  return mergeGeometries(geos);
+}
+
+// lettuce coral: a flowering rosette of cupped, ruffle-edged petals in two
+// whorls — the "floral" centrepiece of the expanded gardens. Near-white
+// vertex colors with a shaded throat and a bright rim; the instance tint
+// paints the species, and the pale rim doubles as the bioluminescence mask
+// uwPatch's glow reads after dark. ~230 triangles an instance.
+function lettuceGeo(seed) {
+  const rand = mulberry32(seed);
+  const geos = [];
+  const whorls = [
+    [6, 0.62, 1.02, 0.30], // count, petal length, outward tilt, base lift
+    [4, 0.44, 0.55, 0.34],
+  ];
+  for (const [n, L, tilt, lift] of whorls) {
+    for (let i = 0; i < n; i++) {
+      const petal = new THREE.PlaneGeometry(0.46, L, 4, 4);
+      petal.translate(0, L / 2, 0);
+      const p = petal.attributes.position;
+      const col = new Float32Array(p.count * 3);
+      const ph = rand() * 6;
+      for (let vi = 0; vi < p.count; vi++) {
+        const k = Math.max(p.getY(vi) / L, 0);
+        const x0 = p.getX(vi);
+        // petals narrow at the throat, widest past the middle, and cup
+        // upward; the rim ruffles like tridacna lips
+        const w = 0.30 + 1.45 * k - 0.85 * k * k;
+        const cup = (x0 * x0) * 2.2 + Math.pow(k, 1.6) * 0.16;
+        const ruffle = Math.sin(x0 * 16 + k * 7 + ph) * 0.035 * k;
+        p.setXYZ(vi, x0 * w, p.getY(vi), cup + ruffle);
+        const throat = sm((0.3 - k) / 0.3) * 0.5;
+        const rim = sm((k - 0.72) / 0.28) * 0.35;
+        const v = 0.62 - throat + rim;
+        const vein = 1 - Math.min(Math.abs(x0) / 0.03, 1) * 0.12;
+        col[vi * 3] = v * vein; col[vi * 3 + 1] = v * vein; col[vi * 3 + 2] = v * vein;
+      }
+      petal.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      petal.rotateX(tilt + (rand() - 0.5) * 0.2);
+      petal.rotateY((i / n) * Math.PI * 2 + rand() * 0.5);
+      petal.translate(0, lift * 0.12, 0);
+      geos.push(petal);
+    }
+  }
+  return mergeGeometries(geos);
+}
+
+// sea whips: a spray of tall, gently curving soft-coral wands studded with
+// polyp knuckles, tips bleaching bright (the glow mask again). One bent
+// tube each, ~420 triangles a cluster of six.
+function whipGeo(seed) {
+  const rand = mulberry32(seed);
+  const geos = [];
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const len = 0.7 + rand() * 0.55;
+    const a = (i / n) * Math.PI * 2 + rand();
+    const bx = Math.cos(a) * (0.12 + rand() * 0.22) * len;
+    const bz = Math.sin(a) * (0.12 + rand() * 0.22) * len;
+    const ph = rand() * 6;
+    const whip = bentCone(len, 5, 7,
+      (k) => (0.016 * (1 - 0.6 * k) + 0.0025) * (1 + 0.22 * Math.sin(k * 26 + ph)),
+      (k) => [bx * k * k + Math.sin(k * 3 + ph) * 0.02 * k, bz * k * k], true);
+    const p = whip.attributes.position;
+    const col = new Float32Array(p.count * 3);
+    for (let vi = 0; vi < p.count; vi++) {
+      const k = Math.min(Math.max(p.getY(vi) / len, 0), 1);
+      const knuckle = Math.max(Math.sin(k * 26 + ph), 0) * 0.14;
+      const v = 0.42 + 0.5 * Math.pow(k, 1.4) + knuckle;
+      col[vi * 3] = v; col[vi * 3 + 1] = v; col[vi * 3 + 2] = v;
+    }
+    whip.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    whip.translate((rand() - 0.5) * 0.1, 0, (rand() - 0.5) * 0.1);
+    geos.push(whip);
+  }
+  return mergeGeometries(geos);
+}
+
 // giant clam shells (built per-clam, not instanced — there are only a few).
 // Deep scalloped flutes swell toward the rim (the mirrored valves interlock
 // on their own), fine growth corrugations ring the meridians, and the lip
@@ -1055,12 +1171,16 @@ export const FAN_TINTS = [[0.85, 0.3, 0.45], [0.9, 0.5, 0.2], [0.6, 0.35, 0.8], 
 export const SPONGE_TINTS = [[0.62, 0.5, 0.95], [0.95, 0.75, 0.35], [0.9, 0.45, 0.4]];
 export const STAR_TINTS = [[0.95, 0.42, 0.2], [0.35, 0.5, 0.95], [0.9, 0.3, 0.5]];
 export const ANEM_TINTS = [[1.0, 0.85, 1.0], [0.75, 1.0, 0.85], [1.0, 0.95, 0.7]];
+export const KELP_TINTS = [[1.0, 1.0, 0.9], [0.85, 1.0, 0.8], [1.05, 0.95, 0.75]];
+export const LETTUCE_TINTS = [[1.0, 0.45, 0.68], [0.4, 0.88, 0.9], [1.0, 0.66, 0.34], [0.78, 0.58, 1.0]];
+export const WHIP_TINTS = [[0.95, 0.35, 0.5], [0.95, 0.75, 0.3], [0.7, 0.5, 1.0], [0.4, 0.85, 0.8]];
 
 // Everything the beds plant, by name. buildReef() instances the whole set;
 // the /components viewer asks for one kind at a time.
 export const REEF_KINDS = [
   'rock', 'brain', 'stagA', 'stagB', 'table', 'fan',
   'sponge', 'anemone', 'urchin', 'star', 'grass',
+  'kelp', 'lettuce', 'whip',
 ];
 
 export function reefGeometry(kind) {
@@ -1078,6 +1198,9 @@ export function reefGeometry(kind) {
     case 'urchin': return urchinGeo(subSeed('reefUrchin'));
     case 'star': return starGeo();
     case 'grass': return grassGeo(subSeed('reefGrass'));
+    case 'kelp': return kelpGeo(subSeed('reefKelp'));
+    case 'lettuce': return lettuceGeo(subSeed('reefLettuce'));
+    case 'whip': return whipGeo(subSeed('reefWhip'));
     default: throw new Error('unknown reef kind: ' + kind);
   }
 }
@@ -1111,10 +1234,15 @@ export function reefMaterial(kind) {
         map, normalMap, normalScale: new THREE.Vector2(1.0, 1.0), roughness: 0.95,
       }), 'sponge');
     }
-    case 'anemone': return vertexMat('anemone', { roughness: 0.55 }, { sway: 3.2, swaySpeed: 1.6 });
+    case 'anemone': return vertexMat('anemone', { roughness: 0.55 }, { sway: 3.2, swaySpeed: 1.6, glow: 0.45 });
     case 'urchin': return vertexMat('urchin', { roughness: 0.45 });
     case 'star': return vertexMat('star', { roughness: 0.72 });
     case 'grass': return vertexMat('grass', { side: THREE.DoubleSide }, { sway: 1.4, swaySpeed: 1.1 });
+    // sway displaces by height², so the tall kinds carry small numbers: at
+    // a 2.7m strap tip 0.35 is already a ±0.4m roll of the whole canopy
+    case 'kelp': return vertexMat('kelp', { side: THREE.DoubleSide, roughness: 0.7 }, { sway: 0.35, swaySpeed: 0.7 });
+    case 'lettuce': return vertexMat('lettuce', { side: THREE.DoubleSide, roughness: 0.6 }, { sway: 0.8, swaySpeed: 1.0, glow: 0.6 });
+    case 'whip': return vertexMat('whip', { roughness: 0.62 }, { sway: 1.0, swaySpeed: 1.3, glow: 0.7 });
     default: throw new Error('unknown reef kind: ' + kind);
   }
 }
@@ -1193,18 +1321,18 @@ export function buildReef() {
 
   // ---- find the cluster sites ----
   const clusters = [];
-  const want = 7 + Math.floor(rand() * 3);
+  const want = 9 + Math.floor(rand() * 3);
   const trySite = (x, z) => {
     const h = islandHeight(x, z);
     if (h > -1.5 || h < -6.5) return false;
-    const r = 3.5 + rand() * 4;
+    const r = 5 + rand() * 5;
     for (const c of clusters) {
-      if (Math.hypot(x - c.x, z - c.z) < c.r + r + 7) return false;
+      if (Math.hypot(x - c.x, z - c.z) < c.r + r + 8) return false;
     }
     clusters.push({ x, z, r, h });
     return true;
   };
-  for (let i = 0; i < 300 && clusters.length < want; i++) {
+  for (let i = 0; i < 420 && clusters.length < want; i++) {
     const az = rand() * Math.PI * 2;
     const d = 9 + rand() * 34;
     const rr = shoreRadius(az) + d;
@@ -1212,7 +1340,7 @@ export function buildReef() {
   }
   // a couple of gardens ring the offshore cay too
   const cay = cayCenter();
-  for (let i = 0, got = 0; i < 40 && got < 2; i++) {
+  for (let i = 0, got = 0; i < 60 && got < 2; i++) {
     const a = rand() * Math.PI * 2;
     const d = 12 + rand() * 12;
     if (trySite(cay.x + Math.cos(a) * d, cay.z + Math.sin(a) * d)) got++;
@@ -1222,34 +1350,44 @@ export function buildReef() {
   const kinds = {
     rock: [], brain: [], stagA: [], stagB: [], table: [], fan: [],
     sponge: [], anemone: [], urchin: [], star: [], grass: [],
+    kelp: [], lettuce: [], whip: [],
   };
   const anemones = []; // world positions, for the clownfish
   const meadows = [];  // seagrass patch centers, for the rays
 
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(),
     _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
-  function put(list, x, y, z, scale, yScale = scale, tint = null, tilt = 0.06) {
-    _e.set((rand() - 0.5) * tilt * 2, rand() * Math.PI * 2, (rand() - 0.5) * tilt * 2);
+  // rnd defaults to the reef stream; the deep garden threads its own, so its
+  // draws never touch the shallow gardens' layout
+  function put(list, x, y, z, scale, yScale = scale, tint = null, tilt = 0.06, rnd = rand) {
+    _e.set((rnd() - 0.5) * tilt * 2, rnd() * Math.PI * 2, (rnd() - 0.5) * tilt * 2);
     _q.setFromEuler(_e);
     _v.set(x, y, z);
     _s.set(scale, yScale, scale);
     _m.compose(_v, _q, _s);
     list.push({ m: _m.clone(), tint });
   }
-  const scatter = (cl, n, fn, frac = 1) => {
+  const scatter = (cl, n, fn, frac = 1, rnd = rand) => {
     for (let i = 0; i < n; i++) {
-      const a = rand() * Math.PI * 2;
-      const rr = Math.sqrt(rand()) * cl.r * frac;
+      const a = rnd() * Math.PI * 2;
+      const rr = Math.sqrt(rnd()) * cl.r * frac;
       const x = cl.x + Math.cos(a) * rr;
       const z = cl.z + Math.sin(a) * rr;
       fn(x, islandHeight(x, z), z);
     }
   };
 
+  // The gardens grew (r 5-10m from 3.5-7.5, 9-11 sites from 7-9), but the
+  // heavy hero pieces — boulders 4.5k triangles, brains 9k, staghorns 6k —
+  // keep their OLD per-cluster counts: spread over the wider ground they
+  // read grander, not thinner. All the new density is the cheap kinds
+  // below (straps 80 tris, rosettes 320, whips 420), so a garden twice the
+  // area costs a fifth more, not double. Hero-plus-filler, the oldest
+  // vegetation trick in games.
   for (const cl of clusters) {
     // a mounded core of boulders the corals colonize…
     scatter(cl, 4 + Math.floor(rand() * 3), (x, y, z) =>
-      put(kinds.rock, x, y - 0.2, z, 0.9 + rand() * 1.3, 0.55 + rand() * 0.6), 0.45);
+      put(kinds.rock, x, y - 0.2, z, 0.9 + rand() * 1.3, 0.55 + rand() * 0.6), 0.5);
     scatter(cl, 2 + Math.floor(rand() * 3), (x, y, z) =>
       put(kinds.brain, x, y - 0.06 + rand() * 0.3, z, 0.45 + rand() * 0.75), 0.6);
     // …with the branching thickets around the shoulders. Tall kinds are
@@ -1265,7 +1403,7 @@ export function buildReef() {
     }, 0.8);
     scatter(cl, 1 + Math.floor(rand() * 2), (x, y, z) =>
       put(kinds.table, x, y - 0.02, z, 0.9 + rand() * 1.2));
-    scatter(cl, 3 + Math.floor(rand() * 3), (x, y, z) => {
+    scatter(cl, 4 + Math.floor(rand() * 4), (x, y, z) => {
       const s = 0.7 + rand() * 0.9;
       put(kinds.fan, x, y - 0.02, z, s, capY(y, 1.15, s),
         FAN_TINTS[Math.floor(rand() * FAN_TINTS.length)]);
@@ -1278,17 +1416,33 @@ export function buildReef() {
     scatter(cl, 1 + Math.floor(rand() * 2), (x, y, z) =>
       put(kinds.star, x, y + 0.005, z, 0.8 + rand() * 0.7, undefined,
         STAR_TINTS[Math.floor(rand() * STAR_TINTS.length)]));
-    if (rand() < 0.65) {
-      scatter(cl, 1 + (rand() < 0.3 ? 1 : 0), (x, y, z) => {
+    if (rand() < 0.8) {
+      scatter(cl, 1 + (rand() < 0.4 ? 1 : 0), (x, y, z) => {
         put(kinds.anemone, x, y - 0.01, z, 0.9 + rand() * 0.8, undefined,
           ANEM_TINTS[Math.floor(rand() * ANEM_TINTS.length)]);
         anemones.push({ x, y: y + 0.12, z });
       });
     }
+    // the floral fill: rosettes on the skirts, whip sprays between them,
+    // and a kelp fringe on whichever edge of the garden runs deep enough
+    scatter(cl, 4 + Math.floor(rand() * 4), (x, y, z) =>
+      put(kinds.lettuce, x, y - 0.01, z, 0.7 + rand() * 0.8, undefined,
+        LETTUCE_TINTS[Math.floor(rand() * LETTUCE_TINTS.length)]), 0.9);
+    scatter(cl, 3 + Math.floor(rand() * 4), (x, y, z) => {
+      const s = 0.75 + rand() * 0.75;
+      put(kinds.whip, x, y - 0.01, z, s, capY(y, 1.25, s),
+        WHIP_TINTS[Math.floor(rand() * WHIP_TINTS.length)]);
+    }, 0.95);
+    scatter(cl, 5 + Math.floor(rand() * 6), (x, y, z) => {
+      if (y > -2.4) return; // straps want real water overhead
+      const s = 0.8 + rand() * 0.55;
+      put(kinds.kelp, x, y - 0.02, z, s, Math.min(s, Math.max((-y - 0.5) / 2.7, 0.25)),
+        KELP_TINTS[Math.floor(rand() * KELP_TINTS.length)], 0.03);
+    });
   }
 
   // lone corals sprinkled between the gardens
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 44; i++) {
     const az = rand() * Math.PI * 2;
     const d = 6 + rand() * 40;
     const rr = shoreRadius(az) + d;
@@ -1296,16 +1450,23 @@ export function buildReef() {
     const h = islandHeight(x, z);
     if (h > -1.1 || h < -7.5) continue;
     const pick = rand();
-    if (pick < 0.3) put(kinds.rock, x, h - 0.2, z, 0.4 + rand() * 0.7, 0.35 + rand() * 0.4);
-    else if (pick < 0.55) put(kinds.brain, x, h - 0.04, z, 0.22 + rand() * 0.3);
-    else if (pick < 0.8) {
+    if (pick < 0.24) put(kinds.rock, x, h - 0.2, z, 0.4 + rand() * 0.7, 0.35 + rand() * 0.4);
+    else if (pick < 0.44) put(kinds.brain, x, h - 0.04, z, 0.22 + rand() * 0.3);
+    else if (pick < 0.62) {
       const s = 0.6 + rand() * 0.6;
       put(kinds.stagA, x, h - 0.02, z, s, Math.min(s, Math.max((-h - 0.5) / 1.3, 0.35)));
+    } else if (pick < 0.76) {
+      put(kinds.lettuce, x, h - 0.01, z, 0.6 + rand() * 0.6, undefined,
+        LETTUCE_TINTS[Math.floor(rand() * LETTUCE_TINTS.length)]);
+    } else if (pick < 0.88) {
+      const s = 0.6 + rand() * 0.6;
+      put(kinds.whip, x, h - 0.01, z, s, Math.min(s, Math.max((-h - 0.5) / 1.25, 0.35)),
+        WHIP_TINTS[Math.floor(rand() * WHIP_TINTS.length)]);
     } else put(kinds.urchin, x, h + 0.01, z, 0.8 + rand() * 0.6);
   }
 
   // seagrass meadows in the sandy shallows
-  const nMeadows = 3 + Math.floor(rand() * 3);
+  const nMeadows = 4 + Math.floor(rand() * 3);
   for (let mI = 0; mI < nMeadows; mI++) {
     let placed = false;
     for (let tries = 0; tries < 30 && !placed; tries++) {
@@ -1316,9 +1477,10 @@ export function buildReef() {
       const h = islandHeight(cx, cz);
       if (h > -0.75 || h < -2.6) continue;
       if (clusters.some((c) => Math.hypot(cx - c.x, cz - c.z) < c.r + 6)) continue;
-      const mr = 4 + rand() * 4;
+      const mr = 5 + rand() * 4.5;
       meadows.push({ x: cx, z: cz, r: mr });
-      const nT = 120 + Math.floor(rand() * 80);
+      // tuft count rides the area, so a wide meadow is not a thin one
+      const nT = Math.min(Math.floor(mr * mr * (4.2 + rand() * 1.4)), 380);
       for (let i = 0; i < nT; i++) {
         const a = rand() * Math.PI * 2;
         const rrr = Math.sqrt(rand()) * mr;
@@ -1330,6 +1492,99 @@ export function buildReef() {
       }
       placed = true;
     }
+  }
+
+  // ---- the deep garden: one grand terrace down the drop-off ----
+  // The slope from 30m past the shore to the 14m floor is the island's
+  // biggest single surface, and it was bare sand. One garden four times a
+  // shallow cluster's size grows on the wall itself, centred 54-63m out
+  // (9-13m of water — down the fall, inside the 72m swim fence). It draws
+  // from its own subSeed stream, so the shallow gardens above are
+  // byte-identical whether or not this one exists or moves; and it is NOT
+  // pushed into `clusters`, so the audit's shallow depth gate, the moray's
+  // den, the octopus, the lobsters and the snorkel/dive teleports all keep
+  // reading the list they were written against. Budget: the mass here is
+  // straps/rosettes/whips at 80-450 triangles an instance — the whole
+  // garden costs less than two shallow clusters despite dwarfing them.
+  let deep = null;
+  const deepAnemones = [];
+  const randD = mulberry32(subSeed('reefDeep'));
+  const noiseD = new Simplex2(subSeed('reefDeep'));
+  for (let i = 0; i < 80 && !deep; i++) {
+    const az = randD() * Math.PI * 2;
+    const rr = shoreRadius(az) + 54 + randD() * 9;
+    const x = Math.cos(az) * rr, z = Math.sin(az) * rr;
+    const h = islandHeight(x, z);
+    if (h > -8.5 || h < -13) continue;
+    if (Math.hypot(x - cay.x, z - cay.z) < 46) continue; // the cay owns its slope
+    deep = { x, z, r: 16 + randD() * 5, h };
+  }
+  if (!deep) {
+    // every bearing failed (a wildly lobed shore can do that): fall back to
+    // the slope opposite the cay, which the cay clause can never refuse
+    const az = Math.atan2(cay.z, cay.x) + Math.PI;
+    const rr = shoreRadius(az) + 58;
+    const x = Math.cos(az) * rr, z = Math.sin(az) * rr;
+    deep = { x, z, r: 17, h: islandHeight(x, z) };
+  }
+  {
+    const scatterD = (n, fn, frac = 1) => {
+      for (let i = 0; i < n; i++) {
+        const a = randD() * Math.PI * 2;
+        const rr = Math.sqrt(randD()) * deep.r * frac;
+        const x = deep.x + Math.cos(a) * rr;
+        const z = deep.z + Math.sin(a) * rr;
+        // the fbm gate grows groves with open sand lanes between them, so
+        // the garden reads as terraces instead of an even crop circle
+        if (noiseD.fbm(x * 0.09, z * 0.09, 2) < -0.22) continue;
+        fn(x, islandHeight(x, z), z);
+      }
+    };
+    const pick = (tints) => tints[Math.floor(randD() * tints.length)];
+    // the kelp forest is the body of it. Heights are capped so the canopy
+    // tops stay 5m down: the whale shark's lane crosses this garden and its
+    // belly line reaches -4.4m, so the straps brush nothing they shouldn't.
+    scatterD(230, (x, y, z) => {
+      if (y > -6.5) return;
+      const s = 0.9 + randD() * 0.5;
+      put(kinds.kelp, x, y - 0.02, z, s,
+        Math.min(s, Math.max((-y - 5.0) / 2.7, 0.3)), pick(KELP_TINTS), 0.03, randD);
+    });
+    scatterD(85, (x, y, z) =>
+      put(kinds.lettuce, x, y - 0.01, z, 0.8 + randD() * 0.9, undefined,
+        pick(LETTUCE_TINTS), 0.06, randD), 0.95);
+    scatterD(60, (x, y, z) =>
+      put(kinds.whip, x, y - 0.01, z, 0.8 + randD() * 0.8, undefined,
+        pick(WHIP_TINTS), 0.06, randD), 0.95);
+    // gorgonians grow grand in deep water; nothing here needs a height cap
+    scatterD(34, (x, y, z) =>
+      put(kinds.fan, x, y - 0.02, z, 0.9 + randD() * 1.1, undefined,
+        pick(FAN_TINTS), 0.06, randD));
+    scatterD(26, (x, y, z) =>
+      put(kinds.sponge, x, y - 0.02, z, 0.9 + randD() * 1.1, undefined,
+        pick(SPONGE_TINTS), 0.06, randD));
+    // hero pieces, counted in single digits: boulder mounds and the corals
+    scatterD(9, (x, y, z) =>
+      put(kinds.rock, x, y - 0.25, z, 1.2 + randD() * 1.2, 0.6 + randD() * 0.7,
+        null, 0.06, randD), 0.85);
+    scatterD(5, (x, y, z) =>
+      put(kinds.brain, x, y - 0.06, z, 0.5 + randD() * 0.9, undefined, null, 0.06, randD), 0.8);
+    scatterD(4, (x, y, z) =>
+      put(kinds.stagA, x, y - 0.02, z, 0.9 + randD() * 1.0, undefined, null, 0.06, randD), 0.8);
+    scatterD(3, (x, y, z) =>
+      put(kinds.stagB, x, y - 0.02, z, 0.9 + randD() * 1.0, undefined, null, 0.06, randD), 0.8);
+    scatterD(3, (x, y, z) =>
+      put(kinds.table, x, y - 0.02, z, 1.0 + randD() * 1.2, undefined, null, 0.06, randD));
+    scatterD(8, (x, y, z) =>
+      put(kinds.urchin, x, y + 0.01, z, 0.9 + randD() * 0.9, undefined, null, 0.06, randD));
+    scatterD(5, (x, y, z) =>
+      put(kinds.star, x, y + 0.005, z, 0.9 + randD() * 0.7,
+        undefined, pick(STAR_TINTS), 0.06, randD));
+    scatterD(6, (x, y, z) => {
+      put(kinds.anemone, x, y - 0.01, z, 1.0 + randD() * 0.8, undefined,
+        pick(ANEM_TINTS), 0.06, randD);
+      deepAnemones.push({ x, y: y + 0.12, z });
+    }, 0.85);
   }
 
   // ---- materials ----
@@ -1345,6 +1600,7 @@ export function buildReef() {
   // corals just arrive in garden-sized meshes whose spheres actually leave
   // the frustum. Matrices are write-once, so real culling is safe.
   const CELL = 24;
+  const bucketMeshes = [];
   for (const [kind, list] of Object.entries(kinds)) {
     if (!list.length) continue;
     const buckets = new Map();
@@ -1368,6 +1624,7 @@ export function buildReef() {
       inst.computeBoundingSphere();
       inst.boundingSphere.radius += 1; // room for the underwater sway
       group.add(inst);
+      bucketMeshes.push(inst);
     }
   }
 
@@ -1390,6 +1647,19 @@ export function buildReef() {
       group.add(g);
       clams.push({ g, lid, mantle, open: 0.5, x, z, s });
       placedClams++;
+    }
+    // two grand old clams keep the deep garden, bigger than any on the shelf
+    for (let i = 0; i < 2; i++) {
+      const a = randD() * Math.PI * 2;
+      const rr = Math.sqrt(randD()) * deep.r * 0.6;
+      const x = deep.x + Math.cos(a) * rr, z = deep.z + Math.sin(a) * rr;
+      const y = islandHeight(x, z);
+      const s = 0.5 + randD() * 0.25;
+      const { g, lid, mantle } = clamRig(s, assets);
+      g.position.set(x, y - 0.04, z);
+      g.rotation.y = randD() * Math.PI * 2;
+      group.add(g);
+      clams.push({ g, lid, mantle, open: 0.5, x, z, s });
     }
   }
 
@@ -1425,7 +1695,7 @@ export function buildReef() {
   {
     const reach = {
       rock: 1.35, brain: 1.05, table: 1.1, stagA: 0.95, stagB: 0.95,
-      sponge: 0.55, fan: 0.6,
+      sponge: 0.55, fan: 0.6, lettuce: 0.5, whip: 0.35,
     };
     for (const [kind, rr] of Object.entries(reach)) {
       for (const item of kinds[kind]) {
@@ -1438,7 +1708,28 @@ export function buildReef() {
     }
   }
 
+  // Underwater the sea fog IS the draw distance: past 90m the water has
+  // eaten every photon (density ≥0.047 → e^-4.2 ≈ 1.4% transmittance), yet
+  // an in-frustum garden on the island's far side still rasterizes all its
+  // triangles. So while the eye is submerged, buckets sleep past 90m — the
+  // one distance cull the fog makes provably pop-free. Above the surface
+  // everything wakes again: the turquoise gardens read from the cliff tops
+  // through clear water, and no fog vouches for a cull up there.
+  let cullT = 0, cullOn = false;
   function update(t, dt, player) {
+    cullT -= dt;
+    if (cullT <= 0) {
+      cullT = 0.25;
+      const sub = player.submerged;
+      if (sub || cullOn) {
+        for (const m of bucketMeshes) {
+          const c = m.boundingSphere.center;
+          m.visible = !sub || Math.hypot(c.x - player.pos.x, c.z - player.pos.z)
+            < 90 + m.boundingSphere.radius;
+        }
+        cullOn = sub;
+      }
+    }
     for (const c of clams) {
       const d = Math.hypot(player.pos.x - c.x, player.pos.z - c.z);
       const target = d < 1.7 ? 0.04 : 0.5; // slam shut, creak back open
@@ -1451,5 +1742,5 @@ export function buildReef() {
     }
   }
 
-  return { group, update, clusters, anemones, meadows, eelDen, props };
+  return { group, update, clusters, anemones, meadows, eelDen, props, deep, deepAnemones };
 }

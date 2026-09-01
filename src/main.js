@@ -623,6 +623,7 @@ function surveyThisIsland() {
     live: {
       fires: world.campfire.fires.map((f) => ({ where: f.where, x: f.pos.x, z: f.pos.z })),
       reefs: world.reef.clusters,
+      deepReef: world.reef.deep,
       cave: world.cave.info,
       crabDen: world.coconutCrab.den,
       geckoRock: world.gecko.rock,
@@ -1374,6 +1375,23 @@ window.__beach = {
     player.yaw = Math.atan2(x - cl.x, z - cl.z);
     player.pitch = -0.12;
     return { cluster: [+cl.x.toFixed(1), +cl.z.toFixed(1)], depth: +(-cl.h).toFixed(1) };
+  },
+  // hang mid-water over the deep garden down the drop-off, looking along the
+  // slope. It sits inside the swim fence, so the teleport sticks (the clamp
+  // and the buoyancy silently walk anything placed past SWIM_MAX back in).
+  deepdive(above = 3.5) {
+    const dg = world.reef.deep;
+    if (!dg) return 'no deep garden on this island';
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const az = Math.atan2(dg.z, dg.x);
+    const x = dg.x + Math.cos(az) * dg.r * 0.4, z = dg.z + Math.sin(az) * dg.r * 0.4;
+    player.pos.set(x, islandHeight(x, z) + above, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - dg.x, z - dg.z);
+    player.pitch = -0.15;
+    return { garden: [+dg.x.toFixed(1), +dg.z.toFixed(1)], r: +dg.r.toFixed(1), depth: +(-dg.h).toFixed(1) };
   },
   // hang in the water off the nth lobster's crevice, looking into it. The
   // default floats you ~3.4 m out: inside the 6 m its antennae start
