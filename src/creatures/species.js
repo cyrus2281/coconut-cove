@@ -3,7 +3,9 @@
 // parametric body, a painted mirrored skin with a matching bump map, and the
 // instanced swim material. sealife.js gives them brains; the /components
 // viewer shows them one at a time. (The blacktip shark is not one of these:
-// it has its own CPU-flexed rig in shark.js.)
+// it has its own CPU-flexed rig in shark.js.) All eight swim for real in the
+// cove's home waters, the seas off coastal New Guinea — keep any new species
+// native to those reefs too.
 
 import { mulberry32 } from '../core/rng.js';
 import { fishGeometry, fishTexture, tintFinStrip, fishMaterial } from './fishcraft.js';
