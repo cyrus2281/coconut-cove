@@ -2145,7 +2145,11 @@ export function buildTerrain(maps) {
   const group = new THREE.Group();
   group.name = 'terrain';
 
-  const reach = S.SHORE_RANGE.max + 90; // last chunk ring: seabed flattening out
+  // Last chunk ring: seabed flattening out. Rides the swim fence (SWIM_MAX in
+  // player.js, 85m) plus 20m so a swimmer pinned on the line still sees drawn
+  // floor to the fog, never the torn edge of the world. (Not imported: player
+  // already imports this module, and 20m of margin outlives a cycle.)
+  const reach = S.SHORE_RANGE.max + 105;
   const half = Math.ceil(reach / CHUNK);
   for (let cj = -half; cj < half; cj++) {
     for (let ci = -half; ci < half; ci++) {
@@ -2159,7 +2163,7 @@ export function buildTerrain(maps) {
           if (d < dMin) dMin = d;
         }
       }
-      if (dMin > 90) continue; // flat deep floor: the ocean covers it
+      if (dMin > 105) continue; // flat deep floor: the ocean covers it
       // the cay is a walkable islet — keep it on the fine grid
       const ccx = x0 + CHUNK / 2 - S.CAY_POS.x, ccz = z0 + CHUNK / 2 - S.CAY_POS.z;
       const nearCay = Math.hypot(ccx, ccz) < 26 + CHUNK * 0.75;
