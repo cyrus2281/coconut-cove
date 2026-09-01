@@ -321,7 +321,10 @@ Everything is generated at startup from seeded noise — geometry, textures
   meadow sand, warty sea cucumbers doing gloriously little: creeping
   centimetres a minute, curling their feeding tentacles into the mouth one
   at a time, and slowly packing themselves shorter and fatter if you crowd
-  one (leave it alone twenty seconds and it creaks back out).
+  one (leave it alone twenty seconds and it creaks back out). Scarlet reef
+  crabs scuttle the gardens' sandy aprons and the deep garden's lanes,
+  waving their claws as they go; swim in close and they throw both up and
+  bolt sideways.
 - **A reef octopus** — denned in the coral-garden boulders (arm tips and gold
   eyes by day, probing the rocks arm by arm at night), it freezes and matches
   whatever it sits on when you swim up looking; crowd it and it jets away on
