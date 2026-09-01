@@ -7,10 +7,11 @@
 // height of the ground under it, so the sole pours over dips and humps and
 // the animal reads as heavy, never as a rigid capsule someone dropped. Big
 // conical papillae march down the back in broken rows as real geometry with
-// pale baked tips; a canvas hide (three of them — chocolate, olive, and a
-// near-black maroon — so a garden's worth never reads as clones) carries the
-// blotches, the girth wrinkles, the tube-feet rows peeking from under the
-// sole, and a strong bump map of warts the geometry is too coarse to hold.
+// pale baked tips; a canvas hide (three of them — the pinkfish's rose-bellied
+// charcoal, the lollyfish's sand-dusted jet, the black teatfish's pale-dusted
+// coal — so a garden's worth never reads as clones) carries the blotches, the
+// girth wrinkles, the tube-feet rows peeking from under the sole, and a
+// strong bump map of warts the geometry is too coarse to hold.
 // Contact shadow is baked into vertex color at the sole rim, which is what
 // keeps a static body from floating over the sand it is supposed to press.
 //
@@ -38,25 +39,27 @@ const sm = (a, b, x) => {
 const lerp = THREE.MathUtils.lerp;
 
 // ---------------------------------------------------------------- variants
-// rgb triplets 0-255. lenK/girthK reshape the loaf so the variants differ in
-// build as well as coat: the olive one runs long and lean, the maroon squat.
+// rgb triplets 0-255, each coat anchored on an Indo-Pacific Holothuria of
+// these very reef flats. lenK/girthK reshape the loaf so the variants differ
+// in build as well as coat: the lollyfish runs long and lean, the teatfish
+// squat.
 export const CUCUMBER_VARIANTS = [
-  { // dark chocolate hide under cream blotches (the classic donkey dung)
-    back: [52, 32, 20], flank: [96, 62, 38], sole: [178, 150, 116],
-    blotch: [206, 176, 130], mottle: [26, 16, 10], wart: [226, 199, 158],
-    tent: [0.26, 0.15, 0.09], tentTip: [0.62, 0.50, 0.36],
+  { // the pinkfish (H. edulis): charcoal-black back over a dusky rose belly
+    back: [24, 17, 21], flank: [112, 58, 60], sole: [204, 130, 126],
+    blotch: [174, 106, 102], mottle: [16, 10, 12], wart: [220, 144, 132],
+    tent: [0.24, 0.11, 0.11], tentTip: [0.64, 0.42, 0.38],
     lenK: 1.0, girthK: 1.05,
   },
-  { // rubble olive, sage blotches, a sandy belly
-    back: [44, 50, 26], flank: [82, 88, 46], sole: [168, 158, 118],
-    blotch: [172, 176, 122], mottle: [18, 22, 12], wart: [206, 208, 156],
-    tent: [0.17, 0.20, 0.10], tentTip: [0.58, 0.60, 0.40],
+  { // the lollyfish (H. atra): jet black under a dusting of the sand it wears
+    back: [17, 16, 15], flank: [31, 29, 26], sole: [38, 35, 30],
+    blotch: [178, 162, 126], mottle: [6, 6, 7], wart: [150, 140, 114],
+    tent: [0.09, 0.085, 0.08], tentTip: [0.32, 0.29, 0.24],
     lenK: 1.16, girthK: 0.86,
   },
-  { // near-black maroon with brick freckles and rust warts
-    back: [38, 18, 20], flank: [78, 34, 30], sole: [156, 118, 100],
-    blotch: [142, 74, 52], mottle: [14, 8, 10], wart: [212, 128, 84],
-    tent: [0.22, 0.09, 0.08], tentTip: [0.66, 0.42, 0.28],
+  { // the black teatfish (H. whitmaei): a coal loaf under a pale sand film
+    back: [25, 23, 22], flank: [46, 42, 37], sole: [72, 65, 54],
+    blotch: [194, 180, 148], mottle: [8, 8, 9], wart: [208, 194, 160],
+    tent: [0.12, 0.11, 0.10], tentTip: [0.46, 0.42, 0.34],
     lenK: 0.86, girthK: 1.14,
   },
 ];

@@ -1,6 +1,8 @@
 // Reef crabs. The ghost crab's own puppet (creatures/crab.js) sent below
-// the tide line: a handful of scarlet-shelled crabs working the sandy
-// aprons of the coral gardens, and a pair down in the deep garden.
+// the tide line: a handful of seven-eleven crabs (Carpilius maculatus,
+// cream shells stamped with eleven oxblood spots, an icon of these reefs)
+// working the sandy aprons of the coral gardens, and a pair down in the
+// deep garden.
 // Placement draws only from subSeed('seaCrabs'); everything at runtime
 // rolls Math.random(), so the update is gate-legal (the frogs' trick) and
 // can never disturb another system's seeded draws. They scuttle sideways
@@ -16,16 +18,69 @@ import { buildCrab } from '../creatures/crab.js';
 
 const FAR2 = 90 * 90, MID2 = 26 * 26; // the sealife gating bands
 
+// The eleven spots of Carpilius maculatus, painted straight onto this crab's
+// own carapace canvas (every crab bakes its own, so the ghost crab's shared
+// painter never learns about them). Layout per the field guides: seven big
+// spots on the crown — a pair up front, a median flanked by the two big
+// shoulder spots mid-shell, an inner pair aft — and four smaller near the
+// edges, an outer aft pair and one low on each flank. Coordinates are the
+// carapace sphere's own uv: theta wraps the shell with the brow at 90, phi
+// runs pole (0) to belly (180), and a spot near the pole is painted wide in
+// x because the uvs converge there. The jitter rng is a local fixed-seed
+// stream keyed by crab index, so the island's seeded placement never pays
+// a draw for paint.
+function paintCarpiliusSpots(map, crabIndex) {
+  const S = map.image.width;
+  const r2 = mulberry32(1758 + crabIndex * 131); // Linnaeus names the crab
+  const SPOTS = [ // [theta deg, phi deg, radius px]
+    [70, 46, 8.5], [110, 46, 8.5],            // the front pair
+    [90, 20, 9], [32, 52, 11], [148, 52, 11], // the middle three
+    [250, 38, 8], [290, 38, 8],               // the aft inner pair
+    [222, 58, 6.5], [318, 58, 6.5],           // the aft outer pair, smaller
+    [0, 72, 6], [180, 72, 6],                 // one low on each flank
+  ];
+  const g = map.image.getContext('2d');
+  for (const [th, ph, r0] of SPOTS) {
+    const x = (((th / 360) * S + (r2() - 0.5) * 6) + S) % S;
+    const y = (ph / 180) * S + (r2() - 0.5) * 4;
+    const ry = r0 * (0.9 + r2() * 0.2);
+    const rx = ry / Math.max(Math.sin((ph / 180) * Math.PI), 0.35);
+    // oxblood: a soft rim, a dense body, a darker heart pooled low; a spot
+    // near the u seam is painted twice, once per side, so it wraps whole
+    const spans = [0];
+    if (x < rx * 1.3) spans.push(S);
+    else if (x > S - rx * 1.3) spans.push(-S);
+    for (const dx of spans) {
+      g.fillStyle = 'rgba(110,20,24,0.45)';
+      g.beginPath();
+      g.ellipse(x + dx, y, rx * 1.18, ry * 1.18, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(104,16,20,0.9)';
+      g.beginPath();
+      g.ellipse(x + dx, y, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(64,8,12,0.55)';
+      g.beginPath();
+      g.ellipse(x + dx + rx * 0.08, y + ry * 0.14, rx * 0.55, ry * 0.55,
+        0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  map.needsUpdate = true;
+}
+
 export function buildSeaCrabs(player, reef) {
   const group = new THREE.Group();
   group.name = 'seacrabs';
   const rand = mulberry32(subSeed('seaCrabs'));
 
-  // Sally Lightfoot colors: scarlet and vermilion, the odd violet-red.
-  // Nothing on the beach wears these, so red on the sand always means reef.
+  // Carpilius ground colors: porcelain cream-tan, the odd animal blushing
+  // pink. Nothing on the beach wears the oxblood spots painted over it, so
+  // spots on the sand always mean reef. The ternary and both hue rolls
+  // still spend exactly one rand() each — the seeded stream never moves.
   const tint = () => new THREE.Color().setHSL(
-    (rand() < 0.75 ? 0.985 + rand() * 0.045 : 0.83 + rand() * 0.05) % 1,
-    0.62 + rand() * 0.2, 0.34 + rand() * 0.1);
+    (rand() < 0.75 ? 0.055 + rand() * 0.03 : 0.015 + rand() * 0.03) % 1,
+    0.30 + rand() * 0.16, 0.52 + rand() * 0.10);
 
   // 4-7 on the shallow gardens' aprons (the cucumbers' band, where a crab
   // reads against open sand), plus two down in the deep garden
@@ -57,13 +112,18 @@ export function buildSeaCrabs(player, reef) {
   const crabs = [];
   for (const site of sites) {
     const parts = buildCrab(tint());
-    // the carapace bake warms every tint 45% toward dry sand (right for a
-    // ghost crab, fatal for a scarlet one) — the shell material's color
-    // multiplier pulls it back to reef red without touching the texture
-    const gb = 0.5 + rand() * 0.16;
+    // the carapace bake warms every tint 45% toward dry sand — camouflage
+    // on a ghost crab, and for Carpilius exactly the porcelain cream the
+    // species wears, so the shell multiplier only adds a faint per-crab
+    // pink-tan blush (still the one draw it always was); the eleven spots
+    // go on over the finished bake
+    const gb = 0.90 + rand() * 0.08;
     parts.group.traverse((o) => {
       if (!o.isMesh) return;
-      if (o.material && o.material.bumpMap) o.material.color.setRGB(1.0, gb, gb * 0.9);
+      if (o.material && o.material.bumpMap) {
+        o.material.color.setRGB(1.0, gb, gb * 0.92);
+        paintCarpiliusSpots(o.material.map, crabs.length);
+      }
       // no shadow pass down here: a caster that moves would also need a
       // tracker (rebuildShadowTrackers), and sunlight shadows are long gone
       // at reef depth anyway

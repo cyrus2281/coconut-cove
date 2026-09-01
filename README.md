@@ -316,22 +316,23 @@ Everything is generated at startup from seeded noise — geometry, textures
   around you, stingrays gliding over the meadows (they bury themselves in
   the sand to rest), cruising green sea turtles that rise to breathe,
   shy blacktip reef sharks patrolling the deeper water, moon jellies pulsing
-  near the surface (they glow at night), and a moray eel gaping from its
+  near the surface (they glow at night), and a giant moray gaping from its
   den. Everything swims — tails whip, wings ripple, flippers fly. And on the
   meadow sand, warty sea cucumbers doing gloriously little: creeping
   centimetres a minute, curling their feeding tentacles into the mouth one
   at a time, and slowly packing themselves shorter and fatter if you crowd
-  one (leave it alone twenty seconds and it creaks back out). Scarlet reef
-  crabs scuttle the gardens' sandy aprons and the deep garden's lanes,
-  waving their claws as they go; swim in close and they throw both up and
-  bolt sideways.
+  one (leave it alone twenty seconds and it creaks back out). Seven-eleven
+  crabs — cream shells stamped with the species' eleven oxblood spots —
+  scuttle the gardens' sandy aprons and the deep garden's lanes, waving
+  their claws as they go; swim in close and they throw both up and bolt
+  sideways.
 - **A reef octopus** — denned in the coral-garden boulders (arm tips and gold
   eyes by day, probing the rocks arm by arm at night), it freezes and matches
   whatever it sits on when you swim up looking; crowd it and it jets away on
   its siphon, or inks and slips into a crevice.
-- **Spiny lobsters** — one or two den under boulder ledges by the coral
-  gardens, crouched against the crevice dark with their long spiny antennae
-  reaching out, sweeping the water and swinging onto your bearing as you
+- **Painted spiny lobsters** — one or two den under boulder ledges by the
+  coral gardens, crouched against the crevice dark with their long white
+  antennae reaching out, sweeping the water and swinging onto your bearing as you
   close in; at night they walk the garden floor picking at the substrate,
   back into the den antennae-last if you press them, and a too-close pass
   earns one fast backwards tail-flip.
@@ -444,8 +445,8 @@ where they live rather than by when they were written:
   (holding station, sculling, flaring its gills) and cave crickets, perched
   and then scattering.
   **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
-  **The reef**: all eight reef fish, the moray in its den, the spiny lobster
-  and a sea cucumber (feeding, resting, or packing itself up). **Open water**:
+  **The reef**: all eight reef fish, the giant moray in its den, the painted
+  spiny lobster and a sea cucumber (feeding, resting, or packing itself up). **Open water**:
   the shark, the whale shark (cruise / filter feed / dive away), the dolphin,
   the green turtle and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
