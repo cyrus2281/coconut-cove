@@ -298,8 +298,18 @@ Everything is generated at startup from seeded noise — geometry, textures
 - **Coral reefs** — seeded gardens on the offshore shelf: boulder mounds
   crusted pink with coralline algae, brain corals wearing painted maze
   grooves, staghorn thickets, table corals, swaying gorgonian sea fans, tube
-  sponges, anemones with glowing tentacle tips, urchins, starfish, seagrass
-  meadows — and giant clams that snap shut if you loom over them.
+  sponges, flowering lettuce-coral rosettes, sprays of sea whips, anemones
+  with glowing tentacle tips, urchins, starfish, kelp fringes, seagrass
+  meadows — and giant clams that snap shut if you loom over them. The
+  rosettes, whips and anemones are faintly bioluminescent: swim out after
+  dark and the gardens breathe with light, brightest on plankton nights.
+- **The deep garden** — follow the sea floor over the drop-off and a single
+  grand garden climbs the wall itself, four times the size of anything on
+  the shelf: a swaying strap-kelp forest with terraces of rosettes, whips
+  and man-high gorgonians between open sand lanes, its own schools of fish,
+  clownfish, a drift of moon jellies hanging over the canopy, and two giant
+  clams bigger than any inshore. It sits inside the swim fence, on the
+  whale shark's own cruising lane, and it is marked on the chart.
 - **Life below** — sergeant majors, blue tangs, yellow tangs, butterflyfish
   pairs, an emperor angelfish, parrotfish, clownfish that tuck into their
   anemones when you get close, a shimmering fusilier bait ball that parts
@@ -311,7 +321,10 @@ Everything is generated at startup from seeded noise — geometry, textures
   meadow sand, warty sea cucumbers doing gloriously little: creeping
   centimetres a minute, curling their feeding tentacles into the mouth one
   at a time, and slowly packing themselves shorter and fatter if you crowd
-  one (leave it alone twenty seconds and it creaks back out).
+  one (leave it alone twenty seconds and it creaks back out). Scarlet reef
+  crabs scuttle the gardens' sandy aprons and the deep garden's lanes,
+  waving their claws as they go; swim in close and they throw both up and
+  bolt sideways.
 - **A reef octopus** — denned in the coral-garden boulders (arm tips and gold
   eyes by day, probing the rocks arm by arm at night), it freezes and matches
   whatever it sits on when you swim up looking; crowd it and it jets away on
@@ -375,8 +388,10 @@ Everything is generated at startup from seeded noise — geometry, textures
   shelf than over the drop-off — are the same biome mask the ground shader
   blends by, so the map and the island can never disagree. The footpath is
   the real trail polyline as a dotted ink path; the fig, the two camps, the
-  cairn, the wreck's ribs, the reef, the ponds, the cay, the clifftop
-  lookout and the trailhead each get a tiny ink glyph on their true world
+  cairn, the wreck's ribs, the reef (its glyph sized to the garden it
+  marks), the deep garden past the drop-off (a dashed shoal ring around
+  swaying kelp fronds), the ponds, the cay, the clifftop lookout and the
+  trailhead each get a tiny ink glyph on their true world
   position, and anything that would be drawn on top of something else steps
   aside and keeps a hairline back to where it really is. Animals appear only
   where the seed actually fixes a home: the parrots' kapok roost, the bat
@@ -452,8 +467,9 @@ where they live rather than by when they were written:
   campfire (blazing / squall / after the rain), the hammock slung between two
   palms, the walker's cairn and the wrecked hull dug out of its dune.
 - **Coral garden** — **corals**: brain, staghorn in both morphs, table coral,
-  sea fan, barrel sponge. **Sea floor**: anemone, urchin, sea star, seagrass,
-  reef boulder, and a giant clam that slams shut on cue.
+  sea fan, barrel sponge, lettuce coral, sea whips. **Sea floor**: anemone,
+  urchin, sea star, seagrass, strap kelp, reef boulder, and a giant clam
+  that slams shut on cue.
 - **Landscape** — **the cave**: dripstone and flowstone lifted out of a real
   chamber (at the arch, or deep in — the two ends of the cave's own dark), a
   glowworm colony on its silk (lit up / doused) and the still pool with a drip

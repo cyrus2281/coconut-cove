@@ -14,6 +14,11 @@ it names. The measured analysis behind the performance rules is PR #22.
   flipped rejection regrows a different island).
 - Splitting or bucketing OUTPUT (meshes, buffers) from coordinates that are
   already drawn is always safe — that is how the reef/palms/grass are split.
+- The deep garden draws from `subSeed('reefDeep')` and its fauna from
+  `subSeed('sealife2')`; it lives in `reef.deep`, never in `reef.clusters` —
+  pushing it into the cluster list steals the moray's den to the drop-off,
+  breaks the audit's shallow depth gate and teleports `__beach.dive(n)` past
+  the swim fence (see the comment at the deep-garden block in reef.js).
 - Prove it: `__beach.auditMany([2281, 7, 424242])` must stay deterministic
   with zero fails, and hashing geometry/instance buffers per scene group
   before/after must match for untouched families.
@@ -186,6 +191,13 @@ The cave is the only place on the island where the ground is not a function of
   main pass and shadow pass alike. Bucket instead, from already-drawn
   coordinates: reef 24m cells, palms 48m, grass/wrack 60m, reeds per pond.
   Share the material across buckets so no new programs compile.
+- While the eye is submerged the reef's buckets sleep past 90m of the
+  player (`bucketMeshes` in reef.js): the sea fog (density ≥0.047) proves
+  nothing culled could be seen. The cull only runs underwater — from the
+  cliff tops the shallows read through clear water, so no such cull is
+  legal above the surface. New reef kinds ride it for free; a new
+  UNDERWATER family outside reef.group needs its own, or it pays full
+  rasterization for gardens the fog already ate.
 - Build index buffers as preallocated typed arrays sized up front, matching
   `setIndex`'s Uint16/Uint32 rule (see `MeshData` in palms.js and
   `chunkGeometry` in island.js).

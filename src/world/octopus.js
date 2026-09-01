@@ -33,18 +33,21 @@ const TONES = {
   sand: { c: 0xd1b184, rough: 0.85 },
 };
 
-export function buildOctopus(player, reef) {
+// `tag` keys this animal's own seed stream (octopus 0 keeps the classic
+// 'octopus' stream, so old islands keep their old resident); `clusterIdx`
+// walks the garden size order so a colony of them never shares a den.
+export function buildOctopus(player, reef, tag = '', clusterIdx = 1) {
   const group = new THREE.Group();
-  group.name = 'octopus';
-  const rand = mulberry32(subSeed('octopus'));
+  group.name = 'octopus' + tag;
+  const rand = mulberry32(subSeed('octopus' + tag));
 
   // ---- the den: among the boulders of a coral garden ----
-  // The moray took the biggest cluster; the octopus takes the next one down
-  // when the island grew more than one, so the two ambushes are two swims.
+  // The moray took the biggest cluster; the octopuses take the next ones
+  // down when the island grew more than one, so every ambush is its own swim.
   const clusters = reef.clusters.length
     ? [...reef.clusters].sort((a, b) => b.r - a.r)
     : [{ x: shoreRadius(0) + 20, z: 0, r: 4, h: -3 }];
-  const cl = clusters[Math.min(1, clusters.length - 1)];
+  const cl = clusters[Math.min(clusterIdx, clusters.length - 1)];
 
   // metres of open sand around (x, z) beyond the nearest coral prop's own
   // footprint: the corals are seed-frozen and cannot move out of the den's
@@ -143,7 +146,9 @@ export function buildOctopus(player, reef) {
   }
   // the moray's rock is furniture a jet must round too, and so are the
   // garden's own chunky corals: a burst through a brain coral reads as a bug
-  if (reef.eelDen) obstacles.push({ x: reef.eelDen.x, z: reef.eelDen.z, r: 1.5 });
+  for (const d of reef.eelDens || (reef.eelDen ? [reef.eelDen] : [])) {
+    obstacles.push({ x: d.x, z: d.z, r: 1.5 });
+  }
   const jetProps = (reef.props || []).filter((o) =>
     Math.hypot(o.x - cl.x, o.z - cl.z) < cl.r + 12);
 

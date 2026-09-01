@@ -36,6 +36,7 @@ import { caveSpecimens } from '../world/cave.js';
 import {
   reefGeometry, reefMaterial, clamAssets, clamRig,
   FAN_TINTS, SPONGE_TINTS, STAR_TINTS, ANEM_TINTS,
+  KELP_TINTS, LETTUCE_TINTS, WHIP_TINTS,
 } from '../world/reef.js';
 import {
   spiralShellGeometry, scallopGeometry, clamGeometry, starfishGeometry,
@@ -721,12 +722,15 @@ export const PROPS = [
   reefEntry('table', 'table coral', 'corals', { scale: 1.2 }),
   reefEntry('fan', 'sea fan', 'corals', { scale: 1.1, tints: FAN_TINTS }),
   reefEntry('sponge', 'barrel sponge', 'corals', { scale: 1.1, tints: SPONGE_TINTS }),
+  reefEntry('lettuce', 'lettuce coral', 'corals', { scale: 1.2, tints: LETTUCE_TINTS }),
+  reefEntry('whip', 'sea whips', 'corals', { scale: 1.15, tints: WHIP_TINTS }),
 
   // --------------------------------------------------------------- sea floor
   reefEntry('anemone', 'anemone', 'seafloor', { scale: 1.4, tints: ANEM_TINTS }),
   reefEntry('urchin', 'sea urchin', 'seafloor', { scale: 1.4 }),
   reefEntry('star', 'sea star', 'seafloor', { scale: 1.4, tints: STAR_TINTS }),
   reefEntry('grass', 'seagrass', 'seafloor', { scale: 1.3 }),
+  reefEntry('kelp', 'strap kelp', 'seafloor', { scale: 0.9, tints: KELP_TINTS }),
   reefEntry('rock', 'reef boulder', 'seafloor', { scale: 1.0 }),
   {
     id: 'clam', label: 'giant clam', section: 'seafloor', env: 'water',

@@ -38,7 +38,7 @@ import { buildWhaleSharkMesh, WHALESHARK_LEN } from '../creatures/whaleshark.js'
 // The lane: the drop-off itself. The shelf slides from about two metres of
 // water 30 m past the shoreline to the 14 m sea floor at 78 m, so this band
 // holds the eight to twelve metres a whale shark wants — past the reef
-// gardens (9-43 m out), inside the swim fence (72 m): you can go and swim
+// gardens (9-43 m out), inside the swim fence (85 m): you can go and swim
 // beside it, which is the entire point of where the lane sits.
 const LANE_IN = 54, LANE_OUT = 66;
 const ENTER_R = 150;   // it slides in from open water, this far outside the lane

@@ -42,12 +42,18 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   const range = shoreRange();
   const cay = cayCenter();
   const reefs = (live.reefs || []).map((c) => ({ x: c.x, z: c.z, r: c.r }));
+  const deep = live.deepReef
+    ? { x: live.deepReef.x, z: live.deepReef.z, r: live.deepReef.r }
+    : null;
 
   // the chart frames the island and everything it owns, with a hand's width
   // of open sea round the outside
   let ext = range.max + 6;
   ext = Math.max(ext, Math.hypot(cay.x, cay.z) + CAY_R + 12);
   for (const c of reefs) ext = Math.max(ext, Math.hypot(c.x, c.z) + c.r + 8);
+  // the deep garden pulls the sheet out to the drop-off: a survey that
+  // leaves its grandest find off the paper is not a survey
+  if (deep) ext = Math.max(ext, Math.hypot(deep.x, deep.z) + deep.r + 8);
   ext = Math.min(ext * 1.02, hmapHalf());
 
   // ---- height + biome samplers, off the baked maps when we have them ----
@@ -138,6 +144,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
     add('lookout', l, 'the lookout');
   }
   reefs.forEach((c, i) => add('reef', c, i === 0 ? 'coral' : '', { r: c.r }));
+  if (deep) add('deepgarden', deep, 'the deep garden', { r: deep.r });
   // fauna, but only the ones whose home the seed actually fixes: the pod
   // works whatever bearing the sun is on, the gulls and the nesting turtle
   // pick their beach on the night, so none of them belong on a chart.
@@ -159,7 +166,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
     seed: seed >>> 0,
     ext, step, G,
     gh, gs, gsand, grock, gwood, hMax,
-    coast, cay: { ...cay, r: CAY_R },
+    coast, cay: { ...cay, r: CAY_R }, deep,
     ponds, trails: ti.paths, marks,
     range, summit: s,
   };
@@ -408,6 +415,27 @@ const GLYPH = {
       ctx.lineTo(u * s + s * 0.4, -s * 0.42);
       ctx.stroke();
     }
+  },
+  deepgarden(ctx, s) {
+    // three tall kelp straps swaying one way, over a small coral tuft: the
+    // reef glyph's grown-up sibling, so the two read as kin at a glance
+    for (let i = 0; i < 3; i++) {
+      const u = (i - 1) * 0.5;
+      const h = 1.35 - Math.abs(i - 1) * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(u * s, s * 0.75);
+      ctx.bezierCurveTo(
+        u * s - s * 0.18, s * 0.2,
+        u * s + s * 0.3, -s * (h * 0.45),
+        u * s + s * 0.12, -s * h);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.5, s * 0.75);
+    ctx.lineTo(-s * 0.68, s * 0.38);
+    ctx.moveTo(s * 0.5, s * 0.75);
+    ctx.lineTo(s * 0.7, s * 0.42);
+    ctx.stroke();
   },
   parrots(ctx, s) {
     ctx.beginPath(); // body and a long tail
@@ -793,6 +821,26 @@ export function drawAtlas(canvas, opts = {}) {
     strokeThrough(ctx, pp, true);
   }
 
+  // the deep garden: a dashed ring out past the drop-off, washed faintly
+  // green — engraved the way a real chart marks a shoal worth diving
+  if (chart.deep) {
+    const dp = [];
+    for (let i = 0; i < 44; i++) {
+      const a = (i / 44) * Math.PI * 2;
+      const r = chart.deep.r * (1 + 0.13 * Math.sin(3 * a + 0.7) + 0.07 * Math.sin(6 * a + 2.1));
+      dp.push(pen(...project(chart.deep.x + Math.cos(a) * r, chart.deep.z + Math.sin(a) * r), size * 0.0012));
+    }
+    ctx.fillStyle = 'rgba(96,150,132,0.14)';
+    strokeThrough(ctx, dp, true);
+    ctx.fill();
+    ctx.save();
+    ctx.setLineDash([size * 0.0042, size * 0.0052]);
+    ctx.strokeStyle = ink(0.5);
+    ctx.lineWidth = size * 0.0013;
+    strokeThrough(ctx, dp, true);
+    ctx.restore();
+  }
+
   // ---- 5. the footpath ---------------------------------------------------
   ctx.save();
   ctx.lineCap = 'round';
@@ -853,13 +901,14 @@ export function drawAtlas(canvas, opts = {}) {
   ];
   const hits = (b) => taken.some((t) => !(b[2] < t[0] || b[0] > t[2] || b[3] < t[1] || b[1] > t[3]));
   const SCALED = {
-    summit: 1.5, peak: 1.15, reef: 0.72, cay: 1.0, pond: 0, trailhead: 0.6,
-    cave: 1.25, aven: 0.85,
+    summit: 1.5, peak: 1.15, reef: 0.72, deepgarden: 1.05, cay: 1.0, pond: 0,
+    trailhead: 0.6, cave: 1.25, aven: 0.85,
   };
   // who gets to keep their true spot when two glyphs want the same paper
   const PRIORITY = [
     'summit', 'peak', 'cay', 'pond', 'cave', 'aven', 'camp', 'fig', 'cairn',
-    'wreck', 'lookout', 'trailhead', 'parrots', 'bats', 'crab', 'gecko', 'reef',
+    'wreck', 'lookout', 'trailhead', 'parrots', 'bats', 'crab', 'gecko',
+    'deepgarden', 'reef',
   ];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -874,7 +923,9 @@ export function drawAtlas(canvas, opts = {}) {
     const [tx, ty] = project(m.x, m.z);
     const draw = GLYPH[m.kind];
     // a pond is not a glyph: its own wash and bank are the drawing
-    const k = SCALED[m.kind] === undefined ? 1 : SCALED[m.kind];
+    let k = SCALED[m.kind] === undefined ? 1 : SCALED[m.kind];
+    // a coral glyph grows with its garden, within engraving manners
+    if (m.kind === 'reef' && m.r) k *= clamp(m.r / 7.5, 0.85, 1.3);
     const r = gs * (k > 0 ? k : 1);
     let px = tx, py = ty, moved = false;
     if (draw && k > 0) {

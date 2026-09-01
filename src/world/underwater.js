@@ -62,10 +62,15 @@ export const UW_CAUSTIC_FRAG = /* glsl */ `
 
 // Convenience: give a MeshStandardMaterial the underwater treatment. `name`
 // keys the shader cache; `sway` (0..1) adds a gentle current-rock driven by
-// height above each instance's own base.
-export function uwPatch(mat, name, { sway = 0, swaySpeed = 1.0 } = {}) {
+// height above each instance's own base; `glow` (0..1) is bioluminescence:
+// after dark the material's palest parts (rims, tips — luminance-masked, so
+// the mask ships in the vertex colors it already has) re-emit their own
+// diffuse color, breathing slowly, brighter on uBio plankton nights. Costs
+// zero geometry and zero lights: it rides the same fragment the caustics do.
+export function uwPatch(mat, name, { sway = 0, swaySpeed = 1.0, glow = 0 } = {}) {
   mat.onBeforeCompile = (shader) => {
     uwAttach(shader);
+    shader.uniforms.uBio = uniforms.uBio;
     shader.vertexShader = UW_VERT_DECL + shader.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${sway > 0 ? `{
@@ -85,11 +90,18 @@ export function uwPatch(mat, name, { sway = 0, swaySpeed = 1.0 } = {}) {
     if (sway > 0) {
       shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader;
     }
-    shader.fragmentShader = UW_FRAG_DECL + shader.fragmentShader
+    shader.fragmentShader = UW_FRAG_DECL + 'uniform float uBio;\n' + shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${UW_CAUSTIC_FRAG}`);
+        ${UW_CAUSTIC_FRAG}
+        ${glow > 0 ? `{
+          float uwDusk = 1.0 - smoothstep(0.04, 0.22, uSunI);
+          float uwLum = dot(diffuseColor.rgb, vec3(0.45));
+          float uwBreathe = 0.7 + 0.3 * sin(uTime * 0.8 + vWPos.x * 0.6 + vWPos.z * 0.8);
+          totalEmissiveRadiance += diffuseColor.rgb * (uwLum * uwLum)
+            * ${glow.toFixed(3)} * uwDusk * uwBreathe * (0.45 + 0.85 * min(uBio, 1.2));
+        }` : ''}`);
   };
-  mat.customProgramCacheKey = () => `uw-${name}-${sway}-${swaySpeed}`;
+  mat.customProgramCacheKey = () => `uw-${name}-${sway}-${swaySpeed}-${glow}`;
   return mat;
 }
 

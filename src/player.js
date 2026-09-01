@@ -31,7 +31,12 @@ const MAX_WADE_DEPTH = 1.25; // walking deeper than this pushes you back
 const SWIM_ON = 1.12;   // water this deep floats you off your feet
 const SWIM_OFF = 0.95;  // wading back in: feet find the ground again
 const PADDLE = 1.3, SWIM = 2.7, SWIM_FAST = 4.7;
-export const SWIM_MAX = 72; // how far past the shoreline the cove lets you swim
+// How far past the shoreline the cove lets you swim. Raising it is not free:
+// the terrain only models the sea floor to SWIM_MAX + 20m (buildTerrain in
+// island.js keeps that margin), and past it the flat deep floor is simply not
+// drawn — a fence moved without moving the floor puts the torn edge of the
+// world inside fog range of a swimmer at the line.
+export const SWIM_MAX = 85;
 
 // The on-screen stick is a throttle, not a switch: how far the knob sits off
 // centre picks the gait, so an amble, a walk, a jog and a flat sprint are all

@@ -291,7 +291,7 @@ function makeBaitBall(lib, rand, sharkPos) {
 // school could not, so the flex drops to a quarter rate once they are too far
 // off for the tail beat to read.
 function makeSharks(rand) {
-  const n = 1 + (rand() < 0.4 ? 1 : 0);
+  const n = 2 + Math.floor(rand() * 3); // a patrol of 2-4
   const group = new THREE.Group();
   group.name = 'sharks';
   const sharks = [];
@@ -417,7 +417,7 @@ function makeSharks(rand) {
 
 // ----------------------------------------------------------------- rays
 function makeRays(rand, meadows) {
-  const n = 2 + (rand() < 0.5 ? 1 : 0);
+  const n = 3 + Math.floor(rand() * 4); // a fever of 3-6
   const geo = rayGeometry();
   wigAttribute(geo, n, rand);
   // the wings flap in the vertex shader, which carries the tips past the rest
@@ -533,7 +533,7 @@ function makeRays(rand, meadows) {
 
 // -------------------------------------------------------------- turtles
 function makeTurtles(rand) {
-  const n = 1 + (rand() < 0.4 ? 1 : 0);
+  const n = 2 + Math.floor(rand() * 3); // 2-4 cruisers
   const group = new THREE.Group();
   group.name = 'sea-turtles';
   const turtles = [];
@@ -673,13 +673,16 @@ function makeTurtles(rand) {
 }
 
 // ---------------------------------------------------------------- jellies
-function makeJellies(rand) {
+// `around` sites the drift inside one garden's disc instead of the open
+// coastal ring, and `hang` is how far under the surface they ride — the deep
+// garden's drift hangs metres down where the light shafts give out.
+function makeJellies(rand, { count = 9, around = null, hang = [1, 3] } = {}) {
   const geo = jellyGeometry();
   // measured by the bell: the fringe and the oral arms trail, and are meant to
   // sweep the sand rather than hold the jelly off it. The extra over the crown
   // is the hand's width of water moon jellies hang under rather than against.
   const body = swimBody(JELLY_BELL.up + 0.15, JELLY_BELL.down, 0.5);
-  const N = 9;
+  const N = count;
   const ph = new Float32Array(N);
   for (let i = 0; i < N; i++) ph[i] = rand() * Math.PI * 2;
   geo.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
@@ -693,15 +696,22 @@ function makeJellies(rand) {
   for (let i = 0; i < N; i++) {
     let jx = 0, jz = 0;
     for (let tries = 0; tries < 20; tries++) {
-      const az = rand() * Math.PI * 2;
-      const rr = shoreRadius(az) + 8 + rand() * 30;
-      jx = Math.cos(az) * rr; jz = Math.sin(az) * rr;
-      if (islandHeight(jx, jz) < -2.0) break;
+      if (around) {
+        const a = rand() * Math.PI * 2;
+        const rr = Math.sqrt(rand()) * around.r;
+        jx = around.x + Math.cos(a) * rr; jz = around.z + Math.sin(a) * rr;
+        if (islandHeight(jx, jz) < -5.0) break;
+      } else {
+        const az = rand() * Math.PI * 2;
+        const rr = shoreRadius(az) + 8 + rand() * 30;
+        jx = Math.cos(az) * rr; jz = Math.sin(az) * rr;
+        if (islandHeight(jx, jz) < -2.0) break;
+      }
     }
     jellies.push({
       x: jx,
       z: jz,
-      y: -1 - rand() * 2,
+      y: -hang[0] - rand() * (hang[1] - hang[0]),
       ph: ph[i],
       drift: 0.03 + rand() * 0.05,
       da: rand() * Math.PI * 2,
@@ -814,10 +824,75 @@ export function buildSealife(player, reef) {
   group.add(jellies.inst);
   systems.push(jellies);
 
-  const eel = makeEel(reef.eelDen);
-  if (eel) {
-    group.add(eel.group);
-    systems.push({ update: (t) => eel.update(t) });
+  // one moray per den the reef dug (one always, a second half the time)
+  for (const den of reef.eelDens || (reef.eelDen ? [reef.eelDen] : [])) {
+    const eel = makeEel(den);
+    if (eel) {
+      group.add(eel.group);
+      systems.push({ update: (t) => eel.update(t) });
+    }
+  }
+
+  // ---- the garden boost: more life where the gardens are ----
+  // Everything below draws from its own stream ('sealife2'), so all the
+  // fauna above regrows byte-identical whether or not this block changes.
+  // The extra shallow schools take the clusters the original eight no
+  // longer stretch to (the gardens grew from 7-9 to 9-11), and the deep
+  // garden gets a colony of its own: six schools, clownfish on its
+  // anemones, and a drift of moon jellies hanging over the kelp.
+  const rand2 = mulberry32(subSeed('sealife2'));
+  const extraDefs = [
+    { sp: 'sergeant', count: 12, spread: 2.4, hover: [0.3, 0.75], speed: [0.5, 0.9], fleeR: 4.5 },
+    { sp: 'blueTang', count: 7, spread: 2.6, hover: [0.35, 0.8], speed: [0.35, 0.6], fleeR: 5 },
+    { sp: 'yellowTang', count: 6, spread: 2.2, hover: [0.15, 0.45], speed: [0.3, 0.55], fleeR: 4 },
+    { sp: 'butterfly', count: 3, spread: 1.8, hover: [0.2, 0.5], speed: [0.25, 0.4], fleeR: 4 },
+  ];
+  extraDefs.forEach((d, i) => {
+    const cl = cluster(defs.length + i); // pick up where the first parcel stopped
+    const school = makeSchool({
+      geo: lib[d.sp].geo, mat: lib[d.sp].mat, count: d.count, rand: rand2,
+      anchor: { x: cl.x, z: cl.z }, spread: Math.min(d.spread, cl.r),
+      hover: d.hover, speed: d.speed, fleeR: d.fleeR, name: d.sp + 'x' + i,
+    });
+    group.add(school.inst);
+    systems.push(gate(school, cl.x, cl.z));
+  });
+
+  if (reef.deep) {
+    const dp = reef.deep;
+    // hover is the fraction of the water column above the floor: over 10m of
+    // water the low schools work the kelp canopy, the high ones hang in the
+    // blue where the whale shark's lane crosses the garden
+    const deepDefs = [
+      { sp: 'fusilier', count: 16, spread: 4.5, hover: [0.3, 0.65], speed: [0.5, 0.9], fleeR: 5 },
+      { sp: 'blueTang', count: 9, spread: 3.4, hover: [0.25, 0.55], speed: [0.35, 0.6], fleeR: 5 },
+      { sp: 'yellowTang', count: 7, spread: 2.8, hover: [0.08, 0.3], speed: [0.3, 0.55], fleeR: 4.5 },
+      { sp: 'butterfly', count: 4, spread: 2.4, hover: [0.12, 0.35], speed: [0.25, 0.4], fleeR: 4 },
+      { sp: 'angelfish', count: 3, spread: 3.0, hover: [0.15, 0.45], speed: [0.2, 0.35], fleeR: 5 },
+      { sp: 'parrotfish', count: 3, spread: 4.2, hover: [0.05, 0.25], speed: [0.25, 0.45], fleeR: 5 },
+    ];
+    deepDefs.forEach((d, i) => {
+      const a = (i / deepDefs.length) * Math.PI * 2 + rand2() * 0.9;
+      const rr = Math.sqrt(rand2()) * dp.r * 0.7;
+      const ax = dp.x + Math.cos(a) * rr, az = dp.z + Math.sin(a) * rr;
+      const school = makeSchool({
+        geo: lib[d.sp].geo, mat: lib[d.sp].mat, count: d.count, rand: rand2,
+        anchor: { x: ax, z: az }, spread: d.spread,
+        hover: d.hover, speed: d.speed, fleeR: d.fleeR, name: 'deep-' + d.sp + i,
+      });
+      group.add(school.inst);
+      systems.push(gate(school, ax, az));
+    });
+    const deepClown = makeClownfish(lib, reef.deepAnemones || [], rand2);
+    if (deepClown) {
+      group.add(deepClown.inst);
+      // one garden, one anchor: unlike the shallow clownfish (whose homes
+      // span every garden on the shelf) these can gate on their own reef
+      systems.push(gate(deepClown, dp.x, dp.z));
+    }
+    const deepJellies = makeJellies(rand2, { count: 5, around: dp, hang: [4, 8] });
+    group.add(deepJellies.inst);
+    systems.push(gate(deepJellies, dp.x, dp.z));
   }
 
   function update(t, dt) {

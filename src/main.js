@@ -56,6 +56,7 @@ import { buildSealife } from './world/sealife.js';
 import { buildOctopus } from './world/octopus.js';
 import { buildLobsters } from './world/lobster.js';
 import { buildSeaCucumbers } from './world/seacucumber.js';
+import { buildSeaCrabs } from './world/seacrabs.js';
 import { buildUnderwater } from './world/underwater.js';
 import { Player, SWIM_MAX } from './player.js';
 import { makeAudit } from './debug/audit.js';
@@ -215,8 +216,32 @@ function worldPhases(w) {
       scene.add(w.reef.group);
       w.sealife = buildSealife(player, w.reef);
       scene.add(w.sealife.group);
-      // the octopus dens off the reef's cluster data, on its own seed stream
-      w.octopus = buildOctopus(player, w.reef);
+      // the octopuses den off the reef's cluster data, each on its own seed
+      // stream: two to four of them, marching down the garden size order
+      // behind the moray's (the biggest garden stays the eel's). The first
+      // keeps the classic 'octopus' stream, so old islands keep their old
+      // resident in its old den.
+      {
+        const oCount = mulberry32(subSeed('octopusCount'));
+        const nOct = 2 + Math.floor(oCount() * 3);
+        const oList = [];
+        const oGroup = new THREE.Group();
+        oGroup.name = 'octopuses';
+        for (let i = 0; i < nOct; i++) {
+          const oc = buildOctopus(player, w.reef, i ? String(i) : '', 1 + i);
+          oGroup.add(oc.group);
+          oList.push(oc);
+        }
+        w.octopus = {
+          group: oGroup, list: oList,
+          update(t, dt) { for (const oc of oList) oc.update(t, dt); },
+          addObstacles(obs) { for (const oc of oList) oc.addObstacles(obs); },
+          // the first animal still answers the single-octopus debug surface
+          den: oList[0].den, stations: oList[0].stations, rig: oList[0].rig,
+          ink: oList[0].ink, state: oList[0].state, matchK: oList[0].matchK,
+          pos: oList[0].pos, force: oList[0].force,
+        };
+      }
       scene.add(w.octopus.group);
       // the lobsters den against the same gardens, off their own seed stream
       w.lobsters = buildLobsters(player, w.reef);
@@ -226,6 +251,9 @@ function worldPhases(w) {
       // the sea cucumbers graze the meadows and the sand between the gardens
       w.cucumbers = buildSeaCucumbers(player, w.reef);
       scene.add(w.cucumbers.group);
+      // and the reef crabs work the gardens' sandy aprons, plus the deep one
+      w.seacrabs = buildSeaCrabs(player, w.reef);
+      scene.add(w.seacrabs.group);
       // the pod works the deep water past the reef, on the sun's own bearing
       w.dolphins = buildDolphins(player, sky, audio);
       scene.add(w.dolphins.group);
@@ -414,8 +442,8 @@ function disposeWorld() {
     world.frogs.group, world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group,
-    world.lobsters.group, world.cucumbers.group, world.dolphins.group,
-    world.whaleshark.group,
+    world.lobsters.group, world.cucumbers.group, world.seacrabs.group,
+    world.dolphins.group, world.whaleshark.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -626,6 +654,7 @@ function surveyThisIsland() {
     live: {
       fires: world.campfire.fires.map((f) => ({ where: f.where, x: f.pos.x, z: f.pos.z })),
       reefs: world.reef.clusters,
+      deepReef: world.reef.deep,
       cave: world.cave.info,
       crabDen: world.coconutCrab.den,
       geckoRock: world.gecko.rock,
@@ -912,6 +941,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.octopus.update(t, dt);
   world.lobsters.update(t, dt);
   world.cucumbers.update(t, dt);
+  world.seacrabs.update(t, dt);
   world.crabs.update(t, dt);
   world.hermits.update(t, dt);
   world.campfire.update(t, dt);
@@ -1054,6 +1084,7 @@ window.__beach = {
   get octopus() { return world.octopus; },
   get lobsters() { return world.lobsters; },
   get seacucumbers() { return world.cucumbers; },
+  get seacrabs() { return world.seacrabs; },
   get dolphins() { return world.dolphins; },
   // summon the rare whale shark onto the drop-off lane right now;
   // .state() reads its calendar without summoning, .dismiss() sends it home
@@ -1193,11 +1224,13 @@ window.__beach = {
       flush: pr.flush(),
     };
   },
-  // hang in the water off the octopus's den, looking at it. The default
+  // hang in the water off the ith octopus's den, looking at it. The default
   // stands you outside the 6 m it freezes at; closer and you are the threat.
-  // __beach.octopus.force('match'|'jet'|'ink'|'hunt') drives it by hand.
-  octopusden(bearing, dist = 7) {
-    const oc = world.octopus;
+  // __beach.octopus.force(...) drives the first by hand; the others answer
+  // __beach.octopus.list[i].force('match'|'jet'|'ink'|'hunt').
+  octopusden(bearing, dist = 7, i = 0) {
+    const list = world.octopus.list || [world.octopus];
+    const oc = list[i % list.length];
     const p = oc.pos();
     const b = bearing === undefined ? oc.den.heading : bearing;
     overlay.classList.add('hidden');
@@ -1384,6 +1417,23 @@ window.__beach = {
     player.pitch = -0.12;
     return { cluster: [+cl.x.toFixed(1), +cl.z.toFixed(1)], depth: +(-cl.h).toFixed(1) };
   },
+  // hang mid-water over the deep garden down the drop-off, looking along the
+  // slope. It sits inside the swim fence, so the teleport sticks (the clamp
+  // and the buoyancy silently walk anything placed past SWIM_MAX back in).
+  deepdive(above = 3.5) {
+    const dg = world.reef.deep;
+    if (!dg) return 'no deep garden on this island';
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const az = Math.atan2(dg.z, dg.x);
+    const x = dg.x + Math.cos(az) * dg.r * 0.4, z = dg.z + Math.sin(az) * dg.r * 0.4;
+    player.pos.set(x, islandHeight(x, z) + above, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - dg.x, z - dg.z);
+    player.pitch = -0.15;
+    return { garden: [+dg.x.toFixed(1), +dg.z.toFixed(1)], r: +dg.r.toFixed(1), depth: +(-dg.h).toFixed(1) };
+  },
   // hang in the water off the nth lobster's crevice, looking into it. The
   // default floats you ~3.4 m out: inside the 6 m its antennae start
   // tracking you at, outside the 2.5 m that sends it backing in. By day it
@@ -1437,6 +1487,27 @@ window.__beach = {
     player.yaw = Math.atan2(x - c.x, z - c.z);
     player.pitch = Math.atan2(islandHeight(c.x, c.z) + 0.06 - eye, dist);
     return c;
+  },
+  // hang over the nth reef crab, close enough to watch it wave its claws
+  // (inside ~1.9 m and it throws both up and bolts)
+  seacrab(n = 0, dist = 2.6) {
+    const sc = world.seacrabs;
+    if (!sc.crabs.length) return 'no reef crabs on this island';
+    const c = sc.crabs[n % sc.crabs.length];
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const a = c.yaw + Math.PI / 2; // off its flank, where the claws read
+    const x = c.pos.x + Math.cos(a) * dist, z = c.pos.y + Math.sin(a) * dist;
+    player.pos.set(x, Math.min(c.h + 1.0, uniforms.uTide.value - 0.35), z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - c.pos.x, z - c.pos.y);
+    player.pitch = -0.45;
+    return {
+      crab: [+c.pos.x.toFixed(1), +c.pos.y.toFixed(1)],
+      depth: +(-c.h).toFixed(1), state: c.state,
+      home: c.home.deep ? 'the deep garden' : 'a garden apron',
+    };
   },
   // put a school of flying fish up right now ('boat' flushes one off the
   // sloop's bow instead). __beach.flyers.ready() reports what the trigger
