@@ -1,11 +1,16 @@
 // The tropical forest: kapok giants and pagoda-tiered almonds for a canopy,
 // banana clumps, tree ferns and big-leaf shrubs beneath. Every plant is a
-// seeded procedural variant instanced in ~84m chunks (one InstancedMesh per
-// species part per chunk, frustum-culled with padded bounds — the forest is
-// far too big for the reef's cull-nothing trick). Wind rides the shared
-// aFlex/aPhase convention; understory melts into the ground with distance
-// so phones never draw ten thousand distant ferns. Like the palms, trees
-// have no collision — the island stays a place you wander, not a maze.
+// seeded procedural variant instanced in ~84m chunks (per species part per
+// chunk — canopy species split each chunk across two variants of an
+// eight-strong pool, understory keeps one mesh — frustum-culled with padded
+// bounds; the forest is far too big for the reef's cull-nothing trick).
+// Canopy foliage is clumps of tent-folded cards lit by ellipsoid crown
+// normals, never lone flat quads: a flat card collapses to a paper edge
+// side-on and lights like a chip, which is exactly how the old forest read.
+// Wind rides the shared aFlex/aPhase convention; understory melts into the
+// ground with distance so phones never draw ten thousand distant ferns.
+// Like the palms, trees have no collision — the island stays a place you
+// wander, not a maze.
 
 import * as THREE from 'three';
 import { mulberry32, Simplex2 } from '../core/rng.js';
@@ -32,7 +37,15 @@ const FADE = { value: new THREE.Vector2(120, 155) };
 // convention: per-vertex aFlex, per-INSTANCE aPhase (the divisor lives on
 // the buffer, so the GLSL is identical either way). Never declare
 // instanceMatrix — three does.
-function windMelt(mat, key, melt) {
+//
+// `leaf` marks a canopy-card material and buys it two extra graces:
+//  - per-instance tint jitter hashed from aPhase, so two trees wearing the
+//    same baked variant never wear the same green;
+//  - the double-sided backface normal flip is undone, because canopy cards
+//    carry hand-shaped crown-volume normals (see crownNormals) that already
+//    choose their side — flipping them lights the two faces of one card as
+//    if they hung on opposite sides of the tree.
+function windMelt(mat, key, melt, leaf) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
     shader.uniforms.uWindDir = uniforms.uWindDir;
@@ -58,22 +71,21 @@ function windMelt(mat, key, melt) {
           transformed *= 1.0 - smoothstep(uFade.x, uFade.y, distance(iw, cameraPosition));
         #endif` : ''}
       }`);
+    if (leaf) {
+      shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+      {
+        float h1 = fract(sin(aPhase * 91.7) * 43758.5453);
+        float h2 = fract(sin(aPhase * 57.3 + 1.7) * 24634.6345);
+        vColor.rgb *= vec3(0.93 + 0.14 * h1, 0.95 + 0.10 * h2, 0.92 + 0.16 * h1 * h2);
+      }`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+        normal = normalize( vNormal );
+        nonPerturbedNormal = normal;`);
+    }
   };
   mat.customProgramCacheKey = () => 'forest-' + key;
   return mat;
-}
-
-// one textured quad written into a MeshData: center c, half-axes va/vb.
-// uvw picks a window of the texture ([u0, v0, u1, v1]) so cards can pull one
-// cell of an atlas; default is the whole map.
-function addQuad(data, c, va, vb, tint, flex, ph = 0, uvw = [0, 0, 1, 1]) {
-  const p = new THREE.Vector3();
-  const [u0, v0, u1, v1] = uvw;
-  const i00 = data.vert(p.copy(c).sub(va).sub(vb), u0, v0, tint, flex, ph);
-  const i10 = data.vert(p.copy(c).add(va).sub(vb), u1, v0, tint, flex, ph);
-  const i01 = data.vert(p.copy(c).sub(va).add(vb), u0, v1, tint, flex, ph);
-  const i11 = data.vert(p.copy(c).add(va).add(vb), u1, v1, tint, flex, ph);
-  data.quad(i00, i10, i01, i11);
 }
 
 // a tapering tube along axis points; returns the ring rows it wrote
@@ -104,10 +116,158 @@ function loftTube(data, pts, radii, around, flexes, uWrap = 2, vWrap = 3, tint =
   return rows;
 }
 
-// a random 2×2-atlas cell as an addQuad uv window
+// a random 2×2-atlas cell as an addCard uv window
 function atlasCell(rand) {
   const qx = rand() < 0.5 ? 0 : 0.5, qy = rand() < 0.5 ? 0 : 0.5;
   return [qx, qy, qx + 0.5, qy + 0.5];
+}
+
+// one folded-and-bowed leaf card: three columns across, the crease running
+// along vb through the center and the outer columns dropped back along the
+// card normal; three rows along, the middle one lifted so the spine arches
+// outward and the tip row folding harder so the card cups. Edge-on a flat
+// quad collapses to a line — the papery look this replaced — the fold keeps
+// a third of its width from the worst angle, and the arch stops the two
+// facets from reading as flat panes. 8 triangles to a quad's 2; on coarse
+// pointers the arch row is skipped and the card stays a 4-triangle tent.
+let CURVED = true; // set per build in buildForest — phones keep tent cards
+function addCard(data, c, va, vb, nrm, fold, tint, flex, uvw = [0, 0, 1, 1]) {
+  const [u0, v0, u1, v1] = uvw;
+  const um = (u0 + u1) * 0.5, vm = (v0 + v1) * 0.5;
+  const drop = fold * va.length();
+  const arch = fold * 0.5 * vb.length();
+  const rbs = CURVED ? [-1, 0, 1] : [-1, 1];
+  const lift = CURVED ? [0, arch, 0] : [0, 0];
+  const foldK = CURVED ? [0.85, 1, 1.3] : [1, 1];
+  const p = new THREE.Vector3();
+  const rows = [];
+  for (let ri = 0; ri < rbs.length; ri++) {
+    const rb = rbs[ri];
+    const row = [];
+    for (const ca of [-1, 0, 1]) {
+      p.copy(c).addScaledVector(va, ca).addScaledVector(vb, rb);
+      p.addScaledVector(nrm, lift[ri] - (ca !== 0 ? drop * foldK[ri] : 0));
+      row.push(data.vert(p, ca < 0 ? u0 : ca > 0 ? u1 : um, rb < 0 ? v0 : rb > 0 ? v1 : vm, tint, flex, 0));
+    }
+    rows.push(row);
+  }
+  for (let ri = 0; ri < rows.length - 1; ri++) {
+    data.quad(rows[ri][0], rows[ri][1], rows[ri + 1][0], rows[ri + 1][1]);
+    data.quad(rows[ri][1], rows[ri][2], rows[ri + 1][1], rows[ri + 1][2]);
+  }
+}
+
+// re-aim a leaf mesh's normals out of an ellipsoid around the crown (the
+// classic foliage trick: light the volume, not the sheets). Each range is
+// {start, end, x, y, z, ax, ay, az, up, maxUp}: vertex span, ellipsoid
+// center, semi-axes, skyward bias, and a ceiling on how vertical a normal
+// may go — a normal at (0,1,0) collects the sun, the fill and the sky
+// hemisphere all at once and tone-maps to white paper. Runs AFTER build() —
+// computeVertexNormals gave every card its papery face normal and this
+// paints over it. The leaf material stops flipping backface normals to
+// match (see windMelt).
+function crownNormals(geo, ranges) {
+  const pos = geo.getAttribute('position');
+  const nrm = geo.getAttribute('normal');
+  const v = new THREE.Vector3();
+  for (const r of ranges) {
+    const maxUp = r.maxUp ?? 0.95;
+    for (let i = r.start; i < r.end; i++) {
+      v.set(
+        (pos.getX(i) - r.x) / (r.ax * r.ax),
+        (pos.getY(i) - r.y) / (r.ay * r.ay),
+        (pos.getZ(i) - r.z) / (r.az * r.az)
+      );
+      if (v.lengthSq() < 1e-8) v.set(0, 1, 0);
+      v.normalize();
+      v.y += r.up;
+      v.normalize();
+      if (v.y > maxUp) {
+        v.y = 0;
+        if (v.lengthSq() < 1e-8) v.set(pos.getX(i) - r.x, 0, pos.getZ(i) - r.z);
+        if (v.lengthSq() < 1e-8) v.set(1, 0, 0);
+        v.normalize().multiplyScalar(Math.sqrt(1 - maxUp * maxUp));
+        v.y = maxUp;
+      }
+      nrm.setXYZ(i, v.x, v.y, v.z);
+    }
+  }
+}
+
+// bake a mirrored twin of a built variant geometry: flip X on positions and
+// normals, reverse each triangle's winding. Doubles the variant pool for the
+// price of two copied buffers — a mirrored tree keeps its chirality tell
+// (lean, limb spiral) even after any yaw, where a rotation never can. uv,
+// color, aFlex and aPhase are shared with the source by reference; only the
+// flipped buffers are new. (Never mirror via a negative instance scale:
+// three can't flip frontFace per instance, so the winding turns inside out.)
+function mirrorGeo(src) {
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal']) {
+    const a = src.getAttribute(name);
+    const out = new Float32Array(a.array.length);
+    out.set(a.array);
+    for (let i = 0; i < out.length; i += 3) out[i] = -out[i];
+    g.setAttribute(name, new THREE.BufferAttribute(out, 3));
+  }
+  for (const name of ['uv', 'color', 'aFlex', 'aPhase']) {
+    g.setAttribute(name, src.getAttribute(name));
+  }
+  const si = src.getIndex();
+  const idx = new si.array.constructor(si.array.length);
+  for (let i = 0; i < idx.length; i += 3) {
+    idx[i] = si.array[i]; idx[i + 1] = si.array[i + 2]; idx[i + 2] = si.array[i + 1];
+  }
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+// a leaf clump: two tent-folded cards crossed at a shared anchor, sometimes
+// three, the later ones smaller, tilted off the first and slid off-center so
+// no clean X seam shows. From any direction at least one card holds near-full
+// width — a lone card, folded or not, still has an angle it hides at. The
+// card normals here only aim the fold; lighting normals are repainted by
+// crownNormals afterwards.
+const _ct1 = new THREE.Vector3(), _ct2 = new THREE.Vector3();
+const _ce1 = new THREE.Vector3(), _ce2 = new THREE.Vector3();
+const _cn2 = new THREE.Vector3(), _ccc = new THREE.Vector3();
+const _cva = new THREE.Vector3(), _cvb = new THREE.Vector3();
+function addClump(data, rand, c, n, s, fold, tint, flex, cellFn) {
+  _ct1.crossVectors(n, UP);
+  if (_ct1.lengthSq() < 0.01) _ct1.set(1, 0, 0);
+  _ct1.normalize();
+  _ct2.crossVectors(n, _ct1).normalize();
+  const spin = rand() * Math.PI;
+  _ce1.copy(_ct1).multiplyScalar(Math.cos(spin)).addScaledVector(_ct2, Math.sin(spin));
+  _ce2.crossVectors(n, _ce1);
+  const jt = () => 0.92 + rand() * 0.16;
+  _cva.copy(_ce1).multiplyScalar(s);
+  _cvb.copy(_ce2).multiplyScalar(s * (0.8 + rand() * 0.35));
+  addCard(data, c, _cva, _cvb, n, fold,
+    [tint[0] * jt(), tint[1] * jt(), tint[2] * jt()], flex, cellFn());
+  const extras = 1 + (rand() < 0.35 ? 1 : 0);
+  for (let x = 0; x < extras; x++) {
+    const along = x === 0 ? _ce2 : _ce1; // slide off along the crease, then across
+    const tiltIn = x === 0 ? _ce1 : _ce2;
+    const sgn = rand() < 0.5 ? -1 : 1;
+    _cn2.copy(tiltIn).multiplyScalar(sgn)
+      .addScaledVector(n, (rand() - 0.5) * 0.8)
+      .addScaledVector(along, (rand() - 0.5) * 0.5)
+      .normalize();
+    _ccc.copy(c).addScaledVector(along, s * (0.25 + rand() * 0.2) * sgn)
+      .addScaledVector(n, s * 0.1 * (rand() - 0.5));
+    const s2 = s * (x === 0 ? 0.7 : 0.55);
+    _ct1.crossVectors(_cn2, UP);
+    if (_ct1.lengthSq() < 0.01) _ct1.set(1, 0, 0);
+    _ct1.normalize();
+    _ct2.crossVectors(_cn2, _ct1).normalize();
+    const sp2 = rand() * Math.PI;
+    _cva.copy(_ct1).multiplyScalar(Math.cos(sp2)).addScaledVector(_ct2, Math.sin(sp2)).multiplyScalar(s2);
+    _cvb.crossVectors(_cn2, _cva).normalize().multiplyScalar(s2 * (0.8 + rand() * 0.3));
+    addCard(data, _ccc, _cva, _cvb, _cn2, fold * 1.15,
+      [tint[0] * jt(), tint[1] * jt(), tint[2] * jt()], flex, cellFn());
+  }
 }
 
 // ------------------------------------------------------------- species
@@ -119,22 +279,41 @@ function kapokVariant(rand) {
   const H = 11 + rand() * 6;
   const K = H / 12; // proportion scale
 
-  // trunk: gently leaning, buttress-flanged at the foot
+  // trunk: a leaning, gently S-bent bole with one kink where the tree once
+  // lost its leader, buttress-flanged at the foot. Fin count and depth vary
+  // per variant — five identical fins was half of the "every kapok is the
+  // same tree" tell.
   const leanA = rand() * Math.PI * 2;
   const lean = (rand() - 0.5) * 0.14;
+  const bendA = rand() * Math.PI * 2;
+  const bendAmp = H * (0.006 + rand() * 0.02);
+  const bendPh = rand() * Math.PI * 2;
+  const kinkT = 0.35 + rand() * 0.35;
+  const kinkA = rand() * Math.PI * 2;
+  const kinkAmp = H * (0.006 + rand() * 0.022);
+  const fins = 4 + Math.floor(rand() * 3);
+  const finDepth = 1.15 + rand() * 0.75;
   const ph = rand() * Math.PI * 2;
   const ph2 = rand() * Math.PI * 2;
+  const boleT = 0.56 + rand() * 0.1; // how far up the bole runs
+  const r0 = (0.34 + rand() * 0.08) * K;
   const AR = 12;
   const pts = [], radii = [];
   const N = 8;
   for (let i = 0; i <= N; i++) {
     const t = i / N;
-    const y = H * 0.62 * t;
-    pts.push(new THREE.Vector3(Math.cos(leanA) * lean * y, y, Math.sin(leanA) * lean * y));
-    radii.push(0.38 * K * (1 - t * 0.48));
+    const y = H * boleT * t;
+    const sb = Math.sin(t * 5.2 + bendPh) * bendAmp * t; // S-bend, pinned at the roots
+    const kk = Math.max(0, (t - kinkT) / (1 - kinkT)) * kinkAmp;
+    pts.push(new THREE.Vector3(
+      Math.cos(leanA) * lean * y + Math.cos(bendA) * sb + Math.cos(kinkA) * kk,
+      y,
+      Math.sin(leanA) * lean * y + Math.sin(bendA) * sb + Math.sin(kinkA) * kk
+    ));
+    radii.push(r0 * Math.pow(1 - t * 0.5, 0.9));
   }
-  // hand-lofted so the base rings can wear the buttresses: five sharp root
-  // fins, a softer secondary swell, and a slow muscle wave up the bole
+  // hand-lofted so the base rings can wear the buttresses: sharp root fins,
+  // a softer secondary swell, and a slow muscle wave up the bole
   {
     const rows = [];
     const q = new THREE.Vector3();
@@ -144,7 +323,7 @@ function kapokVariant(rand) {
       for (let k = 0; k <= AR; k++) {
         const a = (k / AR) * Math.PI * 2;
         const flange = 1
-          + 1.5 * Math.pow(Math.max(Math.cos(5 * a + ph), 0), 3.0) * Math.pow(Math.max(1 - t * 3.4, 0), 1.5)
+          + finDepth * Math.pow(Math.max(Math.cos(fins * a + ph), 0), 3.0) * Math.pow(Math.max(1 - t * 3.4, 0), 1.5)
           + 0.14 * Math.cos(9 * a + ph2) * Math.max(1 - t * 1.8, 0)
           + 0.05 * Math.sin(3 * a + t * 9 + ph);
         q.set(
@@ -162,46 +341,74 @@ function kapokVariant(rand) {
       }
     }
   }
+  const boleAt = (t) => {
+    const s = THREE.MathUtils.clamp(t, 0, 1) * N;
+    const i = Math.min(Math.floor(s), N - 1);
+    return pts[i].clone().lerp(pts[i + 1], s - i);
+  };
 
-  // limbs reaching out of the trunk top toward the crown, most forking once
+  // limbs: a golden-angle spiral out of the bole top, each sagging through
+  // its middle and finishing above the horizontal — the droop-then-ascend
+  // gesture gravity and light give real limbs — with a sideways kink so no
+  // two read as the same arc. Most fork once, some twice.
   const top = pts[N];
   const crownC = top.clone().add(new THREE.Vector3(0, H * 0.15, 0));
   const anchors = [crownC.clone()];
-  const nLimbs = 4 + (rand() < 0.5 ? 1 : 0);
+  const nLimbs = 3 + Math.floor(rand() * 3) + (rand() < 0.25 ? 1 : 0);
+  const a0 = rand() * Math.PI * 2;
   for (let l = 0; l < nLimbs; l++) {
-    const a = (l / nLimbs) * Math.PI * 2 + rand() * 0.9;
-    const reach = H * (0.24 + rand() * 0.15);
-    const tip = new THREE.Vector3(
-      top.x + Math.cos(a) * reach,
-      top.y + H * (0.10 + rand() * 0.14),
-      top.z + Math.sin(a) * reach
-    );
-    const mid = top.clone().lerp(tip, 0.5).add(new THREE.Vector3(0, H * 0.05, 0));
-    loftTube(bark, [top.clone(), mid, tip], [0.15 * K, 0.10 * K, 0.05 * K], 6, [0.03, 0.06, 0.1], 2, 2);
-    anchors.push(mid.clone(), tip);
-    if (rand() < 0.8) {
-      const fa = a + (rand() - 0.5) * 1.6;
+    const a = a0 + l * 2.39996 + (rand() - 0.5) * 0.8;
+    const reach = H * (0.2 + rand() * 0.16);
+    const sag = reach * (0.02 + rand() * 0.1);
+    const tipUp = H * (0.08 + rand() * 0.15);
+    const kk = (rand() - 0.5) * reach * 0.5;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const tip = new THREE.Vector3(top.x + ca * reach, top.y + tipUp, top.z + sa * reach);
+    const p1 = top.clone().lerp(tip, 0.38);
+    p1.y -= sag; p1.x += -sa * kk * 0.5; p1.z += ca * kk * 0.5;
+    const p2 = top.clone().lerp(tip, 0.72);
+    p2.y -= sag * 0.35; p2.x += -sa * kk; p2.z += ca * kk;
+    const rl = (0.13 + rand() * 0.05) * K;
+    loftTube(bark, [top.clone(), p1, p2, tip],
+      [rl, rl * 0.62, rl * 0.38, rl * 0.2], 6, [0.03, 0.05, 0.08, 0.1], 2, 2);
+    anchors.push(p2.clone(), tip);
+    const forks = (rand() < 0.72 ? 1 : 0) + (rand() < 0.28 ? 1 : 0);
+    for (let f = 0; f < forks; f++) {
+      const fa = a + (rand() - 0.5) * 1.8;
+      const from = f === 0 ? p1 : p2;
+      const fr = reach * (0.4 + rand() * 0.25);
       const ftip = new THREE.Vector3(
-        mid.x + Math.cos(fa) * reach * 0.55,
-        mid.y + H * (0.05 + rand() * 0.08),
-        mid.z + Math.sin(fa) * reach * 0.55
+        from.x + Math.cos(fa) * fr,
+        from.y + H * (0.05 + rand() * 0.09),
+        from.z + Math.sin(fa) * fr
       );
-      loftTube(bark, [mid.clone(), ftip], [0.06 * K, 0.025 * K], 4, [0.06, 0.12], 2, 1);
+      const fmid = from.clone().lerp(ftip, 0.5);
+      fmid.y -= fr * 0.05;
+      loftTube(bark, [from.clone(), fmid, ftip], [rl * 0.5, rl * 0.3, rl * 0.12], 4, [0.05, 0.08, 0.12], 2, 1);
       anchors.push(ftip);
     }
   }
+  // an old bare snag low on the bole, on some trees
+  if (rand() < 0.2) {
+    const sa2 = rand() * Math.PI * 2;
+    const sr = H * (0.06 + rand() * 0.05);
+    const b = boleAt(0.5 + rand() * 0.35);
+    const stip = new THREE.Vector3(
+      b.x + Math.cos(sa2) * sr, b.y + sr * (0.2 - rand() * 0.6), b.z + Math.sin(sa2) * sr);
+    loftTube(bark, [b, stip], [0.06 * K, 0.012 * K], 4, [0.03, 0.06], 2, 1);
+  }
 
-  // the crown: atlas cluster cards shingled over a dome, facing out of the
-  // canopy so the sun rakes them the way it rakes a real crown; interior
-  // cards run darker to keep the shadowed heart. Most cards ride the dome
-  // shell, the rest thicken the limbs so the mass hangs off real wood.
-  const cards = 52 + Math.floor(rand() * 12);
-  const nrm = new THREE.Vector3(), va = new THREE.Vector3(), vb = new THREE.Vector3();
+  // the crown: folded-card clumps shingled over a dome — most on the shell,
+  // the rest thickening the limbs so the mass hangs off real wood. The very
+  // top of the dome is left out and a clamp re-tilts any near-flat clump, so
+  // no lid of coplanar cards forms. Interior clumps run darker (radial AO)
+  // and the underside darker again — the sky can't reach it.
+  const clumps = 20 + Math.floor(rand() * 7);
+  const nrm = new THREE.Vector3();
   const c = new THREE.Vector3();
-  for (let i = 0; i < cards; i++) {
-    if (rand() < 0.6) {
-      // on the dome shell around the crown centre — the very top is left
-      // out so no ring of coplanar cards forms a lid
+  for (let i = 0; i < clumps; i++) {
+    if (rand() < 0.58) {
+      // on the dome shell around the crown centre
       const a = rand() * Math.PI * 2;
       const pol = Math.acos(0.82 - rand() * 1.32);
       const rr = H * (0.24 + rand() * 0.08);
@@ -215,7 +422,7 @@ function kapokVariant(rand) {
       // clump juts out of the silhouette
       const an = anchors[Math.floor(rand() * anchors.length)];
       const a = rand() * Math.PI * 2;
-      const rr = H * 0.10 * Math.pow(rand(), 0.5);
+      const rr = H * 0.1 * Math.pow(rand(), 0.5);
       c.set(an.x + Math.cos(a) * rr, an.y + (rand() - 0.35) * H * 0.08, an.z + Math.sin(a) * rr);
       const dx = c.x - crownC.x, dz = c.z - crownC.z;
       const dh = Math.hypot(dx, dz), dMax = H * 0.28;
@@ -224,24 +431,36 @@ function kapokVariant(rand) {
         c.z = crownC.z + (dz / dh) * dMax;
       }
     }
-    const s = (1.35 + rand() * 0.9) * K;
+    const s = (1.7 + rand() * 0.8) * K;
     nrm.copy(c).sub(crownC);
     nrm.y = Math.abs(nrm.y) + H * 0.12;
     nrm.x += (rand() - 0.5) * H * 0.2;
     nrm.y += (rand() - 0.5) * H * 0.12;
     nrm.z += (rand() - 0.5) * H * 0.2;
     nrm.normalize();
-    va.crossVectors(nrm, UP);
-    if (va.lengthSq() < 0.01) va.set(1, 0, 0);
-    va.normalize().multiplyScalar(s);
-    vb.crossVectors(nrm, va).normalize().multiplyScalar(s * (0.8 + rand() * 0.3));
+    if (nrm.y > 0.92) {
+      nrm.y = 0.92;
+      const hxz = Math.hypot(nrm.x, nrm.z) || 1;
+      const w = Math.sqrt(1 - 0.92 * 0.92) / hxz;
+      nrm.x *= w; nrm.z *= w;
+    }
     const depth = Math.min(c.distanceTo(crownC) / (H * 0.34), 1);
-    const g = (0.62 + 0.52 * depth) * (0.88 + rand() * 0.3);
-    addQuad(leaf, c, va, vb, [g, g * (0.94 + rand() * 0.12), g * 0.9],
-      0.10 + rand() * 0.1 + (c.y / H) * 0.06, 0, atlasCell(rand));
+    const under = THREE.MathUtils.clamp((crownC.y - c.y) / (H * 0.22), 0, 1);
+    // capped: the brightest rim clumps are the very cards crownNormals aims
+    // at the sun, and an uncapped tint tail tone-maps them to white paper
+    const g = Math.min((0.62 + 0.5 * depth) * (1 - 0.16 * under) * (0.9 + rand() * 0.24), 1.05);
+    addClump(leaf, rand, c, nrm, s, 0.26 + rand() * 0.18,
+      [g, g * (0.94 + rand() * 0.12), g * 0.9],
+      0.1 + rand() * 0.1 + (c.y / H) * 0.06, () => atlasCell(rand));
   }
-
-  return { bark: bark.build(), leaf: leaf.build() };
+  const leafGeo = leaf.build();
+  const Rc = H * 0.3;
+  crownNormals(leafGeo, [{
+    start: 0, end: leafGeo.getAttribute('position').count,
+    x: crownC.x, y: crownC.y, z: crownC.z,
+    ax: Rc, ay: Rc * 0.72, az: Rc, up: 0.18,
+  }]);
+  return { bark: bark.build(), leaf: leafGeo };
 }
 
 function almondVariant(rand) {
@@ -249,25 +468,54 @@ function almondVariant(rand) {
   const H = 7.5 + rand() * 4;
   const K = H / 9;
 
-  const pts = [], radii = [], flexes = [];
-  for (let i = 0; i <= 5; i++) {
-    const t = i / 5;
-    pts.push(new THREE.Vector3((rand() - 0.5) * 0.16 * t, H * t, (rand() - 0.5) * 0.16 * t));
-    radii.push(0.20 * K * (1 - t * 0.68));
+  // the sea almond zig-zags: the trunk kinks a few degrees at every whorl
+  // (real Terminalia grows exactly this way), the tiers pack closer going
+  // up, and each tier keeps its own yaw — the pagoda must never read as one
+  // lathe-turned pole.
+  const tiers = 3 + (rand() < 0.55 ? 1 : 0) + (rand() < 0.2 ? 1 : 0);
+  const y0 = H * (0.4 + rand() * 0.05);
+  const shrink = 0.8 + rand() * 0.1;
+  let gaps = 0;
+  for (let i = 0; i < tiers - 1; i++) gaps += Math.pow(shrink, i);
+  const tierYs = [y0];
+  const g0 = tiers > 1 ? (H * 0.97 - y0) / gaps : 0;
+  for (let i = 1; i < tiers; i++) tierYs.push(tierYs[i - 1] + g0 * Math.pow(shrink, i - 1));
+
+  const leanA = rand() * Math.PI * 2;
+  let hx = Math.cos(leanA) * (0.02 + rand() * 0.05);
+  let hz = Math.sin(leanA) * (0.02 + rand() * 0.05);
+  const pts = [new THREE.Vector3(0, 0, 0)], radii = [], flexes = [];
+  let px = 0, pz = 0, py = 0;
+  for (const ny of [...tierYs, H]) {
+    px += hx * (ny - py); pz += hz * (ny - py); py = ny;
+    pts.push(new THREE.Vector3(px, ny, pz));
+    const ka = rand() * Math.PI * 2, kw = 0.02 + rand() * 0.055;
+    hx += Math.cos(ka) * kw; hz += Math.sin(ka) * kw;
+  }
+  const r0 = 0.2 * K * (0.9 + rand() * 0.25);
+  for (const p of pts) {
+    const t = p.y / H;
+    radii.push(Math.max(r0 * (1 - t * 0.68), 0.035 * K));
     flexes.push(0.02 + t * 0.06);
   }
   loftTube(bark, pts, radii, 9, flexes, 2, 8);
   const trunkAt = (y) => {
-    const t = THREE.MathUtils.clamp(y / H, 0, 1) * 5;
-    const i = Math.min(Math.floor(t), 4);
-    return pts[i].clone().lerp(pts[i + 1], t - i);
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (y <= pts[i + 1].y || i === pts.length - 2) {
+        const f = THREE.MathUtils.clamp((y - pts[i].y) / (pts[i + 1].y - pts[i].y), 0, 1);
+        return pts[i].clone().lerp(pts[i + 1], f);
+      }
+    }
+    return pts[pts.length - 1].clone();
   };
 
-  // pagoda tiers of true whorled branches, each carrying flat leaf rosettes
-  // along its outer half — the almond's stacked silhouette, made of parts
-  const tiers = 3 + (rand() < 0.6 ? 1 : 0);
+  // pagoda tiers of whorled branches, each dipping through its middle and
+  // rising at the tip, wearing folded leaf cards along the outer half and a
+  // crossed clump at the end where the real rosettes crowd. Per tier the
+  // lighting normals come off a flat ellipsoid (crownNormals below): lit
+  // plate on top, dark underside — the pagoda look is a lighting look.
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), c = new THREE.Vector3();
-  const along = new THREE.Vector3(), perp = new THREE.Vector3();
+  const along = new THREE.Vector3(), perp = new THREE.Vector3(), n = new THREE.Vector3();
   // the turning cell of the atlas shows up rarely, more often up top where
   // the oldest leaves go scarlet first
   const cellFor = (redChance) => {
@@ -275,55 +523,83 @@ function almondVariant(rand) {
     const cells = [[0, 0.5, 0.5, 1], [0.5, 0.5, 1, 1], [0, 0, 0.5, 0.5]];
     return cells[Math.floor(rand() * 3)];
   };
+  const normalRanges = [];
   for (let ti = 0; ti < tiers; ti++) {
     const t = ti / Math.max(tiers - 1, 1);
-    const y = H * (0.42 + 0.55 * t);
-    const tierR = H * 0.34 * (1 - t * 0.45);
+    const y = tierYs[ti];
+    const tierR = H * 0.34 * (1 - t * 0.45) * (0.85 + rand() * 0.3);
     const o = trunkAt(y);
+    const vStart = leaf.pos.n / 3;
     const nB = 4 + Math.floor(rand() * 3);
+    const yaw0 = rand() * Math.PI * 2;
     for (let b = 0; b < nB; b++) {
-      const a = (b / nB) * Math.PI * 2 + rand() * 0.7;
+      if (rand() < 0.07) continue; // the odd missing branch
+      const a = yaw0 + (b / nB) * Math.PI * 2 + (rand() - 0.5) * 0.6;
       const reach = tierR * (0.75 + rand() * 0.4);
-      const tip = new THREE.Vector3(
-        o.x + Math.cos(a) * reach,
-        y + reach * (0.10 + rand() * 0.12),
-        o.z + Math.sin(a) * reach
-      );
-      const mid = o.clone().lerp(tip, 0.55);
-      mid.y += reach * 0.03;
-      loftTube(bark, [o.clone(), mid, tip],
-        [0.05 * K, 0.032 * K, 0.014 * K], 4,
-        [0.04 + t * 0.02, 0.08, 0.14], 2, 1);
+      const dip = reach * (0.02 + rand() * 0.05);
+      const rise = reach * (0.12 + rand() * 0.12);
+      const kk = (rand() - 0.5) * reach * 0.34;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const tip = new THREE.Vector3(o.x + ca * reach, y + rise, o.z + sa * reach);
+      const p1 = o.clone().lerp(tip, 0.45);
+      p1.y = y - dip; p1.x += -sa * kk * 0.5; p1.z += ca * kk * 0.5;
+      const p2 = o.clone().lerp(tip, 0.78);
+      p2.y = y + rise * 0.3; p2.x += -sa * kk; p2.z += ca * kk;
+      loftTube(bark, [o.clone(), p1, p2, tip],
+        [0.05 * K, 0.034 * K, 0.02 * K, 0.011 * K], 4,
+        [0.04 + t * 0.02, 0.07, 0.1, 0.14], 2, 1);
       along.copy(tip).sub(o).normalize();
       perp.crossVectors(along, UP).normalize();
-      const nC = 2 + (rand() < 0.5 ? 1 : 0);
-      for (let ci = 0; ci <= nC; ci++) {
-        const tt = 0.5 + 0.5 * (ci / nC) * (0.85 + rand() * 0.15);
+      const nC = 1 + (rand() < 0.6 ? 1 : 0);
+      for (let ci = 0; ci < nC; ci++) {
+        const tt = 0.5 + 0.28 * (ci + rand() * 0.7) / nC;
         c.copy(o).lerp(tip, tt);
-        c.y += 0.11 * K;
-        const s = (0.8 + rand() * 0.5) * K;
-        // rosettes lie almost flat, tipped a touch toward the branch tip
-        // and rocked sideways so the tier never reads as one plane
+        c.y += 0.1 * K;
+        const s = (0.8 + rand() * 0.45) * K;
+        n.set((rand() - 0.5) * 0.5, 1, (rand() - 0.5) * 0.5).normalize();
         va.copy(perp).multiplyScalar(s);
         va.y += s * (rand() - 0.5) * 0.3;
         vb.copy(along).multiplyScalar(s);
-        vb.y += s * (0.18 + rand() * 0.28);
-        const g = 0.95 + rand() * 0.35;
-        addQuad(leaf, c, va, vb, [g, g, g],
-          0.10 + t * 0.08 + tt * 0.04, 0, cellFor(0.06 + 0.10 * t));
+        vb.y += s * (0.1 + rand() * 0.2);
+        const gg = (0.72 + 0.28 * tt) * (0.86 + 0.16 * t) * (0.92 + rand() * 0.3);
+        addCard(leaf, c, va, vb, n, 0.2 + rand() * 0.2, [gg, gg, gg],
+          0.1 + t * 0.08 + tt * 0.04, cellFor(0.05 + 0.08 * t));
       }
+      c.copy(o).lerp(tip, 0.96);
+      c.y += 0.12 * K;
+      n.copy(along).multiplyScalar(0.35);
+      n.y = 1;
+      n.normalize();
+      const gs = (0.9 + rand() * 0.22) * (0.86 + 0.14 * t);
+      addClump(leaf, rand, c, n, (0.9 + rand() * 0.45) * K, 0.24 + rand() * 0.16,
+        [gs, gs, gs], 0.12 + t * 0.08, () => cellFor(0.06 + 0.1 * t));
     }
+    // the tier ellipsoid stays plump enough that only its true top faces the
+    // sky — flatter, and every card's normal goes straight up, where the sun,
+    // the fill and the hemisphere all pile on at once and the tier clips white
+    normalRanges.push({
+      start: vStart, end: leaf.pos.n / 3,
+      x: o.x, y: y + 0.1 * K, z: o.z,
+      ax: tierR, ay: Math.max(tierR * 0.6, 0.5), az: tierR, up: 0.12, maxUp: 0.82,
+    });
   }
   // the crowning rosette on the leader
   {
-    const o = pts[5];
-    const s = 0.9 * K;
-    va.set(s, 0, 0);
-    vb.set(0, s * 0.3, s);
-    addQuad(leaf, c.copy(o).add(new THREE.Vector3(0, 0.1 * K, 0)), va, vb,
-      [1, 1, 1], 0.16, 0, cellFor(0.08));
+    const vStart = leaf.pos.n / 3;
+    const o = pts[pts.length - 1];
+    n.set((rand() - 0.5) * 0.3, 1, (rand() - 0.5) * 0.3).normalize();
+    const gt = 0.9 + rand() * 0.18;
+    addClump(leaf, rand, c.copy(o).add(new THREE.Vector3(0, 0.12 * K, 0)), n,
+      0.7 * K, 0.3, [gt, gt, gt], 0.16, () => cellFor(0.1));
+    normalRanges.push({
+      start: vStart, end: leaf.pos.n / 3,
+      x: o.x, y: o.y, z: o.z,
+      ax: K, ay: K * 0.7, az: K, up: 0.15, maxUp: 0.8,
+    });
   }
-  return { bark: bark.build(), leaf: leaf.build() };
+  const leafGeo = leaf.build();
+  crownNormals(leafGeo, normalRanges);
+  return { bark: bark.build(), leaf: leafGeo };
 }
 
 function bananaVariant(rand) {
@@ -539,18 +815,21 @@ function forestMaterials() {
       map: kapokBark.map, normalMap: kapokBark.normalMap,
       normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.85,
     }), 'kapokbark', false),
+    // crown normals align whole cards toward the sun, so canopy leaf
+    // roughness runs high — at 0.6 every top card catches the same specular
+    // bloom at once and the tree crowns with white fire
     kapokLeaf: windMelt(new THREE.MeshStandardMaterial({
-      map: kapokCanopyTexture(), alphaTest: 0.42, side: THREE.DoubleSide,
-      roughness: 0.58, vertexColors: true,
-    }), 'kapokleaf', false),
+      map: kapokCanopyTexture(), alphaTest: 0.38, side: THREE.DoubleSide,
+      roughness: 0.82, vertexColors: true,
+    }), 'kapokleaf', false, true),
     almondBark: windMelt(new THREE.MeshStandardMaterial({
       map: almondBark.map, normalMap: almondBark.normalMap,
       normalScale: new THREE.Vector2(1, 1), roughness: 0.9,
     }), 'almondbark', false),
     almondLeaf: windMelt(new THREE.MeshStandardMaterial({
-      map: almondCanopyTexture(), alphaTest: 0.42, side: THREE.DoubleSide,
-      roughness: 0.55, vertexColors: true,
-    }), 'almondleaf', false),
+      map: almondCanopyTexture(), alphaTest: 0.38, side: THREE.DoubleSide,
+      roughness: 0.82, vertexColors: true,
+    }), 'almondleaf', false, true),
     bananaStem: windMelt(new THREE.MeshStandardMaterial({
       map: bananaStemTexture(), roughness: 0.6, vertexColors: true,
     }), 'bananastem', true),
@@ -625,6 +904,21 @@ function shareGeo(canon, count) {
   return g;
 }
 
+// deterministic bits from a tree's already-drawn coordinates — bucketing
+// OUTPUT, never a rand() draw, so the placement streams stay untouched
+function treeBits(x, z) {
+  let h = (Math.imul(Math.round(x * 16), 374761393)
+    ^ Math.imul(Math.round(z * 16), 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+function fnv(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
+  return h >>> 0;
+}
+
 // ------------------------------------------------------------- the forest
 export function buildForest() {
   const group = new THREE.Group();
@@ -634,15 +928,33 @@ export function buildForest() {
     && matchMedia('(pointer: coarse)').matches;
   const K = COARSE ? 0.55 : 1;
   FADE.value.set(COARSE ? 55 : 120, COARSE ? 80 : 155);
+  CURVED = !COARSE; // phones keep the cheaper tent cards (set before variants build)
 
+  // four authored skeletons per canopy species (the understory keeps three),
+  // then a mirrored twin of each — eight kapok and eight almond silhouettes
+  // for four builds' worth of forestGeo draws. Build order is part of the
+  // stream: kapok, almond, banana, fern, shrub, mirrors last (mirrors draw
+  // nothing).
   const geoRand = mulberry32(subSeed('forestGeo'));
-  const variants = {
-    kapok: [kapokVariant(geoRand), kapokVariant(geoRand), kapokVariant(geoRand)],
-    almond: [almondVariant(geoRand), almondVariant(geoRand), almondVariant(geoRand)],
-    banana: [bananaVariant(geoRand), bananaVariant(geoRand), bananaVariant(geoRand)],
-    fern: [fernVariant(geoRand), fernVariant(geoRand), fernVariant(geoRand)],
-    shrub: [shrubVariant(geoRand), shrubVariant(geoRand), shrubVariant(geoRand)],
+  const mk = (build, n) => {
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(build(geoRand));
+    return out;
   };
+  const variants = {
+    kapok: mk(kapokVariant, 4),
+    almond: mk(almondVariant, 4),
+    banana: mk(bananaVariant, 3),
+    fern: mk(fernVariant, 3),
+    shrub: mk(shrubVariant, 3),
+  };
+  for (const species of ['kapok', 'almond']) {
+    for (const v of variants[species].slice()) {
+      const m = {};
+      for (const part of Object.keys(v)) m[part] = mirrorGeo(v[part]);
+      variants[species].push(m);
+    }
+  }
 
   const mats = forestMaterials();
 
@@ -683,8 +995,12 @@ export function buildForest() {
     const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
     let ch = chunks.get(key);
     if (!ch) { ch = { cx: 0, cz: 0, n: 0 }; chunks.set(key, ch); }
+    // ys stretches height against girth per instance — the strongest
+    // silhouette differentiator after yaw — hashed from the drawn
+    // coordinates so the placement stream draws nothing extra
     (ch[species] || (ch[species] = [])).push({
       x, y: islandHeight(x, z) - 0.06, z, yaw, scale, phase,
+      ys: 0.9 + 0.2 * (((treeBits(x, z) >>> 3) & 1023) / 1023),
     });
     ch.cx += x; ch.cz += z; ch.n++;
     plants.push({ x, z, species });
@@ -732,47 +1048,66 @@ export function buildForest() {
                      // perches in them, and only the chunk loop knows which
                      // variant (and so which crown height) each tree got
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v4 = new THREE.Vector3(), s4 = new THREE.Vector3();
-  let ci = 0;
   for (const [key, ch] of chunks) {
-    ci++;
     for (const species of Object.keys(PARTS)) {
       const list = ch[species];
       if (!list || !list.length) continue;
-      const variant = variants[species][(ci + species.length) % 3];
-      if (species === 'kapok') {
-        if (!variant.leaf.boundingBox) variant.leaf.computeBoundingBox();
-        const bb = variant.leaf.boundingBox;
-        const mid = (bb.min.y + bb.max.y) * 0.5;
-        for (const p of list) {
-          crowns.push({ x: p.x, z: p.z, y: p.y + mid * p.scale, top: p.y + bb.max.y * p.scale });
-        }
+      const pool = variants[species];
+      const h = fnv(key + ':' + species);
+      // canopy chunks split across two pool variants by position hash: one
+      // variant per 84m chunk turned variant identity into a low-frequency
+      // spatial signal, the most legible repetition there is. The understory
+      // melts with distance and keeps one bucket — its draw calls stay flat.
+      let buckets;
+      if (species === 'kapok' || species === 'almond') {
+        const v1 = h % pool.length;
+        const v2 = (v1 + 1 + ((h >>> 8) % (pool.length - 1))) % pool.length;
+        const split = [[], []];
+        for (const p of list) split[(treeBits(p.x, p.z) >>> 13) & 1].push(p);
+        buckets = [[pool[v1], split[0]], [pool[v2], split[1]]].filter((b) => b[1].length);
+      } else {
+        buckets = [[pool[h % pool.length], list]];
       }
-      for (const [part, matName, canopy] of PARTS[species]) {
-        const canonical = variant[part];
-        if (!canonical) continue;
-        const geo = shareGeo(canonical, list.length);
-        const inst = new THREE.InstancedMesh(geo, mats[matName], list.length);
-        const phases = geo.getAttribute('aPhase');
-        for (let i = 0; i < list.length; i++) {
-          const p = list[i];
-          v4.set(p.x, p.y, p.z);
-          q4.setFromAxisAngle(UP, p.yaw);
-          s4.setScalar(p.scale);
-          m4.compose(v4, q4, s4);
-          inst.setMatrixAt(i, m4);
-          phases.setX(i, p.phase);
+      for (const [variant, blist] of buckets) {
+        if (species === 'kapok') {
+          if (!variant.leaf.boundingBox) variant.leaf.computeBoundingBox();
+          const bb = variant.leaf.boundingBox;
+          const mid = (bb.min.y + bb.max.y) * 0.5;
+          for (const p of blist) {
+            crowns.push({
+              x: p.x, z: p.z,
+              y: p.y + mid * p.scale * p.ys,
+              top: p.y + bb.max.y * p.scale * p.ys,
+            });
+          }
         }
-        inst.computeBoundingSphere();
-        inst.boundingSphere.radius += 2.5; // wind sway never pops at the frustum edge
-        inst.castShadow = canopy; // ferns don't need a shadow pass
-        inst.receiveShadow = !NO_SHADOW_RECEIVE.has(`${species}:${part}`);
-        group.add(inst);
-        if (!canopy) {
-          underMeshes.push({
-            mesh: inst,
-            cx: ch.cx / ch.n, cz: ch.cz / ch.n,
-            r: CHUNK * 0.75,
-          });
+        for (const [part, matName, canopy] of PARTS[species]) {
+          const canonical = variant[part];
+          if (!canonical) continue;
+          const geo = shareGeo(canonical, blist.length);
+          const inst = new THREE.InstancedMesh(geo, mats[matName], blist.length);
+          const phases = geo.getAttribute('aPhase');
+          for (let i = 0; i < blist.length; i++) {
+            const p = blist[i];
+            v4.set(p.x, p.y, p.z);
+            q4.setFromAxisAngle(UP, p.yaw);
+            s4.set(p.scale, p.scale * p.ys, p.scale);
+            m4.compose(v4, q4, s4);
+            inst.setMatrixAt(i, m4);
+            phases.setX(i, p.phase);
+          }
+          inst.computeBoundingSphere();
+          inst.boundingSphere.radius += 2.5; // wind sway never pops at the frustum edge
+          inst.castShadow = canopy; // ferns don't need a shadow pass
+          inst.receiveShadow = !NO_SHADOW_RECEIVE.has(`${species}:${part}`);
+          group.add(inst);
+          if (!canopy) {
+            underMeshes.push({
+              mesh: inst,
+              cx: ch.cx / ch.n, cz: ch.cz / ch.n,
+              r: CHUNK * 0.75,
+            });
+          }
         }
       }
     }
