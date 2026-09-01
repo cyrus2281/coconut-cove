@@ -6,6 +6,15 @@ and Vite. Sandy coves give way to a dense jungle interior, rolling hills,
 sea-cliff headlands and real mountains, with a ~1 km seeded footpath
 switchbacking to a summit campsite.
 
+The cove has a real place in the world: the warm seas off **coastal New
+Guinea and its islands**. Everything that swims, flies or scuttles here is
+native to the tropical western Pacific — the reef fish and the coconut crab,
+the frogs (the code's own field guide points at New Guinea), the strand
+forest, down to the active stratovolcano smoking on the horizon (the cove
+sits in an island arc) and the near-equatorial weather that squalls and
+thunders but never spins up a cyclone. [`NATIVES.md`](NATIVES.md) keeps the
+wishlist of natives the island hasn't grown yet.
+
 Created by [Cyrus Mobini](https://github.com/cyrus2281) ·
 [github.com/cyrus2281/coconut-cove](https://github.com/cyrus2281/coconut-cove)
 

@@ -5,6 +5,21 @@ when violated — a stale shadow, a frozen animal, a different island from the
 same seed — never an error. Each rule has a longer comment at the code site
 it names. The measured analysis behind the performance rules is PR #22.
 
+## Setting (applies to every species and landmark)
+
+- The cove sits off coastal New Guinea and its islands, in the tropical
+  western Pacific: a small limestone-and-sand island inside an active
+  volcanic arc, near enough the equator that tropical cyclones never form
+  (which is why the weather roster tops out at thunderstorms). Every new
+  animal or plant must be native to those seas and shores — check the real
+  range before building the asset. `NATIVES.md` keeps the wishlist of
+  natives not yet built; `src/creatures/frog.js` shows the pattern of
+  anchoring an asset to a real species.
+- Deliberate exceptions, kept on purpose — do not "fix" them: the olm in
+  the cave pool (a mythic touch; the real animal is European), the
+  glowworms (Australia/New Zealand), the yellow tang (mid-Pacific) and the
+  kapok (Neotropical, but planted across the tropics for centuries).
+
 ## Seed stability (applies to everything in src/world/)
 
 - Never change how many times, or in what order, `rand()` is drawn from a

@@ -6,6 +6,10 @@
 // a squall likes to leave mist hanging over the water, a gray lid likes to
 // start drizzling, a sunshower likes to hand the day back to the sun. The
 // sunny floor guarantees a run of bad rolls can never starve the good days.
+//
+// The roster tops out at thunderstorms on purpose: the cove lies in the
+// near-equatorial belt off New Guinea, close enough to the line that
+// tropical cyclones never spin up. Squalls, yes; hurricanes, never.
 
 export const WEATHER_IDS = [
   'sunny', 'breezy', 'overcast', 'mist', 'drizzle', 'squall', 'thunder', 'sunshower',

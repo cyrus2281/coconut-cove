@@ -1,7 +1,9 @@
 // Restless nights on the volcano.
 //
-// The cone five kilometres out mostly just smokes. But the seed picks one
-// night in five to eight and makes that one eventful: the crater glow lifts
+// The cone five kilometres out mostly just smokes — the cove sits in one of
+// the volcanic arcs off New Guinea, where a smoking stratovolcano across the
+// water is simply part of the view. But the seed picks one night in five to
+// eight and makes that one eventful: the crater glow lifts
 // off its usual smoulder and starts pulsing irregularly, the smoke column
 // thickens, and every pulse underlights the base of the plume red.
 //

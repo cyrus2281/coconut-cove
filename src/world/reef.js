@@ -4,7 +4,9 @@
 // odd giant clam, with seagrass meadows in the shallower sand between. One
 // InstancedMesh per kind keeps the whole garden to a handful of draw calls.
 // Everything is placed with the island height function so the reef always
-// sits believably on the sea floor, whatever island the seed grew.
+// sits believably on the sea floor, whatever island the seed grew. The
+// garden is a western Pacific one: every kind here grows in the cove's home
+// waters off New Guinea, and new kinds should too.
 
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
