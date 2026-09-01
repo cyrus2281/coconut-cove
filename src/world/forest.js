@@ -122,29 +122,39 @@ function atlasCell(rand) {
   return [qx, qy, qx + 0.5, qy + 0.5];
 }
 
-// one tent-folded leaf card: three columns across, two rows along, the
-// crease running along vb through the center and the outer columns dropped
-// back along the card normal. Edge-on a flat quad collapses to a line — the
-// papery look this replaced — while a fold at ~20° still shows a third of
-// its width from the worst angle, and its two facets stop sharing one
-// plane. Costs 4 triangles to a quad's 2.
+// one folded-and-bowed leaf card: three columns across, the crease running
+// along vb through the center and the outer columns dropped back along the
+// card normal; three rows along, the middle one lifted so the spine arches
+// outward and the tip row folding harder so the card cups. Edge-on a flat
+// quad collapses to a line — the papery look this replaced — the fold keeps
+// a third of its width from the worst angle, and the arch stops the two
+// facets from reading as flat panes. 8 triangles to a quad's 2; on coarse
+// pointers the arch row is skipped and the card stays a 4-triangle tent.
+let CURVED = true; // set per build in buildForest — phones keep tent cards
 function addCard(data, c, va, vb, nrm, fold, tint, flex, uvw = [0, 0, 1, 1]) {
   const [u0, v0, u1, v1] = uvw;
-  const um = (u0 + u1) * 0.5;
+  const um = (u0 + u1) * 0.5, vm = (v0 + v1) * 0.5;
   const drop = fold * va.length();
+  const arch = fold * 0.5 * vb.length();
+  const rbs = CURVED ? [-1, 0, 1] : [-1, 1];
+  const lift = CURVED ? [0, arch, 0] : [0, 0];
+  const foldK = CURVED ? [0.85, 1, 1.3] : [1, 1];
   const p = new THREE.Vector3();
   const rows = [];
-  for (const rb of [-1, 1]) {
+  for (let ri = 0; ri < rbs.length; ri++) {
+    const rb = rbs[ri];
     const row = [];
     for (const ca of [-1, 0, 1]) {
       p.copy(c).addScaledVector(va, ca).addScaledVector(vb, rb);
-      if (ca !== 0) p.addScaledVector(nrm, -drop);
-      row.push(data.vert(p, ca < 0 ? u0 : ca > 0 ? u1 : um, rb < 0 ? v0 : v1, tint, flex, 0));
+      p.addScaledVector(nrm, lift[ri] - (ca !== 0 ? drop * foldK[ri] : 0));
+      row.push(data.vert(p, ca < 0 ? u0 : ca > 0 ? u1 : um, rb < 0 ? v0 : rb > 0 ? v1 : vm, tint, flex, 0));
     }
     rows.push(row);
   }
-  data.quad(rows[0][0], rows[0][1], rows[1][0], rows[1][1]);
-  data.quad(rows[0][1], rows[0][2], rows[1][1], rows[1][2]);
+  for (let ri = 0; ri < rows.length - 1; ri++) {
+    data.quad(rows[ri][0], rows[ri][1], rows[ri + 1][0], rows[ri + 1][1]);
+    data.quad(rows[ri][1], rows[ri][2], rows[ri + 1][1], rows[ri + 1][2]);
+  }
 }
 
 // re-aim a leaf mesh's normals out of an ellipsoid around the crown (the
@@ -918,6 +928,7 @@ export function buildForest() {
     && matchMedia('(pointer: coarse)').matches;
   const K = COARSE ? 0.55 : 1;
   FADE.value.set(COARSE ? 55 : 120, COARSE ? 80 : 155);
+  CURVED = !COARSE; // phones keep the cheaper tent cards (set before variants build)
 
   // four authored skeletons per canopy species (the understory keeps three),
   // then a mirrored twin of each — eight kapok and eight almond silhouettes
