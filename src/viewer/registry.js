@@ -1025,7 +1025,7 @@ export const CREATURES = [
   fishEntry('parrotfish', 'parrotfish', 'reef'),
   fishEntry('clownfish', 'clownfish', 'reef', { size: 1.3 }),
   {
-    id: 'eel', label: 'moray eel', section: 'reef', env: 'water',
+    id: 'eel', label: 'giant moray', section: 'reef', env: 'water',
     build(rand) {
       const root = new THREE.Group();
       const eel = buildEel();
@@ -1132,7 +1132,7 @@ export const CREATURES = [
     },
   },
   {
-    id: 'lobster', label: 'spiny lobster', section: 'reef', env: 'water',
+    id: 'lobster', label: 'painted spiny lobster', section: 'reef', env: 'water',
     build(rand) {
       const root = new THREE.Group();
       const rig = buildLobster(rand);

@@ -1,37 +1,74 @@
 // The moray eel as an asset, built in local space: den mouth at the
 // origin, body leaning out along +x. A tapered trunk with a dorsal fin
-// ribbon, a browed skull with a toothed, working jaw, and a mottled
-// green-moray hide. sealife.js places the group at the den and yaws it
-// to the den's heading.
+// ribbon, a browed skull with a toothed, working jaw, and the giant
+// moray's (Gymnothorax javanicus, the Indo-Pacific den moray) hide:
+// tan-brown, densely leopard-spotted, dark-blotched at the gill opening.
+// sealife.js places the group at the den and yaws it to the den's heading.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/rng.js';
 import { uwPatch } from '../world/underwater.js';
 
+// The javanicus hide. One square feeds trunk and skull alike (the trunk
+// tiles it 2.2x along the body, the skull wraps it once), so everything in
+// it is drawn scale-free: a tan-brown ground, soft umber clouds, then the
+// dense dark-brown leopard spotting the animal is named for — each spot a
+// small drift of overlapping dots so the edges stay ragged. The one
+// deliberate landmark is the pair of gill blotches, parked where the
+// trunk's tiling puts u back at 0.2 on the neck (k = 1).
 function eelTexture() {
   const S = 256;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const ctx = c.getContext('2d');
   const rand = mulberry32(883);
-  ctx.fillStyle = '#57662f';
+  ctx.fillStyle = '#8a7350';
   ctx.fillRect(0, 0, S, S);
-  // large dark mottle first, then fine grain over it
+  // large soft mottle first: umber clouds and paler sandy washes
   for (let i = 0; i < 60; i++) {
     const x = rand() * S, y = rand() * S, r = 8 + rand() * 20;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(28,38,16,${0.18 + rand() * 0.2})`);
+    g.addColorStop(0, rand() < 0.7
+      ? `rgba(74,52,28,${0.14 + rand() * 0.16})`
+      : `rgba(198,174,126,${0.10 + rand() * 0.12})`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  for (let i = 0; i < 900; i++) {
+  // the leopard spotting, dense to the chin the way javanicus wears it
+  for (let i = 0; i < 150; i++) {
+    const x = rand() * S, y = rand() * S;
+    const r = 2.2 + rand() * 4.4;
+    const n = 2 + Math.floor(rand() * 3);
+    for (let j = 0; j < n; j++) {
+      ctx.fillStyle = `rgba(56,36,16,${0.32 + rand() * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(x + (rand() - 0.5) * r * 1.6, y + (rand() - 0.5) * r * 1.6,
+        r * (0.5 + rand() * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // fine pepper grain over everything
+  for (let i = 0; i < 700; i++) {
     ctx.fillStyle = rand() < 0.5
-      ? `rgba(30,38,18,${0.2 + rand() * 0.3})`
-      : `rgba(134,148,84,${0.16 + rand() * 0.26})`;
+      ? `rgba(62,44,22,${0.18 + rand() * 0.24})`
+      : `rgba(208,186,140,${0.12 + rand() * 0.2})`;
     ctx.beginPath();
-    ctx.arc(rand() * S, rand() * S, 0.8 + rand() * 2.4, 0, Math.PI * 2);
+    ctx.arc(rand() * S, rand() * S, 0.7 + rand() * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // the gill blotch, one per flank (the trunk's v puts the sides near 0.25
+  // and 0.75): a solid dark spot bigger than any leopard rosette
+  for (const v of [0.25, 0.75]) {
+    const cx = 0.2 * S, cy = (1 - v) * S;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 11);
+    g.addColorStop(0, 'rgba(28,18,8,0.95)');
+    g.addColorStop(0.65, 'rgba(32,22,10,0.7)');
+    g.addColorStop(1, 'rgba(32,22,10,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
     ctx.fill();
   }
   const t = new THREE.CanvasTexture(c);

@@ -1,6 +1,6 @@
-// The spiny lobsters: one or two Panulirus denned under boulder ledges by
-// the coral gardens, placed against the reef's own cluster data the way the
-// moray's den is. The den is a real pocket — sheltered sand under a
+// The painted spiny lobsters (Panulirus versicolor): one or two denned under
+// boulder ledges by the coral gardens, placed against the reef's own cluster
+// data the way the moray's den is. The den is a real pocket — sheltered sand under a
 // flat-bottomed slab in front of the boulder's measured face — so the animal
 // is never sunk inside solid rock: by day it crouches at the back wall,
 // silhouetted against the crevice dark, antennae sweeping out and swinging
@@ -165,7 +165,9 @@ export function buildLobsters(player, reef) {
     const size = 0.88 + rand() * 0.3;
     const boldness = rand();
     const phase = rand() * Math.PI * 2;
-    const tint = new THREE.Color(0xa06a32);
+    // versicolor's sea-green, jittered the same two draws as ever so the
+    // seeded stream never moves
+    const tint = new THREE.Color(0x2e6f60);
     tint.offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.06);
     const rig = buildLobster(rand, tint);
     rig.group.scale.setScalar(size);

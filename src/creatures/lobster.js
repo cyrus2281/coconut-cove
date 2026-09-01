@@ -6,10 +6,13 @@
 // four uropod blades; ten slender banded walking legs; a pair of short forked
 // antennules; and the read of the animal, the pair of spiny antennae LONGER
 // than the body, thick and thorned at the base, sweeping out and back in a
-// gentle bow. The skin is a canvas-painted mottled orange-brown chitin with a
-// matching bump map (the crab/fishcraft painter recipe), pale banding on the
-// legs, annulated whips, and the pale eyespots P. argus wears on segments two
-// and six.
+// gentle bow. The skin is the painted spiny lobster's (Panulirus versicolor,
+// the showpiece of these reefs): canvas-painted blue-green chitin with a
+// matching bump map (the crab/fishcraft painter recipe), white pinstripes
+// running the LENGTH of the deep blue legs, long white antennal whips, and
+// the black-fenced white band every abdominal segment wears along its
+// trailing edge. No eyespots anywhere: those belong to P. argus, an ocean
+// and a hemisphere away.
 //
 // world/lobster.js owns the den/emerge/retreat/tail-flip brain and drives the
 // hip matrices, the antenna pivots and the tail curl; the /components viewer
@@ -58,14 +61,16 @@ function lobsterAtlas(tint) {
   const bctx = b.getContext('2d');
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, S, S);
-  const rand = mulberry32(17681); // Panulirus, Latreille's genus year + a bit
+  // Panulirus, Latreille's genus year + a bit; the genus survives the
+  // versicolor repaint, so the seed stays where it always was
+  const rand = mulberry32(17681);
 
   // the key palette, pulled toward this animal's own tint so two lobsters on
   // one reef read as kin rather than copies
-  const spine = new THREE.Color(0x63401e).lerp(tint, 0.22);
-  const upper = new THREE.Color(0x8a5628).lerp(tint, 0.25);
-  const flank = new THREE.Color(0xa9743c).lerp(tint, 0.25);
-  const belly = new THREE.Color(0xd7b184).lerp(tint, 0.12);
+  const spine = new THREE.Color(0x12403a).lerp(tint, 0.22);
+  const upper = new THREE.Color(0x1e5c4e).lerp(tint, 0.25);
+  const flank = new THREE.Color(0x2f7a64).lerp(tint, 0.25);
+  const belly = new THREE.Color(0xb9d6c4).lerp(tint, 0.12);
 
   const cell = (rect, draw) => {
     for (const cc of [ctx, bctx]) {
@@ -93,8 +98,8 @@ function lobsterAtlas(tint) {
     base.addColorStop(1, css(belly));
     g.fillStyle = base;
     g.fillRect(0, 0, 1, 1);
-    // broad mottle: chocolate shadows, rust flares, a few olive washes —
-    // the camouflage a reef lobster actually wears
+    // broad mottle: blue-black shadows, turquoise flares, a few sea-grass
+    // washes — the marbling versicolor lays over the blue-green ground
     const blotch = (col, a0, a1, r0, r1, n, yBias) => {
       for (let i = 0; i < n; i++) {
         const x = rand(), y = Math.pow(rand(), yBias);
@@ -106,24 +111,24 @@ function lobsterAtlas(tint) {
         g.fillRect(x - r, y - r, r * 2, r * 2);
       }
     };
-    blotch('42,26,12', 0.20, 0.42, 0.05, 0.15, 26, 1.4);
-    blotch('185,111,46', 0.12, 0.30, 0.04, 0.12, 20, 1.0);
-    blotch('104,96,52', 0.09, 0.20, 0.04, 0.10, 10, 0.8);
+    blotch('8,26,30', 0.20, 0.42, 0.05, 0.15, 26, 1.4);
+    blotch('54,148,126', 0.12, 0.30, 0.04, 0.12, 20, 1.0);
+    blotch('70,112,86', 0.09, 0.20, 0.04, 0.10, 10, 0.8);
     // leopard freckling: little clusters of dark spots over the back
     for (let i = 0; i < 44; i++) {
       const x = rand(), y = Math.pow(rand(), 1.5) * 0.7;
       for (let j = 0; j < 3; j++) {
-        g.fillStyle = `rgba(34,20,8,${0.22 + rand() * 0.2})`;
+        g.fillStyle = `rgba(6,22,24,${0.22 + rand() * 0.2})`;
         g.beginPath();
         g.arc(x + (rand() - 0.5) * 0.024, y + (rand() - 0.5) * 0.024,
           0.002 + rand() * 0.004, 0, Math.PI * 2);
         g.fill();
       }
     }
-    // cream flecks, thick on the flanks the way the mottle breaks up there
+    // pale aqua flecks, thick on the flanks the way the mottle breaks up there
     for (let i = 0; i < 90; i++) {
       const y = 0.1 + rand() * 0.75;
-      g.fillStyle = `rgba(243,224,184,${0.08 + rand() * 0.16})`;
+      g.fillStyle = `rgba(222,244,236,${0.08 + rand() * 0.16})`;
       g.beginPath();
       g.arc(rand(), y, 0.003 + rand() * 0.007, 0, Math.PI * 2);
       g.fill();
@@ -132,15 +137,15 @@ function lobsterAtlas(tint) {
     for (let i = 0; i < 1100; i++) {
       const x = rand(), y = rand();
       const a = 0.05 + rand() * 0.10;
-      g.fillStyle = rand() < 0.5 ? `rgba(36,20,8,${a})` : `rgba(238,214,170,${a})`;
+      g.fillStyle = rand() < 0.5 ? `rgba(8,24,26,${a})` : `rgba(216,240,230,${a})`;
       g.fillRect(x, y, 0.005, 0.0035);
       bg.fillStyle = rand() < 0.5 ? 'rgba(88,88,88,0.4)' : 'rgba(178,178,178,0.4)';
       bg.fillRect(x, y, 0.005, 0.0035);
     }
     // a wet sheen down the spine
     const sheen = g.createLinearGradient(0, 0, 0, 0.16);
-    sheen.addColorStop(0, 'rgba(255,240,220,0.14)');
-    sheen.addColorStop(1, 'rgba(255,240,220,0)');
+    sheen.addColorStop(0, 'rgba(228,250,244,0.14)');
+    sheen.addColorStop(1, 'rgba(228,250,244,0)');
     g.fillStyle = sheen;
     g.fillRect(0, 0, 1, 0.16);
   };
@@ -149,7 +154,7 @@ function lobsterAtlas(tint) {
   cell(UV.skin, (g, bg) => {
     chitinBase(g, bg);
     // the cervical groove: one transverse crease behind the head third
-    for (const [c2, col, w] of [[g, 'rgba(40,22,8,0.4)', 0.012], [bg, 'rgba(52,52,52,0.85)', 0.014]]) {
+    for (const [c2, col, w] of [[g, 'rgba(8,24,26,0.45)', 0.012], [bg, 'rgba(52,52,52,0.85)', 0.014]]) {
       c2.strokeStyle = col;
       c2.lineWidth = w;
       c2.beginPath();
@@ -164,27 +169,45 @@ function lobsterAtlas(tint) {
     bg.quadraticCurveTo(0.46, 0.45, 0.415, 0.86);
     bg.stroke();
     // spine-base rosettes along the two dorsal rows and the flank row: a
-    // cream dot ringed dark under every cone the geometry actually plants
+    // white dot ringed blue-black under every cone the geometry plants
     const rosette = (x, y, r) => {
-      g.fillStyle = 'rgba(30,16,6,0.55)';
+      g.fillStyle = 'rgba(6,22,24,0.6)';
       g.beginPath(); g.arc(x, y, r * 1.5, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(240,222,180,0.8)';
+      g.fillStyle = 'rgba(238,250,244,0.85)';
       g.beginPath(); g.arc(x, y, r * 0.8, 0, Math.PI * 2); g.fill();
       bg.fillStyle = 'rgba(215,215,215,0.8)';
       bg.beginPath(); bg.arc(x, y, r * 1.2, 0, Math.PI * 2); bg.fill();
     };
     for (let i = 0; i < 6; i++) rosette(0.16 + i * 0.13, 0.055 + (i % 2) * 0.012, 0.011);
     for (let i = 0; i < 5; i++) rosette(0.20 + i * 0.14, 0.30 + (i % 2) * 0.02, 0.009);
+    // the pale scrawl: versicolor's thin white lines wandering back over the
+    // carapace, broken and rejoining, brightest across the cheeks
+    for (let i = 0; i < 9; i++) {
+      const y0 = 0.10 + rand() * 0.78;
+      g.strokeStyle = `rgba(226,246,238,${0.16 + rand() * 0.18})`;
+      g.lineWidth = 0.005 + rand() * 0.004;
+      g.beginPath();
+      let px = 0.05 + rand() * 0.25, py = y0;
+      g.moveTo(px, py);
+      for (let s2 = 0; s2 < 3; s2++) {
+        const nx2 = px + 0.10 + rand() * 0.14;
+        const ny2 = py + (rand() - 0.5) * 0.14;
+        g.quadraticCurveTo((px + nx2) / 2 + (rand() - 0.5) * 0.05,
+          py + (rand() - 0.5) * 0.10, nx2, ny2);
+        px = nx2; py = ny2;
+      }
+      g.stroke();
+    }
     // the head end is darker and busier: orbital shadow, frontal grain
     const head = g.createLinearGradient(0, 0, 0.16, 0);
-    head.addColorStop(0, 'rgba(34,18,8,0.35)');
-    head.addColorStop(1, 'rgba(34,18,8,0)');
+    head.addColorStop(0, 'rgba(6,20,24,0.4)');
+    head.addColorStop(1, 'rgba(6,20,24,0)');
     g.fillStyle = head;
     g.fillRect(0, 0, 0.16, 1);
     // the posterior rim: a pale margin then dark, where segment one tucks in
-    g.fillStyle = 'rgba(232,206,158,0.5)';
+    g.fillStyle = 'rgba(222,242,234,0.55)';
     g.fillRect(0.965, 0, 0.035, 1);
-    g.fillStyle = 'rgba(36,20,8,0.45)';
+    g.fillStyle = 'rgba(6,20,22,0.5)';
     g.fillRect(0.955, 0, 0.012, 1);
     bg.fillStyle = 'rgba(60,60,60,0.8)';
     bg.fillRect(0.955, 0, 0.012, 1);
@@ -193,7 +216,8 @@ function lobsterAtlas(tint) {
   // ------------------------------------------------------------- the abdomen
   // Six strips, one per segment, so segments can differ: every strip gets the
   // pale leading membrane and the dark trailing groove of telescoping shell,
-  // and strips two and six carry the big ringed eyespots of P. argus.
+  // and every strip carries the black-fenced white band versicolor draws
+  // along its trailing edge — the whole abdominal signature (no eyespots).
   cell(UV.abd, (g, bg) => {
     chitinBase(g, bg);
     for (let i = 0; i < 6; i++) {
@@ -214,41 +238,42 @@ function lobsterAtlas(tint) {
       // a low transverse ridge across the middle of the tergite
       bg.fillStyle = 'rgba(178,178,178,0.45)';
       bg.fillRect(u0 + 0.075, 0.04, 0.012, 0.8);
-      // the eyespots: pale gold ringed in near-black, mid-flank (v mirrors,
-      // so one paint lands on both sides the way the real pair does)
-      if (i === 1 || i === 5) {
-        const ex = (u0 + u1) / 2 + 0.012, ey = 0.34, r = 0.05;
-        g.fillStyle = 'rgba(22,12,4,0.9)';
-        g.beginPath(); g.ellipse(ex, ey, r * 0.62, r, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = 'rgba(238,213,134,0.95)';
-        g.beginPath(); g.ellipse(ex, ey, r * 0.40, r * 0.66, 0, 0, Math.PI * 2); g.fill();
-        bg.fillStyle = 'rgba(196,196,196,0.7)';
-        bg.beginPath(); bg.ellipse(ex, ey, r * 0.55, r * 0.9, 0, 0, Math.PI * 2); bg.fill();
-      }
+      // the versicolor band: a clean white stripe hard against the trailing
+      // groove, fenced in blue-black both sides, ringing the whole segment
+      // (v mirrors, so one paint wraps both flanks and the back in one go)
+      g.fillStyle = 'rgba(6,12,14,0.88)';
+      g.fillRect(u1 - 0.062, 0, 0.018, 1);
+      g.fillStyle = 'rgba(240,248,244,0.94)';
+      g.fillRect(u1 - 0.044, 0, 0.026, 1);
+      g.fillStyle = 'rgba(6,12,14,0.88)';
+      g.fillRect(u1 - 0.018, 0, 0.006, 1);
+      bg.fillStyle = 'rgba(206,206,206,0.55)'; // the band rides a hair proud
+      bg.fillRect(u1 - 0.044, 0, 0.026, 1);
       // pleural tips darken toward the point
       const tip = g.createLinearGradient(0, 0.72, 0, 0.98);
-      tip.addColorStop(0, 'rgba(50,28,10,0)');
-      tip.addColorStop(1, 'rgba(50,28,10,0.4)');
+      tip.addColorStop(0, 'rgba(8,22,22,0)');
+      tip.addColorStop(1, 'rgba(8,22,22,0.4)');
       g.fillStyle = tip;
       g.fillRect(u0, 0.72, 1 / 6, 0.26);
     }
   });
 
   // ------------------------------------------------------------- the tail fan
-  // One blade, tip at u = 0: a cream trailing edge, a dark submarginal band,
-  // then mottled rust ribbed with rays — telson and uropods all sample it.
+  // One blade, tip at u = 0: a pale aqua trailing edge, a blue-black
+  // submarginal band, then mottled sea-green ribbed with rays — telson and
+  // uropods all sample it.
   cell(UV.fan, (g, bg) => {
     const base = g.createLinearGradient(0, 0, 1, 0);
-    base.addColorStop(0, 'rgba(234,217,168,1)');
-    base.addColorStop(0.10, 'rgba(234,217,168,1)');
-    base.addColorStop(0.13, 'rgba(30,17,5,1)');
-    base.addColorStop(0.24, 'rgba(42,23,7,1)');
+    base.addColorStop(0, 'rgba(216,240,230,1)');
+    base.addColorStop(0.10, 'rgba(216,240,230,1)');
+    base.addColorStop(0.13, 'rgba(6,20,26,1)');
+    base.addColorStop(0.24, 'rgba(10,32,36,1)');
     base.addColorStop(0.30, css(flank));
     base.addColorStop(1, css(upper));
     g.fillStyle = base;
     g.fillRect(0, 0, 1, 1);
     for (let i = 0; i < 26; i++) {
-      g.fillStyle = rand() < 0.5 ? 'rgba(46,26,10,0.22)' : 'rgba(236,206,150,0.2)';
+      g.fillStyle = rand() < 0.5 ? 'rgba(8,26,28,0.22)' : 'rgba(214,240,230,0.2)';
       g.beginPath();
       g.arc(0.3 + rand() * 0.7, rand(), 0.008 + rand() * 0.03, 0, Math.PI * 2);
       g.fill();
@@ -257,7 +282,7 @@ function lobsterAtlas(tint) {
     for (let i = 0; i < 13; i++) {
       const y = 0.06 + (i / 12) * 0.88;
       for (const [c2, col, w] of [
-        [g, `rgba(52,30,12,${0.28 + rand() * 0.14})`, 0.016],
+        [g, `rgba(10,28,30,${0.28 + rand() * 0.14})`, 0.016],
         [bg, 'rgba(70,70,70,0.55)', 0.02],
       ]) {
         c2.strokeStyle = col;
@@ -271,18 +296,18 @@ function lobsterAtlas(tint) {
   });
 
   // ----------------------------------------------- the spine + horn swatch
-  // v runs base (0) → tip (1): rusty at the root, cream at the point, the
+  // v runs base (0) → tip (1): teal at the root, white at the point, the
   // way Panulirus spines are always pale-tipped.
   cell(UV.spike, (g, bg) => {
     const base = g.createLinearGradient(0, 1, 0, 0);
     base.addColorStop(0, css(upper.clone().multiplyScalar(0.82)));
     base.addColorStop(0.5, css(flank));
-    base.addColorStop(0.82, '#e6cf9e');
-    base.addColorStop(1, '#f4ead0');
+    base.addColorStop(0.82, '#dcefe4');
+    base.addColorStop(1, '#f7fcf6');
     g.fillStyle = base;
     g.fillRect(0, 0, 1, 1);
     for (let i = 0; i < 120; i++) {
-      g.fillStyle = rand() < 0.5 ? 'rgba(50,28,10,0.16)' : 'rgba(244,232,200,0.16)';
+      g.fillStyle = rand() < 0.5 ? 'rgba(10,28,28,0.16)' : 'rgba(240,250,244,0.16)';
       g.fillRect(rand(), rand(), 0.02, 0.012);
     }
     bg.fillStyle = 'rgba(150,150,150,0.4)';
@@ -296,32 +321,34 @@ function lobsterAtlas(tint) {
   return { map, bump };
 }
 
-// legs: rusty shell broken by the pale cream bands every walking leg wears.
-// v runs along each tube segment, so the bands ring the joints and the shank.
+// legs: versicolor's deep blue shell pinstriped white ALONG the leg. u wraps
+// each tube's girth, so a stripe at fixed u runs the length of every segment
+// — the lengthwise livery the real animal wears (never rings).
 function limbTexture(tint) {
   const S = 64;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const ctx = c.getContext('2d');
   const rand = mulberry32(6913);
-  const lo = new THREE.Color(0x7c451f).lerp(tint, 0.2);
-  const hi = new THREE.Color(0x9c5e2c).lerp(tint, 0.2);
+  const lo = new THREE.Color(0x16294f).lerp(tint, 0.14);
+  const hi = new THREE.Color(0x223f74).lerp(tint, 0.14);
   const g = ctx.createLinearGradient(0, 0, 0, S);
   g.addColorStop(0, css(lo));
   g.addColorStop(0.5, css(hi));
   g.addColorStop(1, css(lo.clone().multiplyScalar(0.92)));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, S, S);
-  // the pale banding: both joint ends and one broad mid-shank ring
-  for (const [y0, h] of [[0.03, 0.10], [0.45, 0.11], [0.87, 0.10]]) {
-    ctx.fillStyle = 'rgba(46,24,8,0.55)';
-    ctx.fillRect(0, S * (y0 - 0.025), S, S * 0.028);
-    ctx.fillRect(0, S * (y0 + h), S, S * 0.028);
-    ctx.fillStyle = 'rgba(230,207,156,0.85)';
-    ctx.fillRect(0, S * y0, S, S * h);
+  // the pinstripes: white lines down the length, each edged near-black so
+  // it stays crisp against the blue
+  for (const [x0, w] of [[0.10, 0.085], [0.44, 0.10], [0.76, 0.085]]) {
+    ctx.fillStyle = 'rgba(4,10,24,0.55)';
+    ctx.fillRect(S * (x0 - 0.030), 0, S * 0.032, S);
+    ctx.fillRect(S * (x0 + w), 0, S * 0.032, S);
+    ctx.fillStyle = 'rgba(238,246,248,0.9)';
+    ctx.fillRect(S * x0, 0, S * w, S);
   }
   for (let i = 0; i < 300; i++) {
-    ctx.fillStyle = rand() < 0.5 ? 'rgba(48,26,10,0.15)' : 'rgba(244,228,192,0.15)';
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(6,12,28,0.15)' : 'rgba(226,238,246,0.15)';
     ctx.fillRect(rand() * S, rand() * S, 1.2, 1.2);
   }
   const map = new THREE.CanvasTexture(c);
@@ -329,27 +356,28 @@ function limbTexture(tint) {
   return map;
 }
 
-// the whips: annulated — one tile of pale rings on rust, repeated up the
-// length by the loft's v so the antenna reads as hundreds of tiny segments
+// the whips: versicolor's long WHITE antennae — softly annulated ivory, so
+// the loft's tiled v still reads as hundreds of tiny segments while the two
+// bows stay the brightest thing on a blue-green animal
 function whipTexture(tint) {
   const S = 64;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const ctx = c.getContext('2d');
   const rand = mulberry32(4519);
-  const base = new THREE.Color(0x834920).lerp(tint, 0.2);
+  const base = new THREE.Color(0xe8e0d6).lerp(tint, 0.06);
   ctx.fillStyle = css(base);
   ctx.fillRect(0, 0, S, S);
   const N = 6;
   for (let i = 0; i < N; i++) {
     const y = ((i + 0.5) / N) * S;
-    ctx.fillStyle = 'rgba(40,20,6,0.34)';
+    ctx.fillStyle = 'rgba(148,138,126,0.30)';
     ctx.fillRect(0, y - S * 0.05, S, S * 0.025);
-    ctx.fillStyle = 'rgba(226,196,140,0.48)';
+    ctx.fillStyle = 'rgba(255,255,252,0.55)';
     ctx.fillRect(0, y - S * 0.025, S, S * 0.04);
   }
   for (let i = 0; i < 160; i++) {
-    ctx.fillStyle = rand() < 0.5 ? 'rgba(40,22,8,0.2)' : 'rgba(240,216,168,0.16)';
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(150,140,128,0.2)' : 'rgba(255,255,250,0.18)';
     ctx.fillRect(rand() * S, rand() * S, 1.4, 1);
   }
   const map = new THREE.CanvasTexture(c);
@@ -568,7 +596,7 @@ function bladeGeometry(L, w) {
 
 // ----------------------------------------------------------------- the build
 // `rand` jitters horns, whips and the spine scatter; `tint` keys the paint.
-export function buildLobster(rand = Math.random, tint = new THREE.Color(0xa06a32)) {
+export function buildLobster(rand = Math.random, tint = new THREE.Color(0x2e6f60)) {
   // the whole seeded allowance up front: exactly 56 draws, so the caller's
   // stream is advanced the same amount whatever this individual looks like
   const R = new Float32Array(56);
