@@ -351,7 +351,14 @@ Everything is generated at startup from seeded noise — geometry, textures
   the sand to rest), cruising green sea turtles that rise to breathe,
   shy blacktip reef sharks patrolling the deeper water, moon jellies pulsing
   near the surface (they glow at night), and a giant moray gaping from its
-  den. A red lionfish hangs head-down under a table coral on a garden's
+  den. Over one of the gardens a line of four to six bigfin reef squid
+  hangs a metre or two under the surface, all facing the same way: fin
+  skirts rippling the whole length of their translucent olive-bronze
+  mantles, big teal-shined eyes on you, slow colour pulses rolling down the
+  line together. Swim inside a few metres and the whole line jets
+  backwards in a burst, mantle-first, one or two leaving a puff of ink,
+  then regroups further off and turns to watch you (`__beach.squidline()`
+  hangs you off the line). A red lionfish hangs head-down under a table coral on a garden's
   skirt, sculling its banded pectoral fans, and cruises the sand at dusk; it
   is the one fish here that will not flee you: swim up and it turns to face
   you, flares its fans into a cape and raises its venomous dorsal spines,
@@ -486,7 +493,8 @@ where they live rather than by when they were written:
   and then scattering.
   **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
   **The reef**: all eight reef fish, the giant moray in its den, the red
-  lionfish (hover / display / cruise), the painted
+  lionfish (hover / display / cruise), a trio of bigfin reef squid (hover /
+  flicker / jet), the painted
   spiny lobster and a sea cucumber (feeding, resting, or packing itself up). **Open water**:
   the shark, the whale shark (cruise / filter feed / dive away), the dolphin,
   the green turtle and the flying fish (wings stowed /
@@ -601,6 +609,7 @@ __beach.volcano.rumble()        // make tonight restless + pulse now (rumble lan
 __beach.volcano.calm()          // settle the mountain back down for tonight
 __beach.turtle.visit()          // invite the sea turtle ashore right now
 __beach.bats()                  // force the bat colony's roost-burst right now
+__beach.squidline()             // hang off the squid line (squid.force('jet' | 'flicker') drives it)
 __beach.batColony.panic()       // how far up the colony's fright is (0..1)
 __beach.cave()                  // the cave's shape: spine, chambers, aven, pool, roost
 __beach.caveRoom(x, z)          // the void over a spot: floor, ceiling, headroom, depth

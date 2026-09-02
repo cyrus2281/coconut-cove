@@ -57,6 +57,7 @@ import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
 import { buildLionfish } from './world/lionfish.js';
 import { buildOctopus } from './world/octopus.js';
+import { buildSquid } from './world/squid.js';
 import { buildLobsters } from './world/lobster.js';
 import { buildSeaCucumbers } from './world/seacucumber.js';
 import { buildSeaCrabs } from './world/seacrabs.js';
@@ -281,6 +282,10 @@ function worldPhases(w) {
       // and the reef crabs work the gardens' sandy aprons, plus the deep one
       w.seacrabs = buildSeaCrabs(player, w.reef);
       scene.add(w.seacrabs.group);
+      // and a line of bigfin reef squid hangs under the surface over one of
+      // the gardens, off its own stream
+      w.squid = buildSquid(player, w.reef);
+      scene.add(w.squid.group);
       // the pod works the deep water past the reef, on the sun's own bearing
       w.dolphins = buildDolphins(player, sky, audio);
       scene.add(w.dolphins.group);
@@ -474,6 +479,7 @@ function disposeWorld() {
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
     world.dolphins.group, world.whaleshark.group,
+    world.squid.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -978,6 +984,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.lionfish.update(t, dt);
   world.cucumbers.update(t, dt);
   world.seacrabs.update(t, dt);
+  world.squid.update(t, dt);
   world.crabs.update(t, dt);
   world.hermits.update(t, dt);
   world.campfire.update(t, dt);
@@ -1124,6 +1131,7 @@ window.__beach = {
   get lionfish() { return world.lionfish; },
   get seacucumbers() { return world.cucumbers; },
   get seacrabs() { return world.seacrabs; },
+  get squid() { return world.squid; },
   get dolphins() { return world.dolphins; },
   // summon the rare whale shark onto the drop-off lane right now;
   // .state() reads its calendar without summoning, .dismiss() sends it home
@@ -1297,6 +1305,27 @@ window.__beach = {
     return {
       at: [+p.x.toFixed(1), +p.z.toFixed(1)], state: p.state,
       matchK: +oc.matchK().toFixed(2), depth: +(-oc.den.y).toFixed(1),
+    };
+  },
+  // hang in the water off the squid line, looking along it. The default
+  // keeps you outside the 3.2 m that sends it off; __beach.squid.force('jet')
+  // sends it off from here, force('flicker') runs the colour display.
+  squidline(bearing, dist = 5) {
+    const sq = world.squid;
+    if (!sq.beat) return 'no squid on this island';
+    const c = sq.centre();
+    const b = bearing === undefined ? Math.atan2(c.z, c.x) : bearing;
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const x = c.x + Math.cos(b) * dist, z = c.z + Math.sin(b) * dist;
+    player.pos.set(x, uniforms.uTide.value - 1.3, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(-(c.x - x), -(c.z - z));
+    player.pitch = 0.04;
+    return {
+      at: [+c.x.toFixed(1), +c.z.toFixed(1)], state: sq.state(), n: sq.list.length,
+      depth: +(-sq.beat.h).toFixed(1), under: sq.pos(0).under,
     };
   },
   // stand off the gecko's boulder, looking at it. The default keeps you

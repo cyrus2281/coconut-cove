@@ -37,6 +37,7 @@ import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js'
 import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
 import { buildOlmMesh } from '../creatures/olm.js';
 import { buildOctopusMesh, buildInkCloud } from '../creatures/octopus.js';
+import { buildSquidMesh, squidAssets } from '../creatures/squid.js';
 import { buildCricketMesh } from '../creatures/cricket.js';
 import { silversideAsset } from '../creatures/shorefish.js';
 import { flyingFishAsset, flightAttribute } from '../creatures/flyingfish.js';
@@ -1169,6 +1170,88 @@ export const CREATURES = [
             g.rotation.y += (0 - g.rotation.y) * Math.min(dt * 2, 1);
           }
           rig.update(t, dt);
+          ink.update(dt);
+        },
+        dispose: [ink.texture],
+      };
+    },
+  },
+  {
+    id: 'squid', label: 'bigfin reef squid', section: 'reef', env: 'water',
+    build(rand) {
+      // a trio in loose line abreast: the formation is half the animal
+      const root = new THREE.Group();
+      const assets = squidAssets();
+      const shared = { uPulse: { value: 0 }, uCloud: { value: 0 } };
+      const home = [[0.06, 0.9, -0.5, 0.95], [0, 0.95, 0, 1.06], [-0.05, 0.86, 0.5, 1.0]];
+      const rigs = home.map(([x, y, z, s]) => {
+        const rig = buildSquidMesh(assets, shared);
+        rig.group.scale.setScalar(s);
+        rig.group.position.set(x, y, z);
+        rig.uniforms.uFinT.value = rand() * 6.28;
+        rig.ph = rand() * 6.28;
+        root.add(rig.group);
+        return rig;
+      });
+      const ink = buildInkCloud(0.55);
+      root.add(ink.group);
+      const state = { anim: 'hover' };
+      let mode = '', cycle = 0, cloudT = 3, cloud = 0, inked = false;
+      return {
+        object: root,
+        anims: [
+          { id: 'hover', label: 'hover' },
+          { id: 'flicker', label: 'flicker' },
+          { id: 'jet', label: 'jet' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== mode) {
+            mode = state.anim;
+            for (const r of rigs) r.posture(mode === 'jet' ? 'hover' : mode);
+            cycle = 0;
+            cloudT = mode === 'flicker' ? 0.4 : 4;
+            inked = false;
+          }
+          // the shoal-wide passing cloud: one dark wave down every body at once
+          shared.uPulse.value += dt * 8.5;
+          cloudT -= dt;
+          if (cloudT <= 0) {
+            cloud = 1;
+            cloudT = mode === 'flicker' ? 2.2 + rand() * 1.5 : 7 + rand() * 6;
+          }
+          cloud = Math.max(cloud - dt / 1.5, 0);
+          shared.uCloud.value = (mode === 'flicker' ? 0.9 : 0.65) * Math.sin(Math.PI * (1 - cloud));
+          let xoff = 0;
+          if (mode === 'jet') {
+            // gather, three mantle pumps backwards along -x with a puff of
+            // ink on the first, then a slow swim back to the line, arms first
+            cycle += dt;
+            if (cycle < 0.3) { for (const r of rigs) r.posture('jet', { finDir: -1 }); }
+            for (const tk of [0.3, 0.75, 1.2]) {
+              if (cycle > tk) xoff -= 0.42 * (1 - Math.exp(-4 * (cycle - tk)));
+            }
+            if (cycle > 0.34 && !inked) {
+              inked = true;
+              const m = rigs[1].group.position;
+              ink.fire(m.x + 0.1, m.y, m.z);
+            }
+            if (cycle > 2.4 && cycle < 2.5) for (const r of rigs) r.posture('cruise', { finDir: 1 });
+            if (cycle > 2.4) xoff *= Math.exp(-(cycle - 2.4) * 0.9);
+            if (cycle > 5.6) for (const r of rigs) r.posture('hover');
+            if (cycle > 6.4) { cycle = 0; inked = false; }
+          }
+          rigs.forEach((rig, i) => {
+            const g = rig.group, [hx, hy, hz] = home[i];
+            const ph = rig.ph;
+            const k = mode === 'jet' ? (0.9 + 0.1 * i) : 1;
+            g.position.x = hx + xoff * k + Math.sin(t * 0.3 + ph) * 0.03;
+            g.position.y = hy + Math.sin(t * 0.7 + ph) * 0.02;
+            g.position.z = hz;
+            g.rotation.y = Math.sin(t * 0.25 + ph) * 0.06;
+            g.rotation.z = -0.04 + Math.sin(t * 0.37 + ph) * 0.05;
+            rig.update(t, dt);
+          });
           ink.update(dt);
         },
         dispose: [ink.texture],

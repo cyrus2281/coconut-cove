@@ -399,6 +399,24 @@ export function makeAudit(deps) {
         }
       }
     }
+    // the squid line: over a garden with water enough to hang a metre or two
+    // under the surface, inside the fence, every animal in the water
+    {
+      const sq = world.squid;
+      if (sq && sq.beat) {
+        const b = sq.beat;
+        const d = Math.hypot(b.x, b.z) - shoreRadius(Math.atan2(b.z, b.x));
+        notes.squid = { n: sq.list.length, depth: +(-b.h).toFixed(1), offshoreM: Math.round(d) };
+        if (b.h > -2.4) fails.push('squid line over the shallows');
+        if (d > SWIM_MAX) fails.push('squid line beyond the swim fence');
+        for (const s of sq.list) {
+          const p = s.pos;
+          if (![p.x, p.y, p.z].every(Number.isFinite)) { fails.push('squid NaN'); break; }
+          if (p.y > uniforms.uTide.value - 0.2) { fails.push('squid out of the water'); break; }
+          if (p.y < islandHeight(p.x, p.z) + 0.3) { fails.push('squid on the sand'); break; }
+        }
+      } else if (world.reef.clusters.some((c) => c.h < -3.2)) fails.push('no squid over the gardens');
+    }
     if (shoreRange().max + SWIM_MAX > 760) fails.push('boat lap too tight');
 
     return { seed: deps.getSeed(), pass: fails.length === 0, fails, notes };
