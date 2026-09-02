@@ -41,6 +41,7 @@ import { buildCrabs } from './world/crabs.js';
 import { buildCoconutCrabs } from './world/coconutcrab.js';
 import { buildParrots } from './world/parrots.js';
 import { buildGeckos } from './world/gecko.js';
+import { buildMonitor } from './world/monitor.js';
 import { buildFrogs } from './world/frogs.js';
 import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
@@ -209,6 +210,11 @@ function worldPhases(w) {
       scene.add(w.parrots.group);
       w.gecko = buildGeckos(player); // after scatter: it lives on a boulder
       scene.add(w.gecko.group);
+      // the monitor dens where the trees meet a sandy shore, and it wants to
+      // know where the trunks, the beach camp and the robber crab are
+      w.monitor = buildMonitor(player, w.forest, w.campfire.fires, w.coconutCrab.den,
+        w.terrain.children[0].material); // its spoil fan wears the ground's own skin
+      scene.add(w.monitor.group);
       w.frogs = buildFrogs(player, audio); // the pond was dug in phase one
       scene.add(w.frogs.group);
       w.hermits = buildHermits(player, footprints);
@@ -462,7 +468,7 @@ function disposeWorld() {
     world.cave.group,
     world.coconuts.group, world.bottles.group, world.hammock.group,
     world.crabs.group,
-    world.coconutCrab.group, world.parrots.group, world.gecko.group,
+    world.coconutCrab.group, world.parrots.group, world.gecko.group, world.monitor.group,
     world.frogs.group, world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
@@ -559,7 +565,8 @@ function rebuildShadowTrackers() {
   _shadowAnchors = [];
   _shadowHash = NaN; // force a refresh on the first frame after any rebuild
   // only families whose meshes actually cast — terns, crabs, hermits,
-  // turtles ashore, the fallen nuts, the robber crab, the gecko, the frogs
+  // turtles ashore, the fallen nuts, the robber crab, the gecko, the monitor,
+  // the frogs
   const roots = (g) => { if (g) for (const c of g.children) _shadowRoots.push(c); };
   roots(world.birds.group);
   roots(world.crabs.group);
@@ -568,6 +575,7 @@ function rebuildShadowTrackers() {
   roots(world.coconuts.group);
   roots(world.coconutCrab.group);
   roots(world.gecko.group);
+  roots(world.monitor.group);
   roots(world.frogs.group);
   // parrots animate their instance matrices in place up in the roost; the
   // version counter only ticks on frames their update really writes
@@ -683,6 +691,7 @@ function surveyThisIsland() {
       cave: world.cave.info,
       crabDen: world.coconutCrab.den,
       geckoRock: world.gecko.rock,
+      monitorDen: world.monitor.den,
       parrotRoost: world.parrots.center,
     },
   });
@@ -981,6 +990,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.coconutCrab.update(t, dt); // after the nuts: it turns one where it lies
   world.parrots.update(t, dt);
   world.gecko.update(t, dt);
+  world.monitor.update(t, dt);
   world.frogs.update(t, dt);
   world.hammock.update(t, dt);
   world.swing.update(t, dt);
@@ -1100,6 +1110,7 @@ window.__beach = {
   get coconutCrab() { return world.coconutCrab; },
   get parrots() { return world.parrots; },
   get gecko() { return world.gecko; },
+  get monitor() { return world.monitor; },
   get frogs() { return world.frogs; },
   // cue the whole frog chorus right now (whatever the hour or the weather)
   frogsong: () => world.frogs.chorus(),
@@ -1297,6 +1308,22 @@ window.__beach = {
     const x = r.x + Math.cos(bearing) * dist, z = r.z + Math.sin(bearing) * dist;
     this.teleport(x, z, Math.atan2(-(r.x - x), -(r.z - z)), -0.3);
     return { ...gk.pos(), boulder: +r.size.toFixed(2) };
+  },
+  // stand off the mangrove monitor, looking at it. It freezes at 9 m and
+  // bolts for its burrow at 5.5, so the default keeps you just outside the
+  // freeze; .monitor.spook() sends it home, .monitor.summon() brings it out.
+  monitorden(bearing = null, dist = 10) {
+    const mo = world.monitor;
+    const p = mo.pos();
+    // from the sea side by default, so the trees are behind it
+    const b = bearing === null ? mo.homeAz : bearing;
+    const x = p.x + Math.cos(b) * dist, z = p.z + Math.sin(b) * dist;
+    this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), -0.12);
+    return {
+      at: [+p.x.toFixed(1), +p.z.toFixed(1)], state: p.state, hidden: p.hidden,
+      burrow: [+mo.den.x.toFixed(1), +mo.den.z.toFixed(1)],
+      beachM: +mo.edgeToShore.toFixed(1),
+    };
   },
   // stand off one of the frogs, looking at it. The default distance keeps
   // you outside the hush radius, so a chorus keeps singing while you watch;

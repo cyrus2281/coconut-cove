@@ -213,6 +213,15 @@ Everything is generated at startup from seeded noise — geometry, textures
   flash of scarlet and green over a gap and gone into the next crown. And a **gecko**
   baskes flattened on a shore boulder until you close to three metres, at
   which point it is simply on the far side of the rock, peeking back.
+- **The mangrove monitor** — one per island, a metre of dark olive-black
+  lizard finely peppered with cream ocelli and most of it keeled tail,
+  burrowed where the strand forest meets a sandy shore. It works its beach
+  in the deliberate swinging monitor walk, spine flexing, forked tongue out
+  every second or two, stops to stand with its head up, and basks flat on the
+  warm sand above the wrack. Close to nine metres and it freezes; keep
+  coming and it turns and strides into the undergrowth and down its burrow,
+  where it waits until you have gone. After dark it is in the burrow whatever
+  you do.
 - **Hermit crabs** — one to three of them live on the drift line, each
   wearing a real beach shell: the same spiral the scatter litters the wrack
   with, tinted from the same palette. They amble slowly, because they are
@@ -621,6 +630,7 @@ __beach.campview('summit')      // stand by a campfire ('beach' is the default)
 __beach.crabden()               // stand off the coconut crab in its forest den
 __beach.parrotroost()           // stand under the parrots and send them across
 __beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
+__beach.monitorden()            // stand off the mangrove monitor (.monitor.spook() / .summon())
 __beach.postcard()              // compose the view into a postcard and download it
 __beach.postcard({save:false})  // ...leave it on window.__card instead, no file
 __beach.snorkel()               // float at the surface over a coral garden

@@ -33,8 +33,6 @@ adding more.
 - **Imperial pigeon or fruit dove** (*Ducula*, *Ptilinopus*) — could be
   audio-first: a deep *whoom* out of the canopy the way the parrots are
   mostly a squawk out of the kapoks.
-- **Monitor lizard** (*Varanus indicus*) — the mangrove monitor, an apex
-  beachcomber of Melanesian strand forests. Optional; a big personality.
 
 ## Below the water
 
