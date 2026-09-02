@@ -651,14 +651,14 @@ function eclectusGeometry() {
   // third of the head's height, and the loft spine starts buried deep in the
   // forehead so the base tucks under the face feathering with no seam,
   // rolling over to a modest tip just past the chin line.
-  const ubY = curve([[0, 0.047], [0.18, 0.046], [0.36, 0.040], [0.52, 0.031],
-    [0.66, 0.021], [0.78, 0.011], [0.90, 0.004], [1, -0.002]]);
-  const ubZ = curve([[0, 0.104], [0.18, 0.122], [0.36, 0.136], [0.52, 0.144],
-    [0.66, 0.149], [0.78, 0.150], [0.90, 0.146], [1, 0.141]]);
-  const ubW = curve([[0, 0.0135], [0.2, 0.0128], [0.4, 0.0108], [0.6, 0.0085],
-    [0.8, 0.005], [0.92, 0.0028], [1, 0.0012]]);
-  const ubH = curve([[0, 0.0155], [0.2, 0.0150], [0.4, 0.0128], [0.6, 0.010],
-    [0.8, 0.006], [0.92, 0.0035], [1, 0.0012]]);
+  const ubY = curve([[0, 0.047], [0.18, 0.046], [0.36, 0.040], [0.52, 0.032],
+    [0.66, 0.022], [0.78, 0.013], [0.90, 0.006], [1, 0.001]]);
+  const ubZ = curve([[0, 0.104], [0.18, 0.120], [0.36, 0.133], [0.52, 0.140],
+    [0.66, 0.145], [0.78, 0.146], [0.90, 0.142], [1, 0.137]]);
+  const ubW = curve([[0, 0.0125], [0.2, 0.0118], [0.4, 0.0100], [0.6, 0.0078],
+    [0.8, 0.0046], [0.92, 0.0026], [1, 0.0012]]);
+  const ubH = curve([[0, 0.0143], [0.2, 0.0138], [0.4, 0.0118], [0.6, 0.0092],
+    [0.8, 0.0055], [0.92, 0.0032], [1, 0.0012]]);
   const upperBill = loft({
     n: 10, ring: 10, e: 1.8, up: 1, flip: true,
     py: ubY, pz: ubZ, hw: ubW, hh: ubH,
@@ -668,8 +668,8 @@ function eclectusGeometry() {
   // the lower mandible barely shows on the living bird — chin feathers lap
   // over most of it — so it stays small and rides up against the upper horn
   // instead of hanging a black wedge below the jaw line
-  const lbY = curve([[0, 0.008], [0.4, 0.006], [0.75, 0.004], [1, 0.003]]);
-  const lbZ = curve([[0, 0.106], [0.4, 0.119], [0.75, 0.128], [1, 0.132]]);
+  const lbY = curve([[0, 0.010], [0.4, 0.0085], [0.75, 0.007], [1, 0.006]]);
+  const lbZ = curve([[0, 0.106], [0.4, 0.118], [0.75, 0.127], [1, 0.131]]);
   const lbW = curve([[0, 0.011], [0.4, 0.009], [0.75, 0.006], [1, 0.0018]]);
   const lbH = curve([[0, 0.008], [0.4, 0.0065], [0.75, 0.0045], [1, 0.0018]]);
   const lowerBill = loft({
