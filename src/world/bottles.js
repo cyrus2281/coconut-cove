@@ -14,11 +14,12 @@ import { uniforms, DAY_CYCLE_SECONDS } from '../core/env.js';
 import {
   islandHeight, islandNormalInto, shoreRadius, waterLevelAt, beachAz,
   peaks, lagoonsInfo, cayCenter, coastArcs, primaryGap, shoreRange,
-  peekIslandShape,
+  peekIslandShape, caveInfo,
 } from './island.js';
 import { runupNow, runupVel, TIDE } from './swash.js';
 import { barkTexture } from '../core/textures.js';
 import { promptRow, onTouchUI } from '../promptpill.js';
+import { sculptureCensus } from './sculptures.js';
 
 const wrapAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -150,6 +151,14 @@ export function composeNote(seed) {
       pool.push(`a rock shelter opens ${where} · dry, and full of bats`);
     }
     if (C.pool) pool.push('there is still water in the dark there · something pale lives in it');
+  }
+
+  // the drowned stones down the drop-off: how many, and how they stand, is
+  // the sender's own stream's first two draws (sculptures.js census)
+  {
+    const st = sculptureCensus(f.seed);
+    const count = ['five', 'six', 'seven', 'eight', 'nine'][st.n - 5];
+    pool.push(`${count} stone faces wait below its reef · ${st.ring ? 'set in a ring' : 'walking in a line'}`);
   }
 
   pool.push(`sail now and you will land ${arrivalPhrase(f.tod)}`);
