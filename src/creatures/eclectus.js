@@ -5,7 +5,7 @@
 // hen scarlet with a blue-violet breast band, a blue eye ring and an
 // all-black bill. Each sex is one instanced draw call with a vertex-shader
 // beat, grown from real parts: a swept body loft with the big head and
-// almost no neck, a deep smoothly-curved bill, wings built as overlapping
+// almost no neck, a small smoothly-curved bill, wings built as overlapping
 // feather rows with a separate underwing-lining sheet (red under the male,
 // violet under the hen — the flash you actually see from below), six
 // primaries out of a short round hand, and the stubby square tail that
@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { uniforms } from '../core/env.js';
+import { mulberry32 } from '../core/rng.js';
 
 // ------------------------------------------------------------------ maths
 // monotone cubic through control points — profiles that never overshoot
@@ -65,7 +66,11 @@ const REG = {
   tail:   [0.500, 0.620, 0.620, 1.000],
   bill:   [0.780, 0.600, 0.980, 0.780],
   dark:   [0.860, 0.840, 0.940, 0.920],
-  lining: [0.700, 0.940, 0.995, 0.995],
+  // the lining starts at 0.75: any further left and its red overpaints the
+  // primary region's tip rows (prim runs to x 0.74, y 1.0) — that was once
+  // a set of red-tipped flight feathers no eclectus ever wore. The fold
+  // shader also picks lining verts out by u > 0.75, v < 0.06; keep them true.
+  lining: [0.750, 0.940, 0.995, 0.995],
 };
 
 // address a spot inside a region; the texture is flipped on upload so a
@@ -87,69 +92,95 @@ function uvIn(r, fx, fy) {
 const LIVERY = {
   male: {
     body: [
-      [0.00, '#46c437'], [0.10, '#38b52f'], [0.30, '#2ba62a'],
-      [0.55, '#249c27'], [0.78, '#219328'], [1.00, '#239536'],
+      [0.00, '#54cc3c'], [0.10, '#40bd31'], [0.30, '#2ea82b'],
+      [0.55, '#259d28'], [0.78, '#219329'], [1.00, '#239536'],
     ],
-    scallop: 'rgba(10,70,20,0.13)',
+    // per-feather edging: rim colour above and below the two-tone split
+    // (the male has no split, so both rims match), plus the light kiss
+    // painted just inside each rim
+    edge: 'rgba(8,56,16,0.28)', edge2: 'rgba(8,56,16,0.28)',
+    edgeHi: 'rgba(214,246,150,0.15)',
+    // shaft-streak grain, [light, dark]: hackles on the head, softer body
+    shaftHead: ['rgba(220,255,150,0.32)', 'rgba(10,66,18,0.22)'],
+    shaftBody: ['rgba(198,240,126,0.14)', 'rgba(8,54,16,0.18)'],
     chin: 'rgba(12,60,16,0.22)',
     flank: '#d92b1e',           // the red side-flash at the wing bend
-    band: null,
-    iris: '#cf7020', eyeRing: null,
+    band: null, shoulder: null,
+    iris: '#6b3a12', eyeRing: null,      // his eye reads dark, no ring
     covert: {
-      stops: [[0.00, '#27a02a'], [0.55, '#1f9428'], [0.78, '#1f8f36'], [1.00, '#218a4c']],
-      seams: [[0.50, '#239a2b']], sep: 0.14,
+      stops: [[0.00, '#29a42c'], [0.55, '#1f9428'], [0.78, '#1f8f36'], [1.00, '#218a4c']],
+      rows: [[0.30, '#25a02c'], [0.56, '#1e9128'], [0.82, '#1e8b3a']],
+      shaft: 'rgba(210,246,160,0.14)', sep: 0.15,
     },
     second: {
       stops: [[0.00, '#1f9130'], [0.30, '#1e8748'], [0.55, '#22629e'],
         [0.80, '#2350b4'], [1.00, '#1e429c']],
-      seams: [[0.32, '#1f8748']], sep: 0.22,
+      rows: [[0.30, '#1e8b44']],
+      shaft: 'rgba(190,205,250,0.13)', sep: 0.22,
     },
     prim: ['#2f61c8', '#2750a8', '#101f52', '#2247a4', '#14245e'],
     tail: {
       vanes: ['#1f9130', '#28a238', '#0e4a1c', '#28a238', '#2456a8'],
       tip: ['rgba(232,230,176,0.85)', 'rgba(238,236,190,0.95)'],   // creamy pale tip
     },
+    // candy-corn: coral at the cere, unmistakably yellow at the tip
     bill: [
-      [0.00, '#d4571e'], [0.35, '#e8792a'], [0.65, '#f2a53c'],
-      [0.90, '#f4d268'], [1.00, '#f7e18a'],
+      [0.00, '#dd5a1d'], [0.30, '#ee7d24'], [0.55, '#f49c30'],
+      [0.75, '#f4c455'], [0.90, '#f8e284'], [1.00, '#fbf1ac'],
     ],
+    billGloss: 'rgba(255,248,225,0.24)',
     lining: ['#d92b1e', '#a81f16'],
   },
   female: {
+    // the two-tone hen: crimson head and upper breast breaking over a
+    // wine-dark maroon mantle by a third of the way down — the split is
+    // her whole field mark and lives in these stops
     body: [
-      [0.00, '#da2330'], [0.16, '#d02029'], [0.32, '#ba1d26'],
-      [0.55, '#a31a23'], [0.80, '#8f1822'], [1.00, '#951a24'],
+      [0.00, '#e42433'], [0.13, '#dd2130'], [0.22, '#c71d2b'],
+      [0.32, '#8a1520'], [0.60, '#74111b'], [0.82, '#6d111b'], [1.00, '#7a131e'],
     ],
-    scallop: 'rgba(90,12,16,0.16)',
+    edge: 'rgba(70,7,12,0.26)', edge2: 'rgba(34,3,8,0.42)',
+    edgeHi: 'rgba(255,124,102,0.13)',
+    shaftHead: ['rgba(255,148,112,0.35)', 'rgba(102,10,16,0.25)'],
+    shaftBody: ['rgba(238,90,76,0.11)', 'rgba(46,5,12,0.24)'],
     chin: 'rgba(80,10,14,0.45)',
     flank: null,
-    // the blue-violet band across the lower breast and belly
-    band: '#3b3fae',
-    iris: '#e8e2b8', eyeRing: '#5a63d8',
+    // the blue-violet band across the lower breast and belly, and the
+    // second blue: bright cobalt at the shoulder where the wing bends
+    band: '#3f3cb4', shoulder: '#2456e2',
+    iris: '#ece5bd', eyeRing: '#5a63d8',
     covert: {
-      stops: [[0.00, '#a81c22'], [0.50, '#951a20'], [0.80, '#872034'], [1.00, '#5c2470']],
-      seams: [[0.50, '#9e1b21']], sep: 0.16,
+      stops: [[0.00, '#8e161f'], [0.50, '#7c131c'], [0.80, '#6f1626'], [1.00, '#511e58']],
+      rows: [[0.30, '#86151e'], [0.56, '#78121b'], [0.82, '#6d1420']],
+      shaft: 'rgba(255,150,120,0.10)', sep: 0.18,
     },
     second: {
-      stops: [[0.00, '#8e1a22'], [0.30, '#712038'], [0.55, '#3a2f8e'],
-        [0.80, '#2c2a86'], [1.00, '#232470']],
-      seams: [[0.32, '#7c1e30']], sep: 0.24,
+      stops: [[0.00, '#7c141d'], [0.30, '#651a30'], [0.55, '#38308e'],
+        [0.80, '#2b2a86'], [1.00, '#232470']],
+      rows: [[0.30, '#6e1728']],
+      shaft: 'rgba(190,190,240,0.12)', sep: 0.24,
     },
     prim: ['#3a3fa8', '#333a9c', '#12143e', '#2c3190', '#181c56'],
     tail: {
-      vanes: ['#a81c22', '#c32028', '#5e0e12', '#c32028', '#992024'],
+      vanes: ['#8e161f', '#a81c22', '#4e0b10', '#a81c22', '#7f1a20'],
       tip: ['rgba(224,74,40,0.75)', 'rgba(232,88,44,0.92)'],       // orange-red, no yellow
     },
     bill: [
       [0.00, '#232126'], [0.40, '#2a272d'], [0.75, '#211f25'], [1.00, '#19171c'],
     ],
+    // black horn only gloss can separate from black shadow
+    billGloss: 'rgba(178,188,214,0.34)',
     lining: ['#3d43b4', '#2a2f8e'],
   },
 };
 
 function eclectusTexture(sex) {
   const L = LIVERY[sex];
-  const S = 512;
+  // 1024, not 512: the grain below is the whole point of the skin, and at
+  // 512 a one-pixel shaft stroke is wider than the feather it draws. Painted
+  // once per sex at build, so the cost is a boot-time blink.
+  const S = 1024;
+  const px = S / 512; // stroke widths and radii were reasoned in 512-space
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const ctx = cv.getContext('2d');
@@ -158,6 +189,10 @@ function eclectusTexture(sex) {
   // ---- body: the livery down the spine, shaded round the girth
   {
     const [bx, by, bw, bh] = rr(REG.body);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bx, by, bw, bh);
+    ctx.clip(); // the feather arcs and grain stay off the neighbouring regions
     let g = ctx.createLinearGradient(0, by, 0, by + bh);
     for (const [p, col] of L.body) g.addColorStop(p, col);
     ctx.fillStyle = g;
@@ -183,8 +218,8 @@ function eclectusTexture(sex) {
       ctx.fillStyle = band;
       ctx.fillRect(bx + bw * 0.44, by + bh * 0.28, bw * 0.56, bh * 0.42);
       const edge = ctx.createLinearGradient(bx + bw * 0.44, 0, bx + bw * 0.60, 0);
-      edge.addColorStop(0, '#b01c25');
-      edge.addColorStop(1, 'rgba(176,28,37,0)');
+      edge.addColorStop(0, '#821420');
+      edge.addColorStop(1, 'rgba(130,20,32,0)');
       ctx.fillStyle = edge;
       ctx.fillRect(bx + bw * 0.44, by + bh * 0.28, bw * 0.16, bh * 0.42);
     }
@@ -202,47 +237,88 @@ function eclectusTexture(sex) {
       ctx.fill();
       ctx.restore();
     }
-    // contour-feather scalloping down the back and flanks
-    ctx.lineWidth = 1.4;
-    for (let row = 0; row < 24; row++) {
-      const y = by + bh * (0.17 + row * 0.024);
+    // contour-feather scalloping: lapped rows, tight hackles at the nape
+    // swelling into broad body feathers by the rump, each tip a dark rim
+    // with a light kiss just inside it. On the hen the maroon zone takes
+    // the heavier rim (edge2): dark edging on wine-dark feathers is what
+    // her folded back reads as up close.
+    for (let row = 0; row < 30; row++) {
+      const p = 0.10 + row * 0.0305;
+      const y = by + bh * p;
+      const r = (5.5 + 13 * p) * px;
+      const cols = Math.max(8, Math.round(bw / (r * 1.7)));
       const off = (row % 2) * 0.5;
-      ctx.strokeStyle = L.scallop;
-      for (let k = 0; k < 12; k++) {
-        const x = bx + ((k + off) / 12) * bw;
+      ctx.lineWidth = 1.5 * px;
+      for (let k = 0; k <= cols; k++) {
+        const x = bx + ((k + off) / cols) * bw;
+        ctx.strokeStyle = p > 0.34 ? L.edge2 : L.edge;
         ctx.beginPath();
-        ctx.arc(x, y - 4, 9, 0.25 * Math.PI, 0.75 * Math.PI);
+        ctx.arc(x, y - r * 0.55, r, 0.22 * Math.PI, 0.78 * Math.PI);
+        ctx.stroke();
+        ctx.strokeStyle = L.edgeHi;
+        ctx.beginPath();
+        ctx.arc(x, y - r * 0.55 - 1.8 * px, r, 0.32 * Math.PI, 0.68 * Math.PI);
         ctx.stroke();
       }
     }
+    // feather-shaft grain: thousands of short strokes raked toward the rump
+    // and fanned a little toward the keel, half light, half dark. The PRNG
+    // is a fixed-seed mulberry32, never the world's rand() — both sexes
+    // paint the same grain and the seed stream never hears about it.
+    const rng = mulberry32(2281);
+    const grain = (n, fy0, fy1, len, pair) => {
+      ctx.lineWidth = 1.1 * px;
+      for (let i = 0; i < n; i++) {
+        const fx = rng(), fy = fy0 + rng() * (fy1 - fy0);
+        const ang = Math.PI / 2 + (fx - 0.5) * 0.8 + (rng() - 0.5) * 0.4;
+        const l = len * (0.6 + rng() * 0.8) * px;
+        const gx = bx + fx * bw, gy = by + fy * bh;
+        ctx.strokeStyle = pair[rng() < 0.5 ? 0 : 1];
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + Math.cos(ang) * l, gy + Math.sin(ang) * l);
+        ctx.stroke();
+      }
+    };
+    grain(1500, 0.10, 0.99, 9, L.shaftBody);
+    // the head hackles: shorter, denser, brighter — the saturated cap the
+    // reference wears on crown and cheeks
+    grain(750, 0.015, 0.24, 6, L.shaftHead);
     // dark chin under the bill root
     ctx.fillStyle = L.chin;
     ctx.beginPath();
     ctx.ellipse(bx + bw * 0.96, by + bh * 0.022, bw * 0.15, bh * 0.034, 0, 0, Math.PI * 2);
     ctx.fill();
-    // the eye: no macaw face patch here — feathers run to the eye. The hen
-    // wears polychloros's thin blue orbital ring; the cock's is bare skin
-    // the colour of the surrounding green, so he gets none.
-    const ex = bx + bw * 0.47, ey = by + bh * 0.072;
+    // the eye: no macaw face patch here — feathers run to the eye. Painted
+    // at fold 0.50, t 0.087: dead behind the glass dome the geometry parks
+    // at (±0.030, 0.053, 0.112), and WIDER than the dome, so the pale iris
+    // rims the dark glass and the hen's thin blue orbital ring rims the
+    // iris. The cock's ring is bare skin the colour of the surrounding
+    // green, so he gets none — his eye stays dark.
+    const ex = bx + bw * 0.500, ey = by + bh * 0.087;
     if (L.eyeRing) {
       ctx.strokeStyle = L.eyeRing;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.arc(ex, ey, 10, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2.8 * px;
+      ctx.beginPath(); ctx.arc(ex, ey, 13.5 * px, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.fillStyle = L.iris;
-    ctx.beginPath(); ctx.arc(ex, ey, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, 11.5 * px, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(24,16,10,0.85)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(ex, ey, 7.7, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1.4 * px;
+    ctx.beginPath(); ctx.arc(ex, ey, 11.7 * px, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#171008';
-    ctx.beginPath(); ctx.arc(ex, ey, 4.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, 6 * px, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath(); ctx.arc(ex - 1.5, ey - 1.5, 1.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex - 2 * px, ey - 2 * px, 1.4 * px, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   // a feather strip: clip to a scallop-bottomed rect, lay the band gradient,
-  // rows of feather-tip discs at the band seams, separations, tip shading
-  const strip = (reg, stops, seams, sepAlpha) => {
+  // then the covert rows — each row a run of lapped feather-tip discs, every
+  // disc rimmed dark below with a light kiss inside, so the folded wing
+  // reads as layered feathers instead of a printed band — then separations,
+  // shafts, and the darkening out toward the span
+  const strip = (reg, band, shoulder) => {
     const [x, y, w, h] = rr(reg);
     const R = w / 15;
     ctx.save();
@@ -256,25 +332,61 @@ function eclectusTexture(sex) {
     ctx.closePath();
     ctx.clip();
     let g = ctx.createLinearGradient(0, y, 0, y + h);
-    for (const [p, col] of stops) g.addColorStop(p, col);
+    for (const [p, col] of band.stops) g.addColorStop(p, col);
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
-    // each seam: a row of feather tips from the band above lapping over
-    for (const [p, col] of seams) {
-      ctx.fillStyle = col;
-      for (let k = 0; k < 16; k++) {
+    // the lapped rows
+    for (let ri = 0; ri < band.rows.length; ri++) {
+      const [p, col] = band.rows[ri];
+      const r2 = w / 16;
+      const off = (ri % 2) * 0.5;
+      for (let k = -1; k < 17; k++) {
+        const fx = x + (k + 0.5 + off) * (w / 16);
+        const fy = y + h * p - r2 * 0.7;
+        ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.arc(x + (k + 0.5) * (w / 16), y + h * p - 5, 9, 0, Math.PI * 2);
+        ctx.arc(fx, fy, r2, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = `rgba(8,12,20,${band.sep + 0.10})`;
+        ctx.lineWidth = 1.6 * px;
+        ctx.beginPath();
+        ctx.arc(fx, fy, r2, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+        ctx.beginPath();
+        ctx.arc(fx, fy, r2 - 1.8 * px, 0.28 * Math.PI, 0.72 * Math.PI);
+        ctx.stroke();
       }
     }
+    // the hen's cobalt shoulder: bright blue at the wing bend, the second
+    // place her blue reads from a perch (the breast band is the first).
+    // Painted over the rows — the patch is clean-edged on the bird — and
+    // before the separations, so it still reads feathered.
+    if (shoulder) {
+      const sg = ctx.createRadialGradient(x + w * 0.08, y + h * 0.16, 2,
+        x + w * 0.08, y + h * 0.16, w * 0.20);
+      sg.addColorStop(0, shoulder);
+      sg.addColorStop(0.55, shoulder);
+      sg.addColorStop(1, 'rgba(36,86,226,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(x, y, w * 0.32, h * 0.55);
+    }
     // feather separations, slightly raked the way the vanes lie
-    ctx.strokeStyle = `rgba(8,12,20,${sepAlpha})`;
-    ctx.lineWidth = 1.6;
-    for (let sx = x + 6; sx < x + w; sx += 15) {
+    ctx.strokeStyle = `rgba(8,12,20,${band.sep})`;
+    ctx.lineWidth = 1.6 * px;
+    for (let sx = x + 6 * px; sx < x + w; sx += 15 * px) {
       ctx.beginPath();
       ctx.moveTo(sx, y + h * 0.30);
-      ctx.lineTo(sx - 7, y + h);
+      ctx.lineTo(sx - 7 * px, y + h);
+      ctx.stroke();
+    }
+    // a pale shaft up each vane — the glint that says feather, not cloth
+    ctx.strokeStyle = band.shaft;
+    ctx.lineWidth = 1.0 * px;
+    for (let sx = x + 13.5 * px; sx < x + w; sx += 15 * px) {
+      ctx.beginPath();
+      ctx.moveTo(sx, y + h * 0.34);
+      ctx.lineTo(sx - 6 * px, y + h * 0.96);
       ctx.stroke();
     }
     // the outer span runs darker toward the tip
@@ -287,8 +399,8 @@ function eclectusTexture(sex) {
     ctx.restore();
   };
 
-  strip(REG.covert, L.covert.stops, L.covert.seams, L.covert.sep);
-  strip(REG.second, L.second.stops, L.second.seams, L.second.sep);
+  strip(REG.covert, L.covert, L.shoulder);
+  strip(REG.second, L.second, null);
 
   // one primary: lighter leading vane, dark shaft, deep trailing vane
   {
@@ -307,6 +419,25 @@ function eclectusTexture(sex) {
     g.addColorStop(1, 'rgba(4,8,24,0.42)');
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
+    // a light edge up the shaft and barbs raked back off it, so the blade
+    // reads vaned when the beat sweeps it close overhead
+    ctx.strokeStyle = 'rgba(180,200,255,0.20)';
+    ctx.lineWidth = 1.2 * px;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.435, y);
+    ctx.lineTo(x + w * 0.46, y + h * 0.97);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(6,10,28,0.22)';
+    ctx.lineWidth = 1.0 * px;
+    for (let i = 0; i < 24; i++) {
+      const yy = y + h * (0.05 + i * 0.039);
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.44, yy);
+      ctx.lineTo(x + w * 0.02, yy + h * 0.05);
+      ctx.moveTo(x + w * 0.52, yy);
+      ctx.lineTo(x + w * 0.98, yy + h * 0.035);
+      ctx.stroke();
+    }
   }
 
   // one tail feather: vanes round a dark shaft, the pale band at the tip
@@ -327,6 +458,18 @@ function eclectusTexture(sex) {
     g.addColorStop(1.00, L.tail.tip[1]);
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
+    // quiet barbs — the tail is mostly seen edge-on, so just a hint of vane
+    ctx.strokeStyle = 'rgba(8,8,16,0.14)';
+    ctx.lineWidth = 1.0 * px;
+    for (let i = 0; i < 16; i++) {
+      const yy = y + h * (0.06 + i * 0.055);
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.46, yy);
+      ctx.lineTo(x + w * 0.04, yy + h * 0.06);
+      ctx.moveTo(x + w * 0.54, yy);
+      ctx.lineTo(x + w * 0.96, yy + h * 0.05);
+      ctx.stroke();
+    }
   }
 
   // the bill: the cock's candy-corn — coral at the cere melting into the
@@ -343,6 +486,15 @@ function eclectusTexture(sex) {
     g.addColorStop(1.00, 'rgba(30,22,18,0.42)');
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
+    // the culmen gloss: a painted specular streak along the ridge, since
+    // the material itself is rough. On the hen it is the only thing that
+    // separates black horn from black shadow.
+    g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0.02, 'rgba(0,0,0,0)');
+    g.addColorStop(0.10, L.billGloss);
+    g.addColorStop(0.22, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w * 0.92, h);
   }
 
   // the dark corner: lower mandible, legs — grey horn
@@ -365,11 +517,11 @@ function eclectusTexture(sex) {
     ctx.fillRect(x, y, w, h);
     // faint covert rows so it reads feathered when a wing sweeps close
     ctx.strokeStyle = 'rgba(10,8,12,0.18)';
-    ctx.lineWidth = 1.2;
-    for (let sx = x + 5; sx < x + w; sx += 11) {
+    ctx.lineWidth = 1.2 * px;
+    for (let sx = x + 5 * px; sx < x + w; sx += 11 * px) {
       ctx.beginPath();
       ctx.moveTo(sx, y);
-      ctx.lineTo(sx - 4, y + h);
+      ctx.lineTo(sx - 4 * px, y + h);
       ctx.stroke();
     }
   }
@@ -484,7 +636,7 @@ function eclectusGeometry() {
   const bhw = curve([[0, 0.004], [0.06, 0.028], [0.12, 0.037], [0.20, 0.036],
     [0.28, 0.034], [0.40, 0.043], [0.52, 0.046], [0.64, 0.041], [0.78, 0.030],
     [0.90, 0.017], [1, 0.003]]);
-  const bhh = curve([[0, 0.005], [0.06, 0.032], [0.12, 0.044], [0.20, 0.042],
+  const bhh = curve([[0, 0.005], [0.06, 0.034], [0.12, 0.045], [0.20, 0.042],
     [0.28, 0.039], [0.40, 0.050], [0.52, 0.054], [0.64, 0.048], [0.78, 0.034],
     [0.90, 0.019], [1, 0.003]]);
 
@@ -494,37 +646,43 @@ function eclectusGeometry() {
     uv: (fold, t) => uvIn(REG.body, fold, t),
   });
 
-  // ---- the bill: deep but smoothly rounded — an eclectus wears nothing
-  // like the macaw's great hook. The loft spine starts buried in the
-  // forehead and rolls over to a tip just under the chin line.
-  const ubY = curve([[0, 0.044], [0.18, 0.042], [0.36, 0.035], [0.52, 0.024],
-    [0.66, 0.012], [0.78, 0.001], [0.90, -0.008], [1, -0.014]]);
-  const ubZ = curve([[0, 0.112], [0.18, 0.132], [0.36, 0.147], [0.52, 0.157],
-    [0.66, 0.163], [0.78, 0.164], [0.90, 0.159], [1, 0.153]]);
-  const ubW = curve([[0, 0.018], [0.2, 0.017], [0.4, 0.014], [0.6, 0.011],
-    [0.8, 0.006], [0.92, 0.0035], [1, 0.0015]]);
-  const ubH = curve([[0, 0.022], [0.2, 0.021], [0.4, 0.017], [0.6, 0.013],
-    [0.8, 0.008], [0.92, 0.0045], [1, 0.0015]]);
+  // ---- the bill: smoothly rounded and SMALL — an eclectus wears nothing
+  // like the macaw's great hook. From the side the visible horn is barely a
+  // third of the head's height, and the loft spine starts buried deep in the
+  // forehead so the base tucks under the face feathering with no seam,
+  // rolling over to a modest tip just past the chin line.
+  const ubY = curve([[0, 0.047], [0.18, 0.046], [0.36, 0.040], [0.52, 0.031],
+    [0.66, 0.021], [0.78, 0.011], [0.90, 0.004], [1, -0.002]]);
+  const ubZ = curve([[0, 0.104], [0.18, 0.122], [0.36, 0.136], [0.52, 0.144],
+    [0.66, 0.149], [0.78, 0.150], [0.90, 0.146], [1, 0.141]]);
+  const ubW = curve([[0, 0.0135], [0.2, 0.0128], [0.4, 0.0108], [0.6, 0.0085],
+    [0.8, 0.005], [0.92, 0.0028], [1, 0.0012]]);
+  const ubH = curve([[0, 0.0155], [0.2, 0.0150], [0.4, 0.0128], [0.6, 0.010],
+    [0.8, 0.006], [0.92, 0.0035], [1, 0.0012]]);
   const upperBill = loft({
     n: 10, ring: 10, e: 1.8, up: 1, flip: true,
     py: ubY, pz: ubZ, hw: ubW, hh: ubH,
     uv: (fold, t) => uvIn(REG.bill, t, fold),
   });
 
-  const lbY = curve([[0, 0.005], [0.4, 0.002], [0.75, 0.000], [1, 0.000]]);
-  const lbZ = curve([[0, 0.106], [0.4, 0.124], [0.75, 0.138], [1, 0.147]]);
-  const lbW = curve([[0, 0.016], [0.4, 0.013], [0.75, 0.008], [1, 0.002]]);
-  const lbH = curve([[0, 0.012], [0.4, 0.010], [0.75, 0.006], [1, 0.002]]);
+  // the lower mandible barely shows on the living bird — chin feathers lap
+  // over most of it — so it stays small and rides up against the upper horn
+  // instead of hanging a black wedge below the jaw line
+  const lbY = curve([[0, 0.008], [0.4, 0.006], [0.75, 0.004], [1, 0.003]]);
+  const lbZ = curve([[0, 0.106], [0.4, 0.119], [0.75, 0.128], [1, 0.132]]);
+  const lbW = curve([[0, 0.011], [0.4, 0.009], [0.75, 0.006], [1, 0.0018]]);
+  const lbH = curve([[0, 0.008], [0.4, 0.0065], [0.75, 0.0045], [1, 0.0018]]);
   const lowerBill = loft({
     n: 6, ring: 8, e: 1.9, up: 1, flip: true,
     py: lbY, pz: lbZ, hw: lbW, hh: lbH,
     uv: () => uvIn(REG.dark, 0.5, 0.5),
   });
 
-  // ---- eyes: small dark domes over the painted iris
+  // ---- eyes: small dark domes over the painted iris — the dome is the
+  // pupil's gloss, the painted iris and ring peek out around it
   const eyes = [];
   for (const side of [1, -1]) {
-    const eye = new THREE.SphereGeometry(0.0058, 8, 6);
+    const eye = new THREE.SphereGeometry(0.0050, 8, 6);
     eye.translate(0.0300 * side, 0.053, 0.112);
     parkUv(eye, ...uvIn(REG.dark, 0.5, 0.5));
     wingFlag(eye, 0);
@@ -617,11 +775,13 @@ function eclectusGeometry() {
       lift: () => 0, reg: REG.second,
     }));
     // the underwing lining below both: what a crossing flashes downward.
-    // It starts a little aft of the leading edge so nothing red (or violet)
-    // fringes the wing seen from above.
+    // Its chord window sits strictly INSIDE the covert sheet's (0 to 0.55):
+    // when the fold drapes the sheets down the flank they land almost
+    // coplanar, and any part of the lining past the coverts' trailing edge
+    // shows as a bare red (or violet) band between the green and the blue.
     wingParts.push(sheet(side, {
-      s0: 0.02, s1: 0.58, c0: 0.14, c1: 0.62, cols: 7, rows: 2,
-      lift: () => -0.0040, reg: REG.lining,
+      s0: 0.03, s1: 0.52, c0: 0.18, c1: 0.50, cols: 7, rows: 2,
+      lift: () => -0.0050, reg: REG.lining,
     }));
     // six primaries out of the hand
     for (let k = 0; k < 6; k++) {
@@ -702,13 +862,20 @@ function eclectusMaterial(sex) {
           sign(px) * (0.032 + 0.06 * abs(px)),
           0.044 - 0.16 * abs(px) + 0.15 * transformed.y + 0.30 * transformed.z,
           0.024 - 0.80 * abs(px) + 0.10 * transformed.z);
+        // every sheet lands on this SAME drape surface, so the fold cannot
+        // layer them: without help the red (or violet) lining z-fights its
+        // way through the coverts as bare slabs on the folded wing. Lining
+        // verts are picked out by their painted region (the strip along the
+        // canvas' bottom-right) and biased inside the shell, out of sight.
+        float lin = step(0.75, uv.x) * (1.0 - step(0.06, uv.y));
+        tuck.x -= sign(px) * 0.009 * lin;
         transformed = mix(fly, tuck, fold * rig);
       }`
     );
   };
   // one cache key for both sexes: the program is identical, only the map
   // differs, so the second material costs no compile
-  mat.customProgramCacheKey = () => 'eclectus-v1';
+  mat.customProgramCacheKey = () => 'eclectus-v2';
   return mat;
 }
 
