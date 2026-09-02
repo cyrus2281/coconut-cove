@@ -668,8 +668,8 @@ function eclectusGeometry() {
   // the lower mandible barely shows on the living bird — chin feathers lap
   // over most of it — so it stays small and rides up against the upper horn
   // instead of hanging a black wedge below the jaw line
-  const lbY = curve([[0, 0.010], [0.4, 0.0085], [0.75, 0.007], [1, 0.006]]);
-  const lbZ = curve([[0, 0.106], [0.4, 0.118], [0.75, 0.127], [1, 0.131]]);
+  const lbY = curve([[0, 0.0135], [0.4, 0.012], [0.75, 0.0105], [1, 0.010]]);
+  const lbZ = curve([[0, 0.107], [0.4, 0.121], [0.75, 0.1315], [1, 0.1355]]);
   const lbW = curve([[0, 0.011], [0.4, 0.009], [0.75, 0.006], [1, 0.0018]]);
   const lbH = curve([[0, 0.008], [0.4, 0.0065], [0.75, 0.0045], [1, 0.0018]]);
   const lowerBill = loft({
