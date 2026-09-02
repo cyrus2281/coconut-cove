@@ -61,8 +61,6 @@ adding more.
 - **Bigfin reef squid** (*Sepioteuthis lessoniana*) — a hovering line of
   them near the surface; the octopus's skin-shader work could be reused for
   their color flicker.
-- **Lionfish** (*Pterois volitans*) — a fun inversion: infamous as a
-  Caribbean invader, but native here, hanging under a table coral.
 - **Cheap sessile wins** — a blue *Linckia* sea star (the Pacific postcard
   star), feather stars (crinoids) perched on the sea fans, Christmas tree
   worms studding the brain corals that zip shut when approached, and a
@@ -82,7 +80,7 @@ adding more.
 
 For the record, the cast that already fits these waters: the eight reef
 fish, silversides, blacktip reef shark, whale shark, bluespotted ribbontail
-ray, green turtle, moon jellies, reef octopus, spiny lobster, sea cucumbers,
+ray, green turtle, moon jellies, reef octopus, red lionfish, spiny lobster, sea cucumbers,
 giant clams, ghost/hermit/coconut crabs, the three frogs, dusk bats, cave
 crickets, butterflies, fireflies, bottlenose dolphins and flying fish — plus
 a coconut-palm, pandanus, fig, tropical-almond, banana, tree-fern and taro
