@@ -86,9 +86,11 @@ const ALIASES = {
   crustacean: ['crab', 'hermit', 'coconutcrab'],
   fish: [
     'shorefish', 'sergeant', 'fusilier', 'blueTang', 'yellowTang',
-    'butterflyfish', 'angelfish', 'parrotfish', 'clownfish', 'eel',
-    'shark', 'ray', 'flyingfish', 'lionfish',
+    'butterflyfish', 'angelfish', 'parrotfish', 'clownfish', 'moorishIdol',
+    'eel', 'shark', 'ray', 'flyingfish', 'lionfish',
   ],
+  zanclus: ['moorishIdol'],
+  pennant: ['moorishIdol'],
   venomous: ['lionfish', 'reef-urchin'],
   scorpionfish: ['lionfish'],
   mollusc: ['octopus', 'squid', 'clam'],

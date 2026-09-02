@@ -1,6 +1,7 @@
 // Everything that swims. Reef fish schools (sergeant majors, tangs,
-// butterflyfish, an emperor angelfish, parrotfish), clownfish keeping to
-// their anemones, a shimmering fusilier bait ball, patrolling blacktip reef
+// butterflyfish, an emperor angelfish, parrotfish), a pair or trio of
+// Moorish idols working a shallow garden, clownfish keeping to their
+// anemones, a shimmering fusilier bait ball, patrolling blacktip reef
 // sharks, stingrays gliding over the seagrass, cruising green sea turtles
 // that rise to breathe, moon jellies pulsing near the surface, and a moray
 // eel leaning out of its den. This file is the brains only — every body
@@ -60,9 +61,14 @@ function poseCreature(obj, x, y, z, yaw, pitch, roll, size) {
 // One instanced mesh + simple 3D flocking-lite: seeded ellipse orbits around
 // an anchor, height held between the sea floor and the surface, burst-and-
 // relax flight from the player. (A 3D cousin of the shorefish in fish.js.)
+// `pack` turns the school into a travelling group instead (the Moorish
+// idols): every fish rides one shared orbit at one shared pace, spaced out
+// evenly over `pack` radians of it (a little jittered) and on slightly
+// different radii, so they keep loose company the way a pair does rather
+// than each working its own ellipse, and never sit nose to nose.
 function makeSchool({
   geo, mat, count, rand, anchor, spread = 2.2, hover = [0.3, 0.75],
-  speed = [0.4, 0.8], sizeRange = [0.85, 1.25], fleeR = 4.2, name,
+  speed = [0.4, 0.8], sizeRange = [0.85, 1.25], fleeR = 4.2, name, pack = 0,
 }) {
   // clone: two schools of one species must not share an aWig attribute
   geo = geo.clone();
@@ -74,12 +80,19 @@ function makeSchool({
   inst.frustumCulled = false;
   inst.name = name;
   const fish = [];
+  // the pack's shared orbit (only drawn for a pack, from that pack's stream)
+  const lead = pack ? {
+    a: spread * (0.55 + rand() * 0.4), b: spread * (0.5 + rand() * 0.4),
+    th: rand() * Math.PI * 2, sp: speed[0] + rand() * (speed[1] - speed[0]),
+  } : null;
   for (let i = 0; i < count; i++) {
     fish.push({
-      a: spread * (0.35 + rand() * 0.65),
-      b: spread * (0.3 + rand() * 0.6),
-      th: rand() * Math.PI * 2,
-      sp: speed[0] + rand() * (speed[1] - speed[0]),
+      a: lead ? lead.a * (0.88 + rand() * 0.24) : spread * (0.35 + rand() * 0.65),
+      b: lead ? lead.b * (0.88 + rand() * 0.24) : spread * (0.3 + rand() * 0.6),
+      th: lead
+        ? lead.th + (i / Math.max(count - 1, 1) - 0.5) * pack + (rand() - 0.5) * 0.12
+        : rand() * Math.PI * 2,
+      sp: lead ? lead.sp : speed[0] + rand() * (speed[1] - speed[0]),
       vph: rand() * Math.PI * 2,
       hb: hover[0] + rand() * (hover[1] - hover[0]),
       size: sizeRange[0] + rand() * (sizeRange[1] - sizeRange[0]),
@@ -893,6 +906,31 @@ export function buildSealife(player, reef) {
     const deepJellies = makeJellies(rand2, { count: 5, around: dp, hang: [4, 8] });
     group.add(deepJellies.inst);
     systems.push(gate(deepJellies, dp.x, dp.z));
+  }
+
+  // ---- the Moorish idols: a pair or trio working one shallow garden ----
+  // Zanclus travels in twos and threes, never a school. Its own stream
+  // ('sealife3'), so every stream above regrows byte-identical; it rides the
+  // school brain as a pack, low in the column and slow, picking over the
+  // coral, and gates like the other schools (the brain draws no seeded
+  // randoms). Shallow means a garden under 4.5 m, where the light still
+  // catches the pennant; any garden if the island grew none that shallow.
+  {
+    const rand3 = mulberry32(subSeed('sealife3'));
+    const shallow = clusters.filter((c) => c.h > -4.5);
+    const pool = shallow.length ? shallow : clusters;
+    const cl = pool[Math.floor(rand3() * pool.length)];
+    const idols = makeSchool({
+      geo: lib.moorishIdol.geo, mat: lib.moorishIdol.mat,
+      count: rand3() < 0.4 ? 3 : 2, rand: rand3,
+      anchor: { x: cl.x, z: cl.z }, spread: Math.min(2.6, cl.r),
+      hover: [0.12, 0.4], speed: [0.16, 0.26], sizeRange: [0.9, 1.15],
+      fleeR: 4.5, pack: 0.6, name: 'moorishIdols',
+    });
+    // which garden they took, for tooling: __beach.dive(inst.userData.garden)
+    idols.inst.userData.garden = clusters.indexOf(cl);
+    group.add(idols.inst);
+    systems.push(gate(idols, cl.x, cl.z));
   }
 
   function update(t, dt) {

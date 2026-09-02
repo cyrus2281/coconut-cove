@@ -43,8 +43,6 @@ adding more.
   the ray, even the shark could queue and hang while being worked over.
 - **Giant trevally** (*Caranx ignobilis*) — a chrome predator that
   periodically detonates the existing silverside bait ball.
-- **Moorish idol** (*Zanclus cornutus*) — the Indo-Pacific poster fish;
-  usually in twos and threes.
 - **Triggerfish** — a lagoon (Picasso) triggerfish in the shallows, or a
   titan triggerfish guarding a nest crater the player learns to respect.
 - **Garden eels** (*Heteroconger*) — a colony of swaying pencils in the sand
@@ -75,8 +73,8 @@ adding more.
 
 ## Already here and correct
 
-For the record, the cast that already fits these waters: the eight reef
-fish, silversides, blacktip reef shark, whale shark, bluespotted ribbontail
+For the record, the cast that already fits these waters: the nine reef
+fish (the Moorish idol among them), silversides, blacktip reef shark, whale shark, bluespotted ribbontail
 ray, green turtle, moon jellies, reef octopus, bigfin reef squid, red lionfish,
 spiny lobster, sea cucumbers,
 giant clams, ghost/hermit/coconut crabs, the three frogs, dusk bats, cave
