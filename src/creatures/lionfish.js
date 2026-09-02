@@ -77,12 +77,14 @@ const fbm = (x, y) => 0.58 * nz(x, y) + 0.28 * nz(x * 2, y * 2) + 0.14 * nz(x * 
 // ------------------------------------------------------------- body profiles
 // fractions of the length. A deep, compressed body, deepest over the
 // pectoral root, with the steep forehead and upturned mouth of a scorpionfish.
-const halfH = curve([[0, 0.012], [0.02, 0.056], [0.06, 0.094], [0.11, 0.118], [0.17, 0.138],
+// Both ends close to a point: an open ring at the snout or the tail root
+// shows the inside of the hull as a hole.
+const halfH = curve([[0, 0.0015], [0.02, 0.056], [0.06, 0.094], [0.11, 0.118], [0.17, 0.138],
   [0.24, 0.152], [0.32, 0.158], [0.40, 0.152], [0.48, 0.140], [0.56, 0.122], [0.64, 0.103],
-  [0.72, 0.085], [0.80, 0.068], [0.88, 0.055], [0.95, 0.050], [1, 0.048]]);
-const halfW = curve([[0, 0.007], [0.02, 0.032], [0.06, 0.050], [0.11, 0.062], [0.17, 0.070],
+  [0.72, 0.085], [0.80, 0.068], [0.88, 0.055], [0.95, 0.049], [0.975, 0.044], [1, 0.002]]);
+const halfW = curve([[0, 0.001], [0.02, 0.032], [0.06, 0.050], [0.11, 0.062], [0.17, 0.070],
   [0.25, 0.074], [0.33, 0.072], [0.42, 0.064], [0.52, 0.054], [0.62, 0.044], [0.72, 0.034],
-  [0.82, 0.025], [0.92, 0.017], [1, 0.012]]);
+  [0.82, 0.025], [0.92, 0.017], [0.975, 0.012], [1, 0.001]]);
 const ycC = curve([[0, 0.030], [0.06, 0.022], [0.14, 0.012], [0.3, 0.004], [0.5, 0], [0.7, 0.004],
   [0.85, 0.012], [1, 0.018]]);
 // the tail waves, the head does not
@@ -728,14 +730,14 @@ function sharedParts() {
 // skinned from the throat of the hide so its colour matches the head
 function jawGeometry() {
   const S = 8, R = 12, RW2 = R + 1;
-  const len = 0.135 * L;
+  const len = 0.115 * L;
   const pos = new Float32Array((S + 1) * RW2 * 3), uv = new Float32Array((S + 1) * RW2 * 2);
   const idx = new Uint16Array(S * R * 6);
   let ii = 0;
   for (let i = 0; i <= S; i++) {
     const f = i / S, x = f * len;
-    const hw = 0.052 * L * Math.pow(1 - f * 0.92, 0.55), hh = 0.022 * L * Math.pow(1 - f * 0.9, 0.7);
-    const y = f * f * 0.012 * L; // the chin curls up toward the snout
+    const hw = 0.048 * L * Math.pow(1 - f * 0.92, 0.55), hh = 0.020 * L * Math.pow(1 - f * 0.9, 0.7);
+    const y = f * f * 0.022 * L; // the chin curls up toward the snout, never past it
     for (let j = 0; j <= R; j++) {
       const th = (j / R) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
       const e = 2 / 2.6;
@@ -928,13 +930,13 @@ export function buildLionfishMesh() {
   })();
   fans.push(analFan);
   const caudalFan = (() => {
-    const n = 15, hh = halfH(1) * L;
+    const T0 = 0.965, n = 15, hh = halfH(T0) * L;
     const rays = [];
     for (let i = 0; i < n; i++) {
       const k = i / (n - 1);
       rays.push({
         root: [0, (0.5 - k) * 2 * hh * 0.92],
-        len: (0.27 - 0.05 * Math.pow((k - 0.5) * 2, 2)) * L, web: 0.97,
+        len: (0.30 - 0.05 * Math.pow((k - 0.5) * 2, 2)) * L, web: 0.97,
         a0: (0.5 - k) * 1.15, ph: i * 0.3,
       });
     }
@@ -942,13 +944,13 @@ export function buildLionfishMesh() {
       rays, stations: 6, rBase: 0.0014, rTip: 0.0004, sagDir: [1, 0], sag: 0.04, scallop: 0.04,
       webMat: mats.web, rayMat: mats.ray, band: 7,
     });
-    ride(fan.group, 1.0, 0, 0, basisQ(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0)));
+    ride(fan.group, T0, 0, 0, basisQ(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0)));
     return fan;
   })();
   fans.push(caudalFan);
 
   // ---- the head: eyes set high with the fleshy tentacles over them, the
-  // hinged lower jaw, the dark of the mouth behind it, two chin tabs
+  // hinged lower jaw and the dark of the mouth behind it
   const eyeR = 0.028 * L;
   for (const m of [1, -1]) {
     const g = new THREE.SphereGeometry(eyeR, 18, 14);
@@ -961,18 +963,14 @@ export function buildLionfishMesh() {
     const leaf = makeLeaf(0.17 * L, 0.035 * L, mats.band, 0.3);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(m * 0.35, m * -0.45, 1.05, 'XYZ'));
     ride(leaf, 0.115, 1.0, m * 0.55, q);
-    // a small tab at the chin
-    const tab = makeLeaf(0.05 * L, 0.014 * L, mats.band, 0.4);
-    const qt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, m * 0.5, -1.35, 'XYZ'));
-    ride(tab, 0.07, -0.9, m * 0.35, qt);
   }
   const jawPivot = new THREE.Group();
   const jaw = new THREE.Mesh(jawGeometry(), mats.body);
   jawPivot.add(jaw);
-  ride(jawPivot, 0.145, -0.72, 0, new THREE.Quaternion());
+  ride(jawPivot, 0.145, -0.62, 0, new THREE.Quaternion());
   const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.03 * L, 10, 8), mats.mouth);
-  mouth.scale.set(1.6, 0.5, 0.9);
-  ride(mouth, 0.05, -0.55, 0, new THREE.Quaternion());
+  mouth.scale.set(1.1, 0.45, 0.8);
+  ride(mouth, 0.09, -0.62, 0, new THREE.Quaternion());
 
   // ---- the driver
   const mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), vP = new THREE.Vector3();
