@@ -53,6 +53,7 @@ import { buildWeather } from './world/weather.js';
 import { buildVolcano } from './world/volcano.js';
 import { buildReef } from './world/reef.js';
 import { buildSealife } from './world/sealife.js';
+import { buildLionfish } from './world/lionfish.js';
 import { buildOctopus } from './world/octopus.js';
 import { buildLobsters } from './world/lobster.js';
 import { buildSeaCucumbers } from './world/seacucumber.js';
@@ -248,6 +249,16 @@ function worldPhases(w) {
       scene.add(w.lobsters.group);
       // the octopus's escape jets must round the lobsters' ledges too
       w.octopus.addObstacles(w.lobsters.dens);
+      // the lionfish hang under table corals on the gardens' skirts, off
+      // their own stream and clear of every den dug above; their tables are
+      // furniture the octopus's jets must round as well
+      w.lionfish = buildLionfish(player, w.reef, [
+        ...(w.reef.eelDens || []).map((d) => ({ x: d.x, z: d.z, r: 3.5 })),
+        ...w.lobsters.dens.map((d) => ({ x: d.x, z: d.z, r: 2.5 })),
+        ...w.octopus.list.map((oc) => ({ x: oc.den.x, z: oc.den.z, r: 2.5 })),
+      ]);
+      scene.add(w.lionfish.group);
+      w.octopus.addObstacles(w.lionfish.dens, 1.6);
       // the sea cucumbers graze the meadows and the sand between the gardens
       w.cucumbers = buildSeaCucumbers(player, w.reef);
       scene.add(w.cucumbers.group);
@@ -442,7 +453,7 @@ function disposeWorld() {
     world.frogs.group, world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group,
-    world.lobsters.group, world.cucumbers.group, world.seacrabs.group,
+    world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
     world.dolphins.group, world.whaleshark.group,
   ]) {
     scene.remove(obj);
@@ -940,6 +951,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.sealife.update(t, dt);
   world.octopus.update(t, dt);
   world.lobsters.update(t, dt);
+  world.lionfish.update(t, dt);
   world.cucumbers.update(t, dt);
   world.seacrabs.update(t, dt);
   world.crabs.update(t, dt);
@@ -1083,6 +1095,7 @@ window.__beach = {
   get sealife() { return world.sealife; },
   get octopus() { return world.octopus; },
   get lobsters() { return world.lobsters; },
+  get lionfish() { return world.lionfish; },
   get seacucumbers() { return world.cucumbers; },
   get seacrabs() { return world.seacrabs; },
   get dolphins() { return world.dolphins; },
@@ -1433,6 +1446,28 @@ window.__beach = {
     player.yaw = Math.atan2(x - dg.x, z - dg.z);
     player.pitch = -0.15;
     return { garden: [+dg.x.toFixed(1), +dg.z.toFixed(1)], r: +dg.r.toFixed(1), depth: +(-dg.h).toFixed(1) };
+  },
+  // hang in the water off the nth lionfish's table, looking in under the
+  // plate. The default floats you ~3.6 m out: inside the 4.5 m it squares up
+  // to you at, outside the 1.9 m that sends it backing under the ledge.
+  // __beach.lionfish.force(n, 'cruise') sends it out on its dusk patrol.
+  lionfishden(n = 0, dist = 3.6) {
+    const lf = world.lionfish;
+    if (!lf.dens.length) return 'no lionfish on this island';
+    const which = n % lf.dens.length;
+    const d = lf.dens[which];
+    const f = lf.list[which];
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const x = f.pos.x + d.dx * dist, z = f.pos.z + d.dz * dist;
+    // eye just over the fish's level: any higher and the plate hides it
+    const y = Math.min(f.pos.y + 0.12, uniforms.uTide.value - 0.6);
+    player.pos.set(x, y, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(-(f.pos.x - x), -(f.pos.z - z));
+    player.pitch = Math.atan2(f.pos.y - y, dist) * 0.8;
+    return { ...lf.pos(which), hint: 'swim in past 4.5 m to be faced, past 1.9 m to press it under the ledge' };
   },
   // hang in the water off the nth lobster's crevice, looking into it. The
   // default floats you ~3.4 m out: inside the 6 m its antennae start
