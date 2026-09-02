@@ -1538,6 +1538,331 @@ export function fernTrunkTexture() {
   };
 }
 
+// ------------------------------------------------------------ pandanus bark
+// Pandanus tectorius trunk and prop roots. Grey-brown corky bark ringed with
+// the close-set leaf scars of a screw pine — on the real tree those scars
+// climb the trunk as one continuous helix (the spiral phyllotaxis, written
+// on the wood), so each ring here drops exactly one pitch across the tile
+// and the helix survives the wrap. Studded with the small pale warts and
+// lenticels the bark carries, blotched with lichen where it stands in the
+// salt wind. Roots share the map with a paler vertex tint.
+export function pandanusBarkTexture() {
+  const S = 256;
+  const rand = mulberry32(151);
+  const macro = noiseField(S, 152, 5, 4);
+  const fine = noiseField(S, 153, 3, 24, 0.6);
+  const RINGS = 12; // leaf scars per repeat: ~4.5cm apart on the 0.55m tile
+  const P = S / RINGS;
+
+  const [c, ctx] = makeCanvas(S, S);
+  const img = ctx.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) {
+    const m = macro[i] - 0.5, f = fine[i] - 0.5;
+    const lichen = Math.max(0, m - 0.13) * 2.4; // pale grey-green crusts on the crests
+    img.data[i * 4] = 120 + m * 46 + f * 24 + lichen * 26;
+    img.data[i * 4 + 1] = 109 + m * 42 + f * 20 + lichen * 34;
+    img.data[i * 4 + 2] = 95 + m * 36 + f * 16 + lichen * 26;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // the scar helix: a groove under a lit lip, wavering a little, periodic in
+  // x so the wave itself tiles
+  const helix = (g, y0, style, w, dy) => {
+    g.strokeStyle = style;
+    g.lineWidth = w;
+    g.beginPath();
+    for (let k = 0; k <= 32; k++) {
+      const u = k / 32;
+      const x = u * S;
+      const y = y0 - u * P + dy + Math.sin(u * Math.PI * 4 + y0 * 0.2) * 0.9;
+      if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  };
+  const off = 5;
+  for (let k = 0; k <= RINGS; k++) {
+    const y = k * P + off;
+    helix(ctx, y, 'rgba(46,38,30,0.62)', 2.6, 0);      // the groove
+    helix(ctx, y, 'rgba(180,170,152,0.40)', 1.3, -2.1); // the lip catching light
+    helix(ctx, y, 'rgba(70,60,50,0.22)', 3.5, 3.4);    // the shade below it
+  }
+
+  // warts and lenticels
+  const warts = [];
+  for (let i = 0; i < 150; i++) {
+    warts.push({ x: rand() * S, y: rand() * S, r: 1.2 + rand() * 1.9, a: 0.35 + rand() * 0.4 });
+  }
+  for (const w of warts) {
+    ctx.fillStyle = `rgba(52,42,34,${w.a * 0.7})`;
+    ctx.beginPath(); ctx.ellipse(w.x, w.y + w.r * 0.7, w.r * 1.15, w.r * 0.8, 0, 0, 6.3); ctx.fill();
+    ctx.fillStyle = `rgba(190,178,158,${w.a})`;
+    ctx.beginPath(); ctx.ellipse(w.x, w.y, w.r, w.r * 0.85, 0, 0, 6.3); ctx.fill();
+  }
+  // faint vertical fissures in the cork
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const x = rand() * S, y = rand() * S, len = 14 + rand() * 40;
+    ctx.strokeStyle = `rgba(48,40,32,${0.14 + rand() * 0.16})`;
+    ctx.lineWidth = 0.8 + rand() * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + (rand() - 0.5) * 4, y + len * 0.5, x + (rand() - 0.5) * 3, y + len);
+    ctx.stroke();
+  }
+
+  // ---- height: grooved scars, raised warts, gentle cork relief ----
+  const [hc, hctx] = makeCanvas(S, S);
+  const him = hctx.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) {
+    const v = 128 + (macro[i] - 0.5) * 34 + (fine[i] - 0.5) * 18;
+    him.data[i * 4] = v; him.data[i * 4 + 1] = v; him.data[i * 4 + 2] = v;
+    him.data[i * 4 + 3] = 255;
+  }
+  hctx.putImageData(him, 0, 0);
+  for (let k = 0; k <= RINGS; k++) {
+    const y = k * P + off;
+    helix(hctx, y, 'rgba(40,40,40,0.9)', 3.0, 0);
+    helix(hctx, y, 'rgba(210,210,210,0.7)', 1.6, -2.3);
+  }
+  for (const w of warts) {
+    hctx.fillStyle = `rgba(225,225,225,${Math.min(1, w.a * 1.5)})`;
+    hctx.beginPath(); hctx.ellipse(w.x, w.y, w.r, w.r * 0.85, 0, 0, 6.3); hctx.fill();
+  }
+
+  return {
+    map: track(tex(c)),
+    normalMap: track(tex(canvasToNormal(hc, 2.3), { srgb: false })),
+  };
+}
+
+// ------------------------------------------------------------ pandanus leaf
+// One screw-pine strap leaf, tip at the top, in two columns: live on the
+// left, dead on the right, so the same material hangs the brown skirt under
+// the living crown. Long, narrow, tapering to a fine point, with the
+// margins cut into the forward-pointing saw teeth pandanus is armed with;
+// glaucous green striped with fine parallel veins, a channelled midrib
+// keel and the two pleat ridges of its M-shaped cross-section. The dead
+// column bleaches to tan and grey, blotched and torn. The height map
+// carries the keel, the pleats and the veins.
+export function pandanusLeafTexture() {
+  const W = 256, H = 512, COL = 128;
+  const rand = mulberry32(157);
+  const [c, ctx] = makeCanvas(W, H);
+  ctx.clearRect(0, 0, W, H);
+  const [hc, hctx] = makeCanvas(W, H);
+  hctx.fillStyle = 'rgb(128,128,128)';
+  hctx.fillRect(0, 0, W, H);
+
+  const Y0 = 3, Y1 = H - 3;
+  // s runs 0 at the base (canvas bottom) → 1 at the tip. Widest in the
+  // lower third, then a long gradual taper to a point.
+  const half = (s) => COL * 0.45 * Math.pow(Math.max(1 - s, 0), 0.42) * (0.9 + 0.1 * Math.min(1, s * 4));
+  const yOf = (s) => Y1 - s * (Y1 - Y0);
+
+  const outline = (x0, dead) => {
+    // marginal teeth: a sawtooth that ramps out toward the tip and snaps
+    // back — bigger and more ragged on a dead leaf
+    const period = dead ? 7 : 5.5, tooth = dead ? 3.2 : 2.4;
+    ctx.beginPath();
+    hctx.beginPath();
+    const pt = (x, y, first) => { if (first) { ctx.moveTo(x, y); hctx.moveTo(x, y); } else { ctx.lineTo(x, y); hctx.lineTo(x, y); } };
+    let first = true;
+    for (let y = Y1; y >= Y0; y -= 1) {
+      const s = (Y1 - y) / (Y1 - Y0);
+      const ph = ((Y1 - y) % period) / period;
+      const rag = dead ? (rand() - 0.5) * 1.2 : 0;
+      const hw = half(s) + tooth * ph * Math.min(1, s * 6) + rag;
+      pt(x0 + COL / 2 + hw, y, first); first = false;
+    }
+    for (let y = Y0; y <= Y1; y += 1) {
+      const s = (Y1 - y) / (Y1 - Y0);
+      const ph = ((Y1 - y + period * 0.5) % period) / period;
+      const rag = dead ? (rand() - 0.5) * 1.2 : 0;
+      const hw = half(s) + tooth * ph * Math.min(1, s * 6) + rag;
+      pt(x0 + COL / 2 - hw, y, false);
+    }
+    ctx.closePath();
+    hctx.closePath();
+  };
+
+  const veins = (x0, dead) => {
+    const cx = x0 + COL / 2;
+    // fine parallel veins converging on the tip
+    for (let i = 0; i < 26; i++) {
+      const f = -0.94 + (i / 25) * 1.88 + (rand() - 0.5) * 0.04;
+      if (Math.abs(f) < 0.05) continue;
+      const light = i % 2 === 0;
+      ctx.strokeStyle = dead
+        ? (light ? `rgba(222,204,160,${0.16 + rand() * 0.1})` : `rgba(74,54,34,${0.18 + rand() * 0.12})`)
+        : (light ? `rgba(176,210,128,${0.14 + rand() * 0.1})` : `rgba(26,58,30,${0.16 + rand() * 0.12})`);
+      ctx.lineWidth = 0.8 + rand() * 0.5;
+      ctx.beginPath();
+      for (let k = 0; k <= 24; k++) {
+        const s = k / 24;
+        const x = cx + f * half(s), y = yOf(s);
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      hctx.strokeStyle = light ? 'rgba(160,160,160,0.35)' : 'rgba(96,96,96,0.35)';
+      hctx.lineWidth = 1;
+      hctx.beginPath();
+      for (let k = 0; k <= 24; k++) {
+        const s = k / 24;
+        const x = cx + f * half(s), y = yOf(s);
+        if (k === 0) hctx.moveTo(x, y); else hctx.lineTo(x, y);
+      }
+      hctx.stroke();
+    }
+    // the two pleat ridges of the M, and the channelled keel between them
+    const ridge = (f, style, w, hStyle, hw) => {
+      ctx.strokeStyle = style; ctx.lineWidth = w;
+      ctx.beginPath();
+      for (let k = 0; k <= 24; k++) {
+        const s = k / 24;
+        const x = cx + f * half(s), y = yOf(s);
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      hctx.strokeStyle = hStyle; hctx.lineWidth = hw;
+      hctx.beginPath();
+      for (let k = 0; k <= 24; k++) {
+        const s = k / 24;
+        const x = cx + f * half(s), y = yOf(s);
+        if (k === 0) hctx.moveTo(x, y); else hctx.lineTo(x, y);
+      }
+      hctx.stroke();
+    };
+    for (const side of [-1, 1]) {
+      ridge(side * 0.5, dead ? 'rgba(232,214,170,0.32)' : 'rgba(196,224,150,0.34)', 1.7, 'rgba(205,205,205,0.9)', 3.2);
+      ridge(side * 0.5 + side * 0.05, dead ? 'rgba(70,52,34,0.3)' : 'rgba(22,50,26,0.36)', 1.1, 'rgba(90,90,90,0.6)', 1.6);
+    }
+    ridge(0, dead ? 'rgba(66,48,30,0.8)' : 'rgba(22,46,22,0.85)', 3.4, 'rgba(60,60,60,0.9)', 4.5);
+    ridge(0, dead ? 'rgba(214,190,140,0.7)' : 'rgba(206,226,156,0.72)', 1.1, 'rgba(232,232,232,0.9)', 1.5);
+  };
+
+  // ---- live leaf ----
+  outline(0, false);
+  {
+    const g = ctx.createLinearGradient(0, Y1, 0, Y0);
+    g.addColorStop(0, '#9aa862');    // the pale sheathing base
+    g.addColorStop(0.07, '#4e7a44');
+    g.addColorStop(0.45, '#467340'); // glaucous mid-green
+    g.addColorStop(0.82, '#5c8040');
+    g.addColorStop(0.95, '#9a8a48'); // yellowing toward the tip
+    g.addColorStop(1, '#7a5a30');   // scorched point
+    ctx.fillStyle = g;
+    ctx.fill();
+    hctx.fillStyle = 'rgb(128,128,128)';
+    hctx.fill();
+  }
+  ctx.save(); ctx.clip();
+  hctx.save(); hctx.clip();
+  veins(0, false);
+  // a waxy sheen across the blade
+  {
+    const sheen = ctx.createLinearGradient(0, 0, COL, H * 0.5);
+    sheen.addColorStop(0.2, 'rgba(225,245,200,0.10)');
+    sheen.addColorStop(0.5, 'rgba(225,245,200,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, COL, H);
+  }
+  // sun scorch and insect flecks
+  for (let i = 0; i < 7; i++) {
+    const s = 0.2 + rand() * 0.72, side = rand() < 0.5 ? -1 : 1;
+    const x = COL / 2 + side * half(s) * (0.5 + rand() * 0.5), y = yOf(s);
+    const r = 2 + rand() * 4;
+    const dry = ctx.createRadialGradient(x, y, 0, x, y, r);
+    dry.addColorStop(0, `rgba(${130 + rand() * 40},${100 + rand() * 20},48,0.6)`);
+    dry.addColorStop(1, 'rgba(130,100,48,0)');
+    ctx.fillStyle = dry;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill();
+  }
+  ctx.restore();
+  hctx.restore();
+
+  // ---- dead leaf ----
+  outline(COL, true);
+  {
+    const g = ctx.createLinearGradient(0, Y1, 0, Y0);
+    g.addColorStop(0, '#a89474');
+    g.addColorStop(0.3, '#9c8460');
+    g.addColorStop(0.7, '#8a7252');
+    g.addColorStop(1, '#5e4a34');
+    ctx.fillStyle = g;
+    ctx.fill();
+    hctx.fillStyle = 'rgb(128,128,128)';
+    hctx.fill();
+  }
+  ctx.save(); ctx.clip();
+  hctx.save(); hctx.clip();
+  veins(COL, true);
+  // fungal blotches and mildew-grey patches
+  for (let i = 0; i < 16; i++) {
+    const s = rand(), x = COL * 1.5 + (rand() - 0.5) * half(s) * 1.6, y = yOf(s);
+    const r = 3 + rand() * 9, grey = rand() < 0.4;
+    const b = ctx.createRadialGradient(x, y, 0, x, y, r);
+    b.addColorStop(0, grey ? 'rgba(150,148,138,0.42)' : 'rgba(58,44,30,0.45)');
+    b.addColorStop(1, grey ? 'rgba(150,148,138,0)' : 'rgba(58,44,30,0)');
+    ctx.fillStyle = b;
+    ctx.beginPath(); ctx.ellipse(x, y, r * 0.7, r * 1.6, 0, 0, 6.3); ctx.fill();
+  }
+  // lengthwise splits, torn open
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const s0 = 0.25 + rand() * 0.6, f = (rand() - 0.5) * 1.4;
+    const x = COL * 1.5 + f * half(s0);
+    ctx.lineWidth = 1 + rand() * 1.4;
+    ctx.beginPath(); ctx.moveTo(x, yOf(s0)); ctx.lineTo(x + (rand() - 0.5) * 3, yOf(Math.min(1, s0 + 0.05 + rand() * 0.14))); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+  hctx.restore();
+
+  return {
+    map: track(tex(c, { repeat: false })),
+    normalMap: track(tex(canvasToNormal(hc, 1.5), { repeat: false, srgb: false })),
+  };
+}
+
+// ----------------------------------------------------------- pandanus fruit
+// The skin of one key (phalange) of the screw pine's pineapple-like
+// syncarp: a neutral warm cream with fine speckle, the ripe colour arriving
+// by vertex tint so one map serves green and orange fruit alike. The dark
+// dimple at the centre is the old stigma on the key's domed apex; the sides
+// of a key sample the plain lower strip.
+export function pandanusFruitTexture() {
+  const S = 128;
+  const rand = mulberry32(163);
+  const n = noiseField(S, 164, 3, 8, 0.6);
+  const [c, ctx] = makeCanvas(S, S);
+  const img = ctx.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) {
+    const v = (n[i] - 0.5) * 34;
+    img.data[i * 4] = 232 + v;
+    img.data[i * 4 + 1] = 222 + v * 0.9;
+    img.data[i * 4 + 2] = 200 + v * 0.7;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(120,90,60,0.22)' : 'rgba(255,250,235,0.3)';
+    ctx.beginPath(); ctx.arc(rand() * S, rand() * S, 0.5 + rand() * 0.9, 0, 6.3); ctx.fill();
+  }
+  // the stigma dimple, with a faint darker ring where the facets meet
+  const dimple = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, 13);
+  dimple.addColorStop(0, 'rgba(60,40,24,0.85)');
+  dimple.addColorStop(0.35, 'rgba(90,64,38,0.5)');
+  dimple.addColorStop(1, 'rgba(90,64,38,0)');
+  ctx.fillStyle = dimple;
+  ctx.fillRect(0, 0, S, S);
+  ctx.strokeStyle = 'rgba(110,80,50,0.25)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(S / 2, S / 2, 46, 0, 6.3); ctx.stroke();
+  return track(tex(c, { repeat: false }));
+}
+
 // ---------------------------------------------------------------- footprints
 // Track decal atlas, three cells side by side: bare foot | crab stitches |
 // turtle crawl. R-channel mask + a normal map with pressed-in marks and a

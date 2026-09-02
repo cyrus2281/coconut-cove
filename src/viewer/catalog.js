@@ -31,6 +31,7 @@ export const GROUPS = [
   {
     id: 'flora', label: 'flora', sections: [
       ['palms', 'palms'],
+      ['strand', 'strand'],
       ['canopy', 'canopy'],
       ['understory', 'understory'],
       ['groundcover', 'ground cover'],
@@ -86,8 +87,10 @@ const ALIASES = {
   fish: [
     'shorefish', 'sergeant', 'fusilier', 'blueTang', 'yellowTang',
     'butterflyfish', 'angelfish', 'parrotfish', 'clownfish', 'eel',
-    'shark', 'ray', 'flyingfish',
+    'shark', 'ray', 'flyingfish', 'lionfish',
   ],
+  venomous: ['lionfish', 'reef-urchin'],
+  scorpionfish: ['lionfish'],
   mollusc: ['octopus', 'clam'],
   cephalopod: ['octopus'],
   camouflage: ['octopus'],
@@ -98,9 +101,11 @@ const ALIASES = {
   mammal: ['bat', 'dolphin'],
   insect: ['butterfly', 'cricket'],
   jellyfish: ['jelly'],
-  tree: ['palm', 'frond', 'fig', 'kapok', 'almond', 'banana', 'fern'],
+  tree: ['palm', 'frond', 'fig', 'kapok', 'almond', 'banana', 'fern', 'pandanus'],
+  'screw pine': ['pandanus'],
+  beach: ['pandanus', 'duneGrass'],
   plant: [
-    'kapok', 'almond', 'banana', 'fern', 'bigleaf',
+    'kapok', 'almond', 'banana', 'fern', 'bigleaf', 'pandanus',
     'duneGrass', 'reeds', 'seaweed', 'reef-grass',
   ],
   grass: ['duneGrass', 'reeds', 'reef-grass'],

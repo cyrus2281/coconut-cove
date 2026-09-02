@@ -27,6 +27,7 @@ import { rayGeometry, rayMaterial } from '../creatures/ray.js';
 import { jellyGeometry, jellyMaterial } from '../creatures/jelly.js';
 import { buildEel } from '../creatures/eel.js';
 import { buildLobster } from '../creatures/lobster.js';
+import { buildLionfishMesh } from '../creatures/lionfish.js';
 import { buildSeaCucumber, cucumberAssets, CUCUMBER_VARIANTS } from '../creatures/seacucumber.js';
 import { buildShark } from '../creatures/shark.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
@@ -39,6 +40,7 @@ import { buildCricketMesh } from '../creatures/cricket.js';
 import { silversideAsset } from '../creatures/shorefish.js';
 import { flyingFishAsset, flightAttribute } from '../creatures/flyingfish.js';
 import { nutMesh } from '../world/coconuts.js';
+import { reefGeometry, reefMaterial } from '../world/reef.js';
 import { PROPS } from './props.js';
 import { WEATHER_EXHIBITS } from './weathers.js';
 import { AUDIO_TRACKS } from './tracks.js';
@@ -1140,6 +1142,66 @@ export const CREATURES = [
           ink.update(dt);
         },
         dispose: [ink.texture],
+      };
+    },
+  },
+  {
+    id: 'lionfish', label: 'red lionfish', section: 'reef', env: 'water',
+    // the hide and the six materials are session-shared; hull, fans and eyes
+    // rebuild per view, so the viewer is free to dispose them
+    shared: true,
+    build(rand) {
+      const root = new THREE.Group();
+      const rig = buildLionfishMesh();
+      root.add(rig.group);
+      // the ledge it lives under: a table coral off the reef's own library,
+      // so the head-down hover reads as a fish under a plate, not mid-water
+      const table = new THREE.Mesh(reefGeometry('table'), reefMaterial('table'));
+      table.scale.setScalar(1.75);
+      table.position.set(-0.55, 0, 0.1);
+      table.rotation.y = rand() * Math.PI * 2;
+      root.add(table);
+      const state = { anim: 'hover', yaw: 0 };
+      const g = rig.group;
+      g.position.set(0.05, 0.3, 0.42);
+      return {
+        object: root,
+        anims: [
+          { id: 'hover', label: 'hover' },
+          { id: 'display', label: 'display' },
+          { id: 'cruise', label: 'cruise' },
+        ],
+        state,
+        tick(t, dt) {
+          const k = Math.min(dt * 1.5, 1);
+          if (state.anim === 'display') {
+            // squared up to the intruder: fans flared, spines up, quivering
+            rig.update(t, dt, { spread: 1, erect: 1, fin: 0.9, swim: 0.1, quiver: 1, gape: 0.12 });
+            g.position.x += (0.55 - g.position.x) * k;
+            g.position.y += (0.42 + Math.sin(t * 0.7) * 0.02 - g.position.y) * k;
+            g.position.z += (0.6 - g.position.z) * k;
+            g.rotation.y += (0.9 + Math.sin(t * 0.35) * 0.08 - g.rotation.y) * k;
+            g.rotation.z += (-0.32 - g.rotation.z) * k;
+          } else if (state.anim === 'cruise') {
+            // a slow beat around the bench, pectorals half spread
+            rig.update(t, dt, { spread: 0.55, erect: 0.65, fin: 0.7, swim: 0.7, quiver: 0, gape: 0.05 });
+            const w = 0.32;
+            g.position.x += (Math.cos(t * w) * 0.75 - g.position.x) * Math.min(dt * 3, 1);
+            g.position.z += (-Math.sin(t * w) * 0.75 - g.position.z) * Math.min(dt * 3, 1);
+            g.position.y += (0.45 + Math.sin(t * 0.9) * 0.03 - g.position.y) * k;
+            g.rotation.y = (t * w) % (Math.PI * 2);
+            g.rotation.z += (0 - g.rotation.z) * k;
+          } else {
+            // head-down under the plate, sculling in place
+            rig.update(t, dt, { spread: 0.65, erect: 0.7, fin: 0.5, swim: 0.15, quiver: 0, gape: 0.05 });
+            g.position.x += (0.05 + Math.sin(t * 0.5) * 0.02 - g.position.x) * k;
+            g.position.y += (0.3 + Math.sin(t * 0.8) * 0.015 - g.position.y) * k;
+            g.position.z += (0.42 - g.position.z) * k;
+            g.rotation.y += (0.35 + Math.sin(t * 0.3) * 0.12 - g.rotation.y) * k;
+            g.rotation.z += (-0.6 - g.rotation.z) * k;
+          }
+        },
+        dispose: [table.geometry, table.material],
       };
     },
   },
