@@ -162,8 +162,8 @@ export const AUDIO_TRACKS = [
   }),
   oneShot({
     id: 'aud-eclectus', label: 'eclectus squawk', layer: 'fx',
-    blurb: 'the deep resonant call that comes down out of the kapok crowns. One to three slow syllables, each bending downward through a horn-like resonance with a lazy flutter on the tone. You hear these long before you see an eclectus, and usually instead of.',
-    spec: 'sawtooth 540 to 290 Hz · square-wave flutter 30 to 52 Hz on the gain · bandpass sweep 1350 to 680 Hz at Q 2.6 · breath transient per syllable',
+    blurb: 'the harsh nasal screech that tears out of the kapok crowns, kraach, kraach, one to four times, slowing as it goes. Each cry rips upward for an instant, then slurs down through a gravelly, hornlike middle and frays away into breath. You hear these long before you see an eclectus, and usually instead of.',
+    spec: 'paired sawtooths drifting 6 to 48 cents apart, rising then slurring down a third from 400 to 700 Hz roots · formants near 1050 Hz Q 5 and 2400 Hz Q 6 over a chest band · roughness 21 to 45 Hz sliding in rate and depth · breath hiss at onset and fray',
     anims: [
       { id: 'overhead', label: 'in the crown above' },
       { id: 'across', label: 'across the clearing' },
