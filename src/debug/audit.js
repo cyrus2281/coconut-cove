@@ -280,6 +280,23 @@ export function makeAudit(deps) {
       if (gd > gk.rock.size * 2.2) fails.push('gecko off its boulder');
       if (gp.y < uniforms.uTide.value + 0.2) fails.push('gecko basking under water');
     } else fails.push('no boulder for the gecko');
+    // the monitor's burrow is dug where the trees meet a sandy beach: in or
+    // at the forest, dry, a short walk from sandy water, and the animal
+    // itself out on its own stretch of shore (or down the hole)
+    const mo = world.monitor;
+    if (mo && mo.den) {
+      const bio = biomeAt(mo.den.x, mo.den.z);
+      const az = Math.atan2(mo.den.z, mo.den.x);
+      const toShore = shoreRadius(az) - Math.hypot(mo.den.x, mo.den.z);
+      const mp = mo.pos();
+      notes.monitor = { forest: +bio.w.forest.toFixed(2), toShoreM: Math.round(toShore), beachM: Math.round(mo.edgeToShore), state: mp.state };
+      if (bio.w.forest < 0.2 && bio.kind !== 'forest') fails.push('monitor burrow out on the open sand');
+      if (mo.den.h < uniforms.uTide.value + 0.5) fails.push('monitor burrow in the swash');
+      if (!isSandyShore(az)) fails.push('monitor denned behind a sea cliff');
+      if (toShore < 3 || toShore > 60) fails.push('monitor burrow ' + Math.round(toShore) + ' m from the water');
+      if (Math.hypot(mp.x - mo.den.x, mp.z - mo.den.z) > 60) fails.push('monitor strayed from its shore');
+      if (!mp.hidden && mp.h < uniforms.uTide.value + 0.1) fails.push('monitor in the water');
+    } else fails.push('no monitor');
     // frogs: a pond keeps a chorus — tree frogs clamped above the water,
     // crab-eaters on the margin (or under it, mid-dive), bullfrogs on dry
     // litter within earshot. An island with no pond rightly has none.

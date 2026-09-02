@@ -163,6 +163,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   }
   add('crab', live.crabDen, 'robber crab');
   add('gecko', live.geckoRock, 'lizard rock');
+  add('monitor', live.monitorDen, 'monitor burrow');
 
   // where the path leaves the sand
   const first = ti.paths[0] && ti.paths[0].pts[0];
@@ -548,6 +549,33 @@ const GLYPH = {
     ctx.lineTo(0, -s * 0.55);
     ctx.lineTo(s * 0.55, s * 0.55);
     ctx.stroke();
+  },
+  monitor(ctx, s) {
+    // a monitor from above: long neck, a stout body, a tail longer than
+    // the rest of it curling away
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.15, 0, s * 0.42, s * 0.24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath(); // neck and the wedge of a head
+    ctx.moveTo(-s * 0.55, -s * 0.06);
+    ctx.lineTo(-s * 0.95, -s * 0.16);
+    ctx.lineTo(-s * 1.25, -s * 0.1);
+    ctx.lineTo(-s * 0.95, 0.02 * s);
+    ctx.lineTo(-s * 0.55, s * 0.06);
+    ctx.stroke();
+    ctx.beginPath(); // the tail, sweeping off in an S
+    ctx.moveTo(s * 0.26, 0);
+    ctx.bezierCurveTo(s * 0.8, -s * 0.1, s * 0.75, s * 0.75, s * 1.35, s * 0.55);
+    ctx.stroke();
+    for (const [u, dir] of [[-0.42, -1], [0.1, 1]]) {
+      for (const sgn of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(u * s, sgn * s * 0.2);
+        ctx.lineTo(u * s + dir * s * 0.22, sgn * s * 0.5);
+        ctx.lineTo(u * s + dir * s * 0.06, sgn * s * 0.66);
+        ctx.stroke();
+      }
+    }
   },
 };
 
@@ -953,7 +981,7 @@ export function drawAtlas(canvas, opts = {}) {
   const PRIORITY = [
     'summit', 'peak', 'cay', 'pond', 'cave', 'aven', 'camp', 'fig', 'cairn',
     'wreck', 'lookout', 'trailhead', 'parrots', 'bats', 'crab', 'gecko',
-    'stones', 'deepgarden', 'reef',
+    'monitor', 'stones', 'deepgarden', 'reef',
   ];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

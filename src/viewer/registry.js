@@ -15,6 +15,7 @@ import { buildCrab } from '../creatures/crab.js';
 import { buildCoconutCrab } from '../creatures/coconutcrab.js';
 import { buildEclectusFlock } from '../creatures/eclectus.js';
 import { buildGecko } from '../creatures/gecko.js';
+import { buildMonitor, monitorState, poseMonitor } from '../creatures/monitor.js';
 import { buildFrog, poseHind, poseArms, poseFloat } from '../creatures/frog.js';
 import { buildPerch } from '../world/frogs.js';
 import {
@@ -313,6 +314,35 @@ export const CREATURES = [
           state.look += ((state.anim === 'peek' ? 1 : 0) - state.look) * Math.min(dt * 4, 1);
           parts.group.rotation.y = -state.look * 0.7;
           parts.group.position.y = 0.012 + 0.006 * (1 - state.flat);
+        },
+      };
+    },
+  },
+  {
+    id: 'monitor', label: 'mangrove monitor', section: 'shore', env: 'beach',
+    build(rand) {
+      const parts = buildMonitor(rand());
+      const s = monitorState();
+      const state = { anim: 'patrol', s };
+      return {
+        object: parts.group,
+        anims: [
+          { id: 'patrol', label: 'patrol' },
+          { id: 'stand', label: 'stand · head up' },
+          { id: 'bask', label: 'bask' },
+          { id: 'freeze', label: 'freeze' },
+          { id: 'flee', label: 'flee' },
+        ],
+        state,
+        tick(t, dt) {
+          const a = state.anim;
+          s.speed = a === 'patrol' ? 0.36 : a === 'flee' ? 1.35 : 0;
+          s.live = a === 'freeze' ? 0 : 1;
+          s.wantFlat = a === 'bask' ? 1 : 0;
+          s.wantAlert = a === 'stand' || a === 'freeze' ? 1 : a === 'bask' ? 0.15 : 0.1;
+          s.flickRate = a === 'patrol' ? 0.9 : a === 'stand' ? 0.55 : a === 'bask' ? 0.12
+            : a === 'flee' ? 0.25 : 0;
+          poseMonitor(parts, s, t, dt);
         },
       };
     },
