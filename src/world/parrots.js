@@ -1,19 +1,21 @@
-// Parrots in the kapok canopy: two or three pairs living in one stand of
-// giants deep in the interior. They are mostly a sound — a rasping squawk
-// that comes down out of the leaves from somewhere you can't quite place.
-// What you see of them is the crossing: a pair leaves one crown, beats
-// across the open gap in a second and a half and vanishes into the next,
-// scarlet and green and gone.
+// Eclectus parrots in the kapok canopy: two or three pairs living in one
+// stand of giants deep in the interior. They are mostly a sound — a deep
+// resonant squawk that comes down out of the leaves from somewhere you
+// can't quite place. What you see of them is the crossing: a pair leaves
+// one crown, beats across the open gap in a second and a half and vanishes
+// into the next — and because no parrot is dimorphic like an eclectus, the
+// crossing is literally a flash of green (him) and scarlet (her) over the
+// gap and gone.
 //
 // Each hop is a seeded quadratic spline from crown to crown, arced high
-// enough to clear the canopy; the second bird of a pair flies the same
-// curve a beat behind and a little to one side, the way they actually go.
+// enough to clear the canopy; the hen flies the same curve a beat behind
+// and a little to one side, the way they actually go.
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
-import { buildParrotFlock } from '../creatures/parrot.js';
+import { buildEclectusFlock } from '../creatures/eclectus.js';
 
 const ROOST_R = 46;    // how far apart the crowns of one roost may stand
 const HOP_SPEED = 8.5; // m/s across a gap: too quick to study
@@ -57,14 +59,18 @@ export function buildParrots(player, audio, forest) {
   const center = roost.reduce((a, c) => ({ x: a.x + c.x / roost.length, z: a.z + c.z / roost.length }),
     { x: 0, z: 0 });
 
-  // ---- the flock
+  // ---- the flock: one instanced mesh per sex, cocks on one, hens on the
+  // other, a pair holding matching slots on each
   const nPairs = 2 + (rand() < 0.5 ? 1 : 0);
   const COUNT = nPairs * 2;
-  const { geo, mat, flaps, flapAttr } = buildParrotFlock(COUNT, rand);
-  const mesh = new THREE.InstancedMesh(geo, mat, COUNT);
-  mesh.frustumCulled = false;
-  mesh.castShadow = true;
-  group.add(mesh);
+  const flock = buildEclectusFlock(COUNT, rand);
+  const kits = [flock.male, flock.female];
+  for (const kit of kits) {
+    kit.mesh = new THREE.InstancedMesh(kit.geo, kit.mat, nPairs);
+    kit.mesh.frustumCulled = false;
+    kit.mesh.castShadow = true;
+    group.add(kit.mesh);
+  }
 
   // a perch inside a crown: in the leaves, off the trunk, never the same
   // twig twice
@@ -99,8 +105,10 @@ export function buildParrots(player, audio, forest) {
     for (let b = 0; b < 2; b++) {
       const bird = {
         i: birds.length,
+        kit: kits[b],  // b0 the green cock, b1 the scarlet hen
+        slot: p,
         pair,
-        lag: b === 0 ? 0 : 0.10 + rand() * 0.10, // the mate flies a beat behind
+        lag: b === 0 ? 0 : 0.10 + rand() * 0.10, // the hen flies a beat behind
         lat: (b === 0 ? -1 : 1) * (0.5 + rand() * 0.9),
         // its own twig, so a settled pair sits beside each other
         perch: new THREE.Vector3(
@@ -124,7 +132,7 @@ export function buildParrots(player, audio, forest) {
 
   function squawk(bird) {
     const b = bird || birds[Math.floor(rand() * birds.length)];
-    if (audio && audio.parrotSquawk) audio.parrotSquawk(b.pos.x, b.pos.z);
+    if (audio && audio.eclectusSquawk) audio.eclectusSquawk(b.pos.x, b.pos.z);
     return { at: [+b.pos.x.toFixed(1), +b.pos.z.toFixed(1)] };
   }
 
@@ -233,16 +241,18 @@ export function buildParrots(player, audio, forest) {
           bird.roll += (0 - bird.roll) * Math.min(dt * 3, 1);
         }
 
-        flaps[bird.i] = bird.flap;
+        bird.kit.flaps[bird.slot] = bird.flap;
         _e.set(bird.pitch, bird.yaw, bird.roll, 'YXZ');
         _q.setFromEuler(_e);
         _s.setScalar(bird.scale);
         _m.compose(bird.pos, _q, _s);
-        mesh.setMatrixAt(bird.i, _m);
+        bird.kit.mesh.setMatrixAt(bird.slot, _m);
       }
     }
-    flapAttr.needsUpdate = true;
-    mesh.instanceMatrix.needsUpdate = true;
+    for (const kit of kits) {
+      kit.flapAttr.needsUpdate = true;
+      kit.mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   return {

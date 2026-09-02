@@ -6,7 +6,7 @@
 //
 // The rail is a search box over a tree of habitats; catalog.js owns both, and
 // this file only draws what it hands over. What you are looking at lives in
-// the URL hash (#gull, or #gull:seed once you have rerolled), so a specimen
+// the URL hash (#tern, or #tern:seed once you have rerolled), so a specimen
 // survives a reload and can be pasted to someone else.
 //
 // The audio section is the odd one out: those entries have nothing to render,
@@ -264,7 +264,7 @@ function setWireframe(on) {
 }
 
 // ---- deep links ----
-// #gull, or #gull:1f3a9c2b when a reroll has moved off the default seed. A
+// #tern, or #tern:1f3a9c2b when a reroll has moved off the default seed. A
 // link is the only way to hand someone the exact specimen you are looking at,
 // and it survives the reload you do fifty times while tuning an asset.
 function writeHash() {

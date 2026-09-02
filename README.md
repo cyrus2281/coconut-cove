@@ -182,8 +182,8 @@ Everything is generated at startup from seeded noise — geometry, textures
   drifts over the cove and burns that evening's sunset down into coppers,
   clearing again by the middle of the night. The island seed keeps the
   calendar, so a given seed always rumbles on the same nights.
-- **Life & air** — gulls that soar, glide down, land, hop about and flush
-  (crying off indignantly) when you walk up; ghost crabs that scuttle
+- **Life & air** — greater crested terns that soar, glide down, land, hop
+  about and flush (grating off indignantly) when you walk up; ghost crabs that scuttle
   sideways, dodge surges and stitch tiny wave-washed tracks; fish schools
   patrolling the shallows that scatter when you wade in; a green sea turtle
   that hauls out on random nights to dig a nest and slip away before dawn;
@@ -194,7 +194,7 @@ Everything is generated at startup from seeded noise — geometry, textures
   pulses over a staggered minute, each wandering its own bearing down the
   fall line to the surf, stitching tracks the size of your thumbnail, then
   switching to the frenzy stroke at the waterline and swimming out until
-  the shelf drops away. Gulls hear it and come wheel over the nest,
+  the shelf drops away. The terns hear it and come wheel over the nest,
   dropping into low passes and hauling back up out of them; the menace is
   real but every hatchling makes the water. It goes off whether or not you
   ever saw the nest dug, and the whole clutch is one instanced draw call
@@ -203,10 +203,11 @@ Everything is generated at startup from seeded noise — geometry, textures
   A blue-violet **coconut crab** the size of a dinner plate dens in the
   closed canopy nearest the palm grove, patrolling on stilt legs and turning
   a hauled-home husk between both chelipeds; come within a few metres and it
-  stops being a moving thing at all, until you leave. **Parrots** — two or
-  three pairs — hold one stand of kapok crowns and are mostly a rasping
-  squawk out of the leaves; what you see of them is the crossing, a flash of
-  scarlet and green over a gap and gone into the next crown. And a **gecko**
+  stops being a moving thing at all, until you leave. **Eclectus parrots** —
+  two or three pairs, every pair an emerald cock and a scarlet,
+  violet-breasted hen — hold one stand of kapok crowns and are mostly a deep
+  resonant squawk out of the leaves; what you see of them is the crossing, a
+  flash of scarlet and green over a gap and gone into the next crown. And a **gecko**
   baskes flattened on a shore boulder until you close to three metres, at
   which point it is simply on the far side of the rock, peeking back.
 - **Hermit crabs** — one to three of them live on the drift line, each
@@ -223,8 +224,8 @@ Everything is generated at startup from seeded noise — geometry, textures
   another shell on the beach.
 - **Positional audio** — procedural surf panned to its beaches and louder at
   the waterline, wind that picks up on the dunes and in storms, palm rustle
-  under the crowns, synthesized gull cries from where the gulls actually
-  are, parrots rasping out of the kapok canopy, a dolphin's blowhole chuff
+  under the crowns, synthesized tern cries from where the terns actually
+  are, eclectus parrots squawking out of the kapok canopy, a dolphin's blowhole chuff
   from out on the lane, rain overhead, thunder rolling in from whichever
   bearing the bolt struck on, and the volcano's sub-100 Hz rumble arriving
   from five kilometres off. No audio files.
@@ -406,7 +407,7 @@ Everything is generated at startup from seeded noise — geometry, textures
   aside and keeps a hairline back to where it really is. Animals appear only
   where the seed actually fixes a home: the parrots' kapok roost, the bat
   colony's cliff notch, the robber crab's den and the gecko's boulder. The
-  dolphin pod (it works whatever bearing the sun is on), the gulls and the
+  dolphin pod (it works whatever bearing the sun is on), the terns and the
   nesting turtle (she picks her beach on the night) are wanderers, so they
   are not on the map. Then a compass rose, a scale bar in round metres, a
   banner reading `island #2281`, fold creases, paper fibre, age blotches and
@@ -443,12 +444,12 @@ Open <http://localhost:5173/components> for a debug gallery of every piece of
 the island in isolation, each on a lit stage. Ninety-three entries, filed by
 where they live rather than by when they were written:
 
-- **Creatures** — by habitat. The **shore**: gull, ghost crab, hermit crab
+- **Creatures** — by habitat. The **shore**: crested tern, ghost crab, hermit crab
   (amble / tuck in / moving house, the last one staged between the shell it is
   leaving and the one it is moving into), the gecko on its boulder, and both
   ends of the turtle's night — the nester (crawl / dig / rest) and a hatchling
-  out of the nest. **Forest & interior**: the parrot flying the same instanced
-  card the canopy sees, the coconut crab (patrolling, working a nut, frozen
+  out of the nest. **Forest & interior**: the eclectus pair — emerald cock,
+  scarlet hen — flying the same instanced cards the canopy sees, the coconut crab (patrolling, working a nut, frozen
   still) and butterflies. **In the cave**: the dusk bat (hawking, hanging
   head-down on its claws, or bursting out of the roost), the blind olm
   (holding station, sculling, flaring its gills) and cave crickets, perched
@@ -500,8 +501,8 @@ where they live rather than by when they were written:
 - **Audio** — the one group with nothing to look at: every track the island
   synthesizes, on its own. Nine **ambience beds** (both surf beaches, the
   shore lap, wind, palm rustle, the two halves of the rain, the campfire and
-  the underwater wash) and nine **one-shots** (fire crackle, gull cry, bat
-  chitter, parrot squawk, coconut thock, splash, thunder, dolphin chuff,
+  the underwater wash) and nine **one-shots** (fire crackle, tern cry, bat
+  chitter, eclectus squawk, coconut thock, splash, thunder, dolphin chuff,
   bubble), each with a live spectrum, a level meter, and the filter, swell and
   gain numbers read straight off the running node graph. Here the poses are
   **where you hear it from**: at the waterline or up the dune, under the crown
@@ -511,7 +512,7 @@ where they live rather than by when they were written:
 
 **Finding things.** The search box at the top of the rail filters all 93
 entries as you type, over labels, ids, habitats and aliases: `bird` finds the
-gull and the parrot, `crab` the three crabs, `coral` the whole garden, `tree`
+tern and the parrot, `crab` the three crabs, `coral` the whole garden, `tree`
 the palms and the giants, and `btrfly` still lands on the butterfly. Poses are
 searchable too, so `glide` turns up everything that does. Groups collapse (and
 stay collapsed) so a long rail stays walkable.
@@ -521,8 +522,8 @@ highlighted hit, `esc` clears. `1`…`9` pick a pose, `r` rerolls, `t`/`w`/`g`
 toggle turntable, wireframe and grid, `n` flips to night, and `?` shows the
 sheet.
 
-**Links.** Whatever you are looking at is in the URL — `#gull`, or
-`#gull:3fa9c1b2` once a reroll has moved off the default seed — so a reload
+**Links.** Whatever you are looking at is in the URL — `#tern`, or
+`#tern:3fa9c1b2` once a reroll has moved off the default seed — so a reload
 comes back to it and a specimen worth arguing about can be pasted to someone
 else. The seed is also printed under the triangle count.
 

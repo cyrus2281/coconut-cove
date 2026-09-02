@@ -10,10 +10,10 @@
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
-import { buildGull } from '../creatures/gull.js';
+import { buildTern } from '../creatures/tern.js';
 import { buildCrab } from '../creatures/crab.js';
 import { buildCoconutCrab } from '../creatures/coconutcrab.js';
-import { buildParrotFlock } from '../creatures/parrot.js';
+import { buildEclectusFlock } from '../creatures/eclectus.js';
 import { buildGecko } from '../creatures/gecko.js';
 import { buildFrog, poseHind, poseArms, poseFloat } from '../creatures/frog.js';
 import { buildPerch } from '../world/frogs.js';
@@ -105,23 +105,23 @@ function fishEntry(id, label, section, opts = {}) {
 export const CREATURES = [
   // ------------------------------------------------------ shore & drift line
   {
-    id: 'gull', label: 'gull', section: 'shore', env: 'beach',
+    id: 'tern', label: 'crested tern', section: 'shore', env: 'beach',
     build(rand) {
-      const gull = buildGull(undefined, rand);
+      const tern = buildTern(undefined, rand);
       const state = { anim: 'fly' };
-      gull.group.position.y = 1.3;
+      tern.group.position.y = 1.3;
       return {
-        object: gull.group,
-        anims: gull.anims,
+        object: tern.group,
+        anims: tern.anims,
         state,
         tick(t, dt) {
-          gull.play(state.anim);
-          gull.update(dt, { speed: 0.30 });
-          // sit the gull on the studio floor for the two closed-wing clips
+          tern.play(state.anim);
+          tern.update(dt, { speed: 0.30 });
+          // sit the tern on the studio floor for the two closed-wing clips
           // and up in clear air for the three flying ones
           const down = state.anim === 'ground' || state.anim === 'walk';
-          const g = gull.group;
-          const y = down ? gull.standY : 1.3;
+          const g = tern.group;
+          const y = down ? tern.standY : 1.3;
           g.position.y += (y - g.position.y) * Math.min(dt * 3, 1);
           const bank = state.anim === 'fly' ? 0.22
             : state.anim === 'glide' ? Math.sin(t * 0.6) * 0.14 : 0;
@@ -425,16 +425,23 @@ export const CREATURES = [
 
   // ------------------------------------------------------- forest & interior
   {
-    id: 'parrot', label: 'parrot', section: 'interior', env: 'beach',
+    id: 'parrot', label: 'eclectus parrot', section: 'interior', env: 'beach',
     build(rand) {
-      // the flock geometry, flown one at a time — same instanced card, same
-      // vertex-shader beat the canopy sees
-      const { geo, mat, flaps, flapAttr } = buildParrotFlock(1, rand);
-      const inst = new THREE.InstancedMesh(geo, mat, 1);
-      inst.frustumCulled = false;
+      // a pair, because the whole point of an eclectus is that the sexes
+      // look like different species: the emerald cock and the scarlet hen
+      // side by side — the same instanced cards, the same vertex-shader
+      // beat the canopy sees
+      const flock = buildEclectusFlock(2, rand);
+      const kits = [flock.male, flock.female];
+      const g = new THREE.Group();
+      for (const kit of kits) {
+        kit.mesh = new THREE.InstancedMesh(kit.geo, kit.mat, 1);
+        kit.mesh.frustumCulled = false;
+        g.add(kit.mesh);
+      }
       const state = { anim: 'cross', flap: 1 };
       return {
-        object: inst,
+        object: g,
         anims: [
           { id: 'cross', label: 'crossing a gap' },
           { id: 'glide', label: 'glide' },
@@ -444,21 +451,26 @@ export const CREATURES = [
         tick(t, dt) {
           const want = state.anim === 'cross' ? 1 : state.anim === 'glide' ? 0.3 : 0;
           state.flap += (want - state.flap) * Math.min(dt * 3, 1);
-          flaps[0] = state.flap;
-          flapAttr.needsUpdate = true;
-          // a slow turn through the studio so both liveries come round; a
-          // perched macaw sits chest-up, the long tail hanging behind
+          // a slow turn through the studio so every livery comes round; a
+          // perched pair sits chest-up, stubby tails hanging behind
           const perched = state.anim === 'perch';
           const yaw = Math.sin(t * 0.3) * 0.8;
           const roll = perched ? 0 : Math.sin(t * 0.3 + 1.4) * 0.26;
           const pitch = perched ? -0.45 : Math.sin(t * 0.9) * 0.08;
-          _e.set(pitch, yaw, roll, 'YXZ');
-          _q.setFromEuler(_e);
-          _v.set(0, 1.25 + (perched ? 0 : Math.sin(t * 1.7) * 0.05), 0);
-          _s.setScalar(1);
-          _m.compose(_v, _q, _s);
-          inst.setMatrixAt(0, _m);
-          inst.instanceMatrix.needsUpdate = true;
+          for (let i = 0; i < 2; i++) {
+            const kit = kits[i];
+            kit.flaps[0] = state.flap;
+            kit.flapAttr.needsUpdate = true;
+            const side = i === 0 ? -1 : 1;
+            _e.set(pitch, yaw, roll, 'YXZ');
+            _q.setFromEuler(_e);
+            const bob = perched ? 0 : Math.sin(t * 1.7 + i * 1.1) * 0.05;
+            _v.set(side * 0.31, 1.25 + bob, 0);
+            _s.setScalar(1);
+            _m.compose(_v, _q, _s);
+            kit.mesh.setMatrixAt(0, _m);
+            kit.mesh.instanceMatrix.needsUpdate = true;
+          }
         },
       };
     },

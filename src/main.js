@@ -534,7 +534,7 @@ function rebuildShadowTrackers() {
   _shadowRoots = [];
   _shadowAnchors = [];
   _shadowHash = NaN; // force a refresh on the first frame after any rebuild
-  // only families whose meshes actually cast — gulls, crabs, hermits,
+  // only families whose meshes actually cast — terns, crabs, hermits,
   // turtles ashore, the fallen nuts, the robber crab, the gecko, the frogs
   const roots = (g) => { if (g) for (const c of g.children) _shadowRoots.push(c); };
   roots(world.birds.group);
@@ -646,7 +646,7 @@ const touchUI = buildTouchUI(player);
 // Everything the chart draws comes off the live island: the baked maps this
 // island was grown with (reused, never re-baked), the coast/trail/landmark
 // data, and the seeded homes of the animals that HAVE a fixed one. The pod,
-// the gulls and the nesting turtle choose their spot on the night, so they
+// the terns and the nesting turtle choose their spot on the night, so they
 // are not on it.
 function surveyThisIsland() {
   return surveyIsland({

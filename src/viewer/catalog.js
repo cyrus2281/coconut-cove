@@ -3,7 +3,7 @@
 // An entry knows its own `section` — the habitat it belongs to — and nothing
 // about how the rail is drawn. This file owns the rest: which group a section
 // hangs under, what order groups and sections come in, what they are called
-// on screen, and the search aliases that let you type "bird" and get the gull.
+// on screen, and the search aliases that let you type "bird" and get the tern.
 //
 // Adding an entry means giving it one of the section keys below. Adding a
 // section means one line in GROUPS. Nothing else in the viewer knows the
@@ -69,10 +69,12 @@ export const GROUPS = [
 //
 // What you'd type when you don't remember what the island calls a thing.
 // Written the readable way round — one tag, the entries that answer to it —
-// and inverted below. A tag is matched whole, so `bird` finds the gull and
+// and inverted below. A tag is matched whole, so `bird` finds the tern and
 // the parrot without `blackbird` having to exist.
 const ALIASES = {
-  bird: ['gull', 'parrot'],
+  bird: ['tern', 'parrot'],
+  seabird: ['tern'],
+  eclectus: ['parrot'],
   cave: ['bat', 'olm', 'cricket', 'dripstone', 'glowworms', 'cavepool'],
   dark: ['bat', 'olm', 'cricket', 'glowworms'],
   amphibian: ['olm', 'treefrog', 'marshfrog', 'chubbyfrog'],
@@ -237,7 +239,7 @@ function scoreTerm(it, term) {
   if (new RegExp('(^|[^a-z0-9])' + escape(term)).test(label)) return 64;
   if (label.includes(term)) return 40;
   // a whole word of the haystack — a tag, a section, a pose. Matched whole so
-  // that "bird" finds the gull without "drift line" answering to "rift"
+  // that "bird" finds the tern without "drift line" answering to "rift"
   if (new RegExp('(^|[^a-z0-9])' + escape(term)).test(it.hay)) return 24;
   if (abbreviates(label, term)) return 12;
   return 0;

@@ -1,11 +1,13 @@
-// The herring gull as an asset: a swept superelliptical body loft under a
-// painted mantle, a yellow bill with the red gonys spot, ten primaries and
-// sixteen secondaries grown feather by feather with banded vanes, twelve
-// rectrices, two-bone wings that morph between spread and folded, a spine of
-// bones so the neck can nod and bob, and articulated webbed legs that stand,
-// stride and tuck. gull.js owns the animation set — fly, glide, flap, ground
-// and walk; birds.js picks the clip that fits the behaviour and the
-// /components viewer picks it from buttons.
+// The greater crested tern (Thalasseus bergii) as an asset: a swept
+// superelliptical body loft under a painted mantle, the black cap and shaggy
+// nape crest over a white forehead, a long slim lemon-yellow bill, ten
+// primaries and sixteen secondaries grown feather by feather with banded
+// vanes, twelve rectrices graduated outward into the forked tail, two-bone
+// wings that morph between spread and folded, a spine of bones so the neck
+// can nod and bob, and articulated webbed legs — short and black, the way a
+// tern's are — that stand, stride and tuck. tern.js owns the animation set —
+// fly, glide, flap, ground and walk; birds.js picks the clip that fits the
+// behaviour and the /components viewer picks it from buttons.
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
@@ -64,14 +66,17 @@ function nz(x, y) {
 const fbm = (x, y) => 0.55 * nz(x, y) + 0.28 * nz(x * 2, y * 2) + 0.17 * nz(x * 4, y * 4);
 
 // plumage palette (colour management linearises these on construction, so
-// they drop straight into vertex colours)
+// they drop straight into vertex colours). The grey is the medium grey of
+// T. b. cristata, the western Pacific race — darker than any gull's silver —
+// the bill a cold lemon with a greenish base, the legs black.
 const PAL = {
-  grey: new THREE.Color(0xa7b2bb), greyDk: new THREE.Color(0x93a0aa),
+  grey: new THREE.Color(0x96a3ae), greyDk: new THREE.Color(0x808f9b),
+  greyPale: new THREE.Color(0xc4cdd4),
   white: new THREE.Color(0xf7f8f6), offWhite: new THREE.Color(0xe9edec),
-  black: new THREE.Color(0x24272b), coalDk: new THREE.Color(0x35393e),
-  bill: new THREE.Color(0xe9b422), billHot: new THREE.Color(0xf2c93c),
-  billDark: new THREE.Color(0xa07d10), red: new THREE.Color(0xd2381a),
-  leg: new THREE.Color(0xe9a9a4), legDk: new THREE.Color(0xc98c88),
+  black: new THREE.Color(0x1d2024), coalDk: new THREE.Color(0x373d44),
+  bill: new THREE.Color(0xd8c232), billHot: new THREE.Color(0xe9d84e),
+  billDark: new THREE.Color(0x8f8f2a),
+  leg: new THREE.Color(0x26282c), legDk: new THREE.Color(0x151719),
 };
 
 // sample a [position, colour] ramp along a feather
@@ -117,22 +122,28 @@ function featherTexture() {
   return t;
 }
 
-// the body: snow-white below, the silver mantle saddle across the back, rows
-// of scalloped contour feathering over it, and a soft eye shadow. u wraps the
-// girth (0 = spine), v runs bill (0) to tail (1).
+// the body: snow-white below, the grey mantle saddle across the back running
+// grey into the rump, and the breeding head — white forehead, black cap
+// closing round the eye, ragged off the nape where the crest feathers take
+// over. u wraps the girth (0 = spine), v runs bill (0) to tail (1).
 function bodyTexture() {
   const W = 384, H = 576;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
   const img = ctx.createImageData(W, H), d = img.data;
-  const mantle = curve([[0, 0], [0.36, 0], [0.44, 0.10], [0.54, 0.22], [0.66, 0.26],
-    [0.82, 0.23], [0.92, 0.10], [1, 0]]);
-  const wh = [246, 247, 244], gy = [168, 178, 187];
+  const mantle = curve([[0, 0], [0.30, 0], [0.38, 0.10], [0.50, 0.21], [0.66, 0.24],
+    [0.82, 0.22], [0.94, 0.19], [1, 0.15]]);
+  // the cap's girth reach: nothing on the forehead, closing round the eye
+  // (the eye paints at girth 0.203, station 0.112), thinning off the nape
+  const capW = curve([[0.038, 0], [0.058, 0.11], [0.082, 0.20], [0.104, 0.24],
+    [0.132, 0.23], [0.158, 0.17], [0.188, 0.09], [0.212, 0]]);
+  const wh = [246, 247, 244], gy = [149, 160, 170], ck = [24, 27, 31];
   let o = 0;
   let n = 0, nf = 0;
   for (let y = 0; y < H; y++) {
     const v = y / (H - 1), mb = mantle(v);
+    let cw = v > 0.03 && v < 0.215 ? capW(v) : 0;
     for (let x = 0; x < W; x++) {
       const u = x / W, a = u <= 0.5 ? u : 1 - u;
       // the grain is a few percent either way, so one sample per 2x2 block
@@ -140,18 +151,26 @@ function bodyTexture() {
       if ((x & 1) === 0) { n = fbm(u * 256, v * 512); nf = nz(u * 512, v * 768); }
       const m = mb > 0 ? 1 - sstep(a, mb - 0.055, mb + 0.02) : 0;
       const k = (1 + (n - 0.5) * 0.055) * (1 + (nf - 0.5) * 0.05);
-      d[o++] = clamp((wh[0] + (gy[0] - wh[0]) * m) * k, 0, 255);
-      d[o++] = clamp((wh[1] + (gy[1] - wh[1]) * m) * k, 0, 255);
-      d[o++] = clamp((wh[2] + (gy[2] - wh[2]) * m) * k, 0, 255);
+      // the cap's rear edge frays where the crest grows out of it
+      const cwr = cw + (v > 0.12 ? (nf - 0.5) * 0.06 * sstep(v, 0.12, 0.17) : 0);
+      const cap = cwr > 0 ? 1 - sstep(a, cwr - 0.028, cwr + 0.012) : 0;
+      let r = (wh[0] + (gy[0] - wh[0]) * m) * k;
+      let g = (wh[1] + (gy[1] - wh[1]) * m) * k;
+      let b = (wh[2] + (gy[2] - wh[2]) * m) * k;
+      r += (ck[0] - r) * cap; g += (ck[1] - g) * cap; b += (ck[2] - b) * cap;
+      d[o++] = clamp(r, 0, 255);
+      d[o++] = clamp(g, 0, 255);
+      d[o++] = clamp(b, 0, 255);
       d[o++] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
-  // contour-feather scalloping over the mantle
+  // contour-feather scalloping over the mantle — fainter than a gull's, a
+  // tern's saddle reads smooth even up close
   ctx.lineWidth = 1.2;
   for (let row = 0; row < 40; row++) {
     const v = 0.30 + row * 0.0165, off = (row % 2) * 0.5;
-    ctx.strokeStyle = 'rgba(40,60,72,' + (0.030 + 0.030 * sstep(v, 0.3, 0.7)) + ')';
+    ctx.strokeStyle = 'rgba(38,52,64,' + (0.020 + 0.022 * sstep(v, 0.3, 0.7)) + ')';
     for (let k = 0; k < 24; k++) {
       const u = (k + off) / 24;
       ctx.beginPath();
@@ -159,34 +178,6 @@ function bodyTexture() {
       ctx.stroke();
     }
   }
-  // head detail painted on one flank, then mirrored across the girth seam
-  const fx = document.createElement('canvas');
-  fx.width = W; fx.height = H;
-  const f = fx.getContext('2d');
-  f.save();
-  f.translate(0.203 * W, 0.112 * H);
-  f.scale(1, 1.15);
-  const eg = f.createRadialGradient(0, 0, 1, 0, 0, 0.030 * W);
-  eg.addColorStop(0, 'rgba(70,86,96,.35)');
-  eg.addColorStop(0.55, 'rgba(70,86,96,.10)');
-  eg.addColorStop(1, 'rgba(70,86,96,0)');
-  f.fillStyle = eg;
-  f.beginPath();
-  f.arc(0, 0, 0.030 * W, 0, Math.PI * 2);
-  f.fill();
-  f.restore();
-  f.beginPath();
-  f.moveTo(0.298 * W, 0.030 * H);
-  f.quadraticCurveTo(0.315 * W, 0.044 * H, 0.322 * W, 0.062 * H);
-  f.strokeStyle = 'rgba(60,72,80,.30)';
-  f.lineWidth = 2.0;
-  f.stroke();
-  ctx.drawImage(fx, 0, 0);
-  ctx.save();
-  ctx.translate(W, 0);
-  ctx.scale(-1, 1);
-  ctx.drawImage(fx, 0, 0);
-  ctx.restore();
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.flipY = false;
@@ -247,18 +238,20 @@ function sweptBody(o) {
   return { geom: g, frames };
 }
 
-// body spine and girth. t0 = bill base, t1 = tail root.
+// body spine and girth. t0 = bill base, t1 = tail root. A crested tern runs
+// nine-tenths a gull's length on three-quarters of its girth: the slim chest
+// and the near-flat keel are most of the silhouette.
 const NS_BODY = 110, NR_BODY = 28;
-const bodyX = curve([[0, 0.250], [0.05, 0.240], [0.12, 0.222], [0.20, 0.200], [0.30, 0.172],
-  [0.40, 0.135], [0.52, 0.078], [0.64, 0.010], [0.76, -0.060], [0.88, -0.125], [1, -0.180]]);
-const bodyY = curve([[0, 0.088], [0.05, 0.090], [0.12, 0.086], [0.20, 0.073], [0.30, 0.052],
-  [0.40, 0.032], [0.52, 0.014], [0.64, 0.004], [0.76, 0.002], [0.88, 0.008], [1, 0.020]]);
-const bodyW = curve([[0, 0.010], [0.03, 0.017], [0.08, 0.026], [0.14, 0.032], [0.20, 0.032],
-  [0.27, 0.028], [0.34, 0.030], [0.42, 0.038], [0.52, 0.050], [0.62, 0.058], [0.72, 0.056],
-  [0.82, 0.046], [0.90, 0.034], [0.96, 0.020], [1, 0.009]]);
-const bodyH = curve([[0, 0.011], [0.03, 0.018], [0.08, 0.028], [0.14, 0.034], [0.20, 0.034],
-  [0.27, 0.032], [0.34, 0.036], [0.42, 0.046], [0.52, 0.058], [0.62, 0.066], [0.72, 0.062],
-  [0.82, 0.052], [0.90, 0.040], [0.96, 0.026], [1, 0.013]]);
+const bodyX = curve([[0, 0.220], [0.05, 0.212], [0.12, 0.196], [0.20, 0.176], [0.30, 0.151],
+  [0.40, 0.118], [0.52, 0.068], [0.64, 0.008], [0.76, -0.053], [0.88, -0.110], [1, -0.158]]);
+const bodyY = curve([[0, 0.079], [0.05, 0.081], [0.12, 0.078], [0.20, 0.066], [0.30, 0.047],
+  [0.40, 0.029], [0.52, 0.013], [0.64, 0.004], [0.76, 0.002], [0.88, 0.008], [1, 0.018]]);
+const bodyW = curve([[0, 0.008], [0.03, 0.013], [0.08, 0.020], [0.14, 0.025], [0.20, 0.025],
+  [0.27, 0.022], [0.34, 0.024], [0.42, 0.030], [0.52, 0.038], [0.62, 0.043], [0.72, 0.041],
+  [0.82, 0.034], [0.90, 0.025], [0.96, 0.015], [1, 0.007]]);
+const bodyH = curve([[0, 0.009], [0.03, 0.014], [0.08, 0.022], [0.14, 0.027], [0.20, 0.027],
+  [0.27, 0.025], [0.34, 0.028], [0.42, 0.035], [0.52, 0.044], [0.62, 0.049], [0.72, 0.046],
+  [0.82, 0.038], [0.90, 0.030], [0.96, 0.019], [1, 0.010]]);
 const bodyNT = curve([[0, 2.0], [0.2, 2.05], [0.5, 2.15], [1, 2.2]]);
 const bodyNB = curve([[0, 2.0], [0.2, 2.1], [0.5, 2.25], [1, 2.3]]);
 
@@ -392,25 +385,28 @@ function emitLoft(acc, stations, cTop, cBot) {
   acc.n += (LOFT_N + 1) * ring;
 }
 
-// vane width profiles: leading web, trailing web
-const W_PRIM_L = curve([[0, 0], [0.10, 0.026], [0.25, 0.032], [0.58, 0.032], [0.70, 0.021], [0.88, 0.014], [1, 0]]);
-const W_PRIM_T = curve([[0, 0], [0.10, 0.055], [0.35, 0.080], [0.62, 0.074], [0.85, 0.046], [1, 0]]);
-const W_SEC_L = curve([[0, 0], [0.12, 0.10], [0.35, 0.135], [0.75, 0.125], [0.92, 0.07], [1, 0]]);
-const W_SEC_T = curve([[0, 0], [0.12, 0.14], [0.38, 0.195], [0.78, 0.175], [0.93, 0.09], [1, 0]]);
+// vane width profiles: leading web, trailing web. Narrower webs throughout
+// than a gull's — the long thin wing is the whole silhouette.
+const W_PRIM_L = curve([[0, 0], [0.10, 0.022], [0.25, 0.027], [0.58, 0.027], [0.70, 0.018], [0.88, 0.012], [1, 0]]);
+const W_PRIM_T = curve([[0, 0], [0.10, 0.046], [0.35, 0.066], [0.62, 0.060], [0.85, 0.038], [1, 0]]);
+const W_SEC_L = curve([[0, 0], [0.12, 0.09], [0.35, 0.12], [0.75, 0.11], [0.92, 0.06], [1, 0]]);
+const W_SEC_T = curve([[0, 0], [0.12, 0.125], [0.38, 0.17], [0.78, 0.155], [0.93, 0.08], [1, 0]]);
 const W_COV_L = curve([[0, 0], [0.18, 0.16], [0.5, 0.20], [0.85, 0.14], [1, 0]]);
 const W_COV_T = curve([[0, 0], [0.18, 0.20], [0.5, 0.25], [0.85, 0.17], [1, 0]]);
-const W_TAIL_L = curve([[0, 0], [0.12, 0.075], [0.4, 0.095], [0.85, 0.092], [1, 0]]);
-const W_TAIL_T = curve([[0, 0], [0.12, 0.085], [0.4, 0.105], [0.85, 0.10], [1, 0]]);
+const W_TAIL_L = curve([[0, 0], [0.12, 0.070], [0.4, 0.088], [0.85, 0.082], [1, 0]]);
+const W_TAIL_T = curve([[0, 0], [0.12, 0.080], [0.4, 0.098], [0.85, 0.090], [1, 0]]);
+const W_CREST_L = curve([[0, 0], [0.2, 0.07], [0.6, 0.09], [1, 0]]);
+const W_CREST_T = curve([[0, 0], [0.2, 0.09], [0.6, 0.12], [1, 0]]);
 
 // band patterns. G grey, B black, W white, OW off-white.
 const G = PAL.grey, GD = PAL.greyDk, B = PAL.black, W = PAL.white, OW = PAL.offWhite;
-// i: 0 = P1 innermost .. 9 = P10 outermost. The outer two carry white mirrors
-// inside the black tip, the inner ones only a pale fringe.
+// i: 0 = P1 innermost .. 9 = P10 outermost. The outer hand darkens into the
+// slate wedge a crested tern's upperwing shows; no gull mirrors, no black
+// tips with white windows — just grey running dusky toward the tip.
 function primStops(i) {
-  if (i === 9) return [[0, G], [0.24, G], [0.34, B], [0.79, B], [0.815, W], [0.90, W], [0.925, B], [0.965, B], [0.982, W], [1, W]];
-  if (i === 8) return [[0, G], [0.30, G], [0.40, B], [0.855, B], [0.875, W], [0.915, W], [0.935, B], [0.972, B], [0.986, W], [1, W]];
-  if (i >= 5) return [[0, G], [0.36 + 0.03 * (8 - i), G], [0.48 + 0.03 * (8 - i), B], [0.955, B], [0.972, W], [1, W]];
-  return [[0, G], [0.62 + 0.04 * (4 - i), G], [0.74 + 0.04 * (4 - i), B], [0.93, B], [0.955, W], [1, W]];
+  if (i >= 7) return [[0, GD], [0.30, GD], [0.60, PAL.coalDk], [0.92, PAL.coalDk], [1, B]];
+  if (i >= 4) return [[0, G], [0.45, G], [0.74, GD], [0.95, PAL.coalDk], [1, PAL.coalDk]];
+  return [[0, G], [0.70, G], [0.90, GD], [1, GD]];
 }
 const SEC_ST = [[0, G], [0.88, G], [0.945, OW], [0.975, W], [1, W]];
 const TER_ST = [[0, G], [0.80, G], [0.90, OW], [0.94, W], [1, W]];
@@ -418,12 +414,13 @@ const GC_ST = [[0, G], [0.90, G], [0.97, OW], [1, W]];
 const MC_ST = [[0, GD], [0.93, GD], [0.99, G], [1, G]];
 const PC_ST = [[0, GD], [0.55, GD], [0.75, PAL.coalDk], [0.94, PAL.coalDk], [0.98, OW], [1, W]];
 const AL_ST = [[0, GD], [0.7, PAL.coalDk], [0.95, PAL.coalDk], [1, OW]];
-const TAIL_ST = [[0, OW], [0.16, W], [1, W]];
+const TAIL_ST = [[0, W], [0.25, PAL.greyPale], [1, PAL.greyPale]];
 const SCAP_ST = [[0, G], [0.86, G], [0.95, OW], [1, W]];
+const CREST_ST = [[0, B], [0.8, B], [1, PAL.coalDk]];
 
 // ----------------------------------------------------------------- wings
-const WING_ROOT = new THREE.Vector3(0.055, 0.036, 0.047);
-const ARM_LEN = 0.220;
+const WING_ROOT = new THREE.Vector3(0.049, 0.029, 0.037);
+const ARM_LEN = 0.205;
 // the pose the bones hold when the wing is shut. The arm telescopes as it
 // folds (one rigid bone standing in for humerus plus forearm), which lands
 // the wrist just behind the flank where the primary bundle starts.
@@ -431,34 +428,35 @@ const FOLD_SH = { flap: -0.05, sweep: -1.50, twist: -0.12 };
 const FOLD_WR = { flap: 0.00, sweep: -0.06, twist: -0.06 };
 const FOLD_WRIST_K = 0.52;
 
-const ARM_ST = [{ x: -0.030, le: -0.028, te: 0.062, th: 0.032, y: -0.002 },
-  { x: 0.020, le: -0.032, te: 0.048, th: 0.028, y: 0.002 },
-  { x: 0.080, le: -0.030, te: 0.033, th: 0.021, y: 0.003 },
-  { x: 0.150, le: -0.026, te: 0.026, th: 0.015, y: 0.002 },
-  { x: 0.220, le: -0.019, te: 0.019, th: 0.0095, y: 0 }];
-const HAND_ST = [{ x: -0.018, le: -0.021, te: 0.021, th: 0.011, y: 0 },
-  { x: 0.045, le: -0.020, te: 0.017, th: 0.0088, y: 0.001 },
-  { x: 0.105, le: -0.015, te: 0.012, th: 0.0062, y: 0.001 },
-  { x: 0.150, le: -0.009, te: 0.006, th: 0.0038, y: 0 },
-  { x: 0.168, le: -0.004, te: 0.002, th: 0.0016, y: 0 }];
+const ARM_ST = [{ x: -0.026, le: -0.023, te: 0.050, th: 0.026, y: -0.002 },
+  { x: 0.020, le: -0.026, te: 0.040, th: 0.023, y: 0.002 },
+  { x: 0.080, le: -0.025, te: 0.028, th: 0.017, y: 0.003 },
+  { x: 0.145, le: -0.022, te: 0.022, th: 0.012, y: 0.002 },
+  { x: 0.205, le: -0.016, te: 0.016, th: 0.008, y: 0 }];
+const HAND_ST = [{ x: -0.016, le: -0.018, te: 0.018, th: 0.009, y: 0 },
+  { x: 0.045, le: -0.017, te: 0.014, th: 0.0072, y: 0.001 },
+  { x: 0.105, le: -0.013, te: 0.010, th: 0.0052, y: 0.001 },
+  { x: 0.150, le: -0.008, te: 0.005, th: 0.0032, y: 0 },
+  { x: 0.168, le: -0.0035, te: 0.0018, th: 0.0014, y: 0 }];
 // shut, the spars shrink to slivers and pull in against the ribs, where the
 // covert stack and the flank hide them completely
-const ARM_ST_FOLD = [{ x: 0.000, le: 0.030, te: 0.042, th: 0.009, y: 0.000 },
-  { x: 0.030, le: 0.030, te: 0.041, th: 0.008, y: -0.003 },
-  { x: 0.060, le: 0.031, te: 0.040, th: 0.007, y: -0.006 },
-  { x: 0.090, le: 0.032, te: 0.039, th: 0.006, y: -0.008 },
-  { x: 0.110, le: 0.033, te: 0.038, th: 0.005, y: -0.010 }];
-const HAND_ST_FOLD = [{ x: -0.006, le: 0.030, te: 0.042, th: 0.008, y: 0.000 },
-  { x: 0.014, le: 0.030, te: 0.041, th: 0.007, y: -0.002 },
-  { x: 0.030, le: 0.031, te: 0.040, th: 0.006, y: -0.004 },
-  { x: 0.046, le: 0.032, te: 0.039, th: 0.004, y: -0.006 },
-  { x: 0.058, le: 0.033, te: 0.038, th: 0.003, y: -0.008 }];
+const ARM_ST_FOLD = [{ x: 0.000, le: 0.022, te: 0.031, th: 0.007, y: 0.000 },
+  { x: 0.030, le: 0.022, te: 0.030, th: 0.006, y: -0.003 },
+  { x: 0.060, le: 0.023, te: 0.029, th: 0.005, y: -0.006 },
+  { x: 0.090, le: 0.023, te: 0.029, th: 0.005, y: -0.008 },
+  { x: 0.110, le: 0.024, te: 0.028, th: 0.004, y: -0.010 }];
+const HAND_ST_FOLD = [{ x: -0.006, le: 0.022, te: 0.031, th: 0.006, y: 0.000 },
+  { x: 0.014, le: 0.022, te: 0.030, th: 0.005, y: -0.002 },
+  { x: 0.030, le: 0.023, te: 0.029, th: 0.004, y: -0.004 },
+  { x: 0.046, le: 0.023, te: 0.029, th: 0.003, y: -0.006 },
+  { x: 0.058, le: 0.024, te: 0.028, th: 0.002, y: -0.008 }];
 
 // P1 sits on the wrist pivot itself: any gap between the last secondary and
-// the first primary would open and shut as the hand flexed
+// the first primary would open and shut as the hand flexed. The hand runs
+// longer and sweeps harder than a gull's — the sickle wingtip is the tern.
 const P_X = [0.000, 0.017, 0.035, 0.052, 0.069, 0.086, 0.104, 0.121, 0.139, 0.156];
-const P_SW = [76, 72, 68, 63, 58, 52, 46, 41, 36, 32];
-const P_LEN = [0.170, 0.176, 0.183, 0.192, 0.203, 0.217, 0.236, 0.256, 0.274, 0.286];
+const P_SW = [74, 69, 64, 58, 52, 46, 39, 33, 28, 24];
+const P_LEN = [0.150, 0.158, 0.168, 0.181, 0.198, 0.219, 0.243, 0.268, 0.290, 0.305];
 
 // spread: place a feather in the wing group's own frame, swept back from the
 // spar and rolled a few degrees out of the wing plane
@@ -495,31 +493,31 @@ function boneQuat(flap, sweep, twist, ms, out) {
 function emitArm(acc, shutMode, inv) {
   emitLoft(acc, shutMode ? ARM_ST_FOLD : ARM_ST, PAL.grey, PAL.white);
   for (let j = 0; j < 16; j++) {              // secondaries, j0 nearest wrist
-    const len = 0.126 + j * 0.0021;
+    const len = 0.098 + j * 0.0016;
     emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.045, bend: 0.03,
       camber: 0.12, stops: SEC_ST, pale: 0.62, seg: 6 },
-    shutMode ? shut(inv, -0.012 + 0.0036 * j, 0.038 + 0.0007 * j, len,
-      -1 - 0.04 * j, -13 + 0.25 * j, -68 + 0.3 * j, 0.008 - 0.00025 * j)
-      : spread(0.206 - j * 0.0088, -0.0015, 0.017, 81 + j * 0.55, -3 - 0.2 * j));
+    shutMode ? shut(inv, -0.010 + 0.0032 * j, 0.031 + 0.0006 * j, len,
+      -1 - 0.04 * j, -13 + 0.25 * j, -68 + 0.3 * j, 0.007 - 0.0002 * j)
+      : spread(0.192 - j * 0.0080, -0.0015, 0.014, 81 + j * 0.55, -3 - 0.2 * j));
   }
   for (let j = 0; j < 3; j++) {               // tertials
-    const len = 0.162 - 0.008 * j;
+    const len = 0.128 - 0.007 * j;
     emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.05, bend: 0.04,
       camber: 0.12, stops: TER_ST, pale: 0.55, seg: 7 },
-    shutMode ? shut(inv, 0.030 - 0.014 * j, 0.053 - 0.002 * j, len, -1.5, -9 - j, -52 - 3 * j, 0.010)
-      : spread(0.055 - 0.017 * j, 0.001, 0.014, 93 + 4 * j, -4));
+    shutMode ? shut(inv, 0.026 - 0.012 * j, 0.043 - 0.002 * j, len, -1.5, -9 - j, -52 - 3 * j, 0.009)
+      : spread(0.050 - 0.015 * j, 0.001, 0.011, 93 + 4 * j, -4));
   }
   for (let j = 0; j < 14; j++) {              // greater coverts
-    emitFeather(acc, { len: 0.060, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
+    emitFeather(acc, { len: 0.050, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
       camber: 0.14, stops: GC_ST, pale: 0.55, seg: 5 },
-    shutMode ? shut(inv, -0.012 + 0.0046 * j, 0.049 + 0.0005 * j, 0.060, -1, -13, -60, 0.012)
-      : spread(0.210 - j * 0.0088, 0.0065, 0.005, 79 + j * 0.4, -5));
+    shutMode ? shut(inv, -0.010 + 0.0040 * j, 0.040 + 0.0004 * j, 0.050, -1, -13, -60, 0.010)
+      : spread(0.195 - j * 0.0080, 0.0060, 0.004, 79 + j * 0.4, -5));
   }
   for (let j = 0; j < 12; j++) {              // median coverts
-    emitFeather(acc, { len: 0.043, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
+    emitFeather(acc, { len: 0.036, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
       camber: 0.14, stops: MC_ST, pale: 0.55, seg: 5 },
-    shutMode ? shut(inv, 0.002 + 0.0044 * j, 0.055 + 0.0004 * j, 0.043, -1, -14, -50, 0.013)
-      : spread(0.190 - j * 0.0098, 0.0112, -0.006, 77 + j * 0.4, -6));
+    shutMode ? shut(inv, 0.002 + 0.0038 * j, 0.045 + 0.0004 * j, 0.036, -1, -14, -50, 0.011)
+      : spread(0.177 - j * 0.0090, 0.0100, -0.005, 77 + j * 0.4, -6));
   }
   return acc;
 }
@@ -529,42 +527,44 @@ function emitHand(acc, shutMode, inv) {
   emitLoft(acc, shutMode ? HAND_ST_FOLD : HAND_ST, PAL.greyDk, PAL.offWhite);
   for (let i = 0; i < 10; i++) {
     emitFeather(acc, { len: P_LEN[i], wl: W_PRIM_L, wt: W_PRIM_T,
-      droop: 0.052 + 0.0125 * i, bend: 0.035, camber: 0.085,
-      stops: primStops(i), pale: 0.42, seg: 10 },
-    shutMode ? shut(inv, -0.050 - 0.0042 * i, 0.041 - 0.0016 * i, P_LEN[i],
-      -(0.6 + 0.22 * i), -3.5 - 0.45 * i, -78 - 0.4 * i, 0.010 + 0.0006 * i)
-      : spread(P_X[i], 0.0012 + 0.0013 * i, 0.012 - 0.0045 * (i / 9), P_SW[i], -(3 + 0.9 * i)));
+      droop: 0.048 + 0.0115 * i, bend: 0.035, camber: 0.085,
+      stops: primStops(i), pale: 0.52, seg: 10 },
+    shutMode ? shut(inv, -0.044 - 0.0040 * i, 0.033 - 0.0013 * i, P_LEN[i],
+      -(0.6 + 0.22 * i), -3.5 - 0.45 * i, -78 - 0.4 * i, 0.008 + 0.0005 * i)
+      : spread(P_X[i], 0.0012 + 0.0013 * i, 0.010 - 0.0040 * (i / 9), P_SW[i], -(3 + 0.9 * i)));
   }
   for (let j = 0; j < 9; j++) {               // primary coverts
-    const len = 0.058 + 0.0022 * j;
+    const len = 0.048 + 0.0020 * j;
     emitFeather(acc, { len, wl: W_COV_L, wt: W_COV_T, droop: 0.02, bend: 0.02,
       camber: 0.13, stops: PC_ST, pale: 0.5, seg: 5 },
-    shutMode ? shut(inv, -0.050 - 0.005 * j, 0.042 - 0.001 * j, len,
-      -1, -12, -66, 0.011)
-      : spread(-0.004 + j * 0.0152, 0.0058 + 0.0006 * j, 0.004, 74 - 3.4 * j, -5));
+    shutMode ? shut(inv, -0.044 - 0.0044 * j, 0.034 - 0.0008 * j, len,
+      -1, -12, -66, 0.009)
+      : spread(-0.004 + j * 0.0152, 0.0058 + 0.0006 * j, 0.003, 74 - 3.4 * j, -5));
   }
   for (let j = 0; j < 3; j++) {               // alula
-    const len = 0.046 - 0.005 * j;
+    const len = 0.038 - 0.004 * j;
     emitFeather(acc, { len, wl: W_COV_L, wt: W_COV_T, droop: 0.02, bend: 0.03,
       camber: 0.12, stops: AL_ST, pale: 0.5, seg: 5 },
-    shutMode ? shut(inv, -0.030 + 0.005 * j, 0.038, len, -1, -14, -68, 0.008)
-      : spread(0.006 + j * 0.005, 0.0055, -0.016 + j * 0.002, 56 + j * 4, -8));
+    shutMode ? shut(inv, -0.026 + 0.004 * j, 0.031, len, -1, -14, -68, 0.007)
+      : spread(0.006 + j * 0.005, 0.0055, -0.013 + j * 0.002, 56 + j * 4, -8));
   }
   return acc;
 }
 
-// twelve rectrices from the rump. fan 1 = spread for braking and soaring,
-// fan 0.28 = shut to the narrow wedge a standing gull carries.
+// twelve rectrices from the rump, graduated OUTWARD — outer pair longest, the
+// fork. fan 1 = spread for braking and soaring (the fork opens into the
+// swallow fan), fan 0.28 = shut to the narrow forked spike a standing tern
+// carries crossed under its wingtips.
 function emitTail(acc, fan) {
   for (let k = 0; k < 12; k++) {
     const side = k < 6 ? 1 : -1, j = k < 6 ? k : 11 - k;   // j0 = central pair
-    const phi = (2.2 + j * 4.6) * D * side * fan;
-    const len = 0.158 - 0.0022 * j;
-    _e.set((-1.5 - 2.2 * j) * D * side * (0.35 + 0.65 * fan), phi - Math.PI, 0, 'YXZ');
+    const phi = (2.0 + j * 5.0) * D * side * fan;
+    const len = 0.092 + 0.0155 * j;
+    _e.set((-1.5 - 2.0 * j) * D * side * (0.35 + 0.65 * fan), phi - Math.PI, 0, 'YXZ');
     _q.setFromEuler(_e);
-    _p.set(0.004, 0.004 - 0.0012 * j, side * 0.004 * fan);
+    _p.set(0.004, 0.004 - 0.0010 * j, side * 0.004 * fan);
     emitFeather(acc, { len, wl: W_TAIL_L, wt: W_TAIL_T, droop: -0.030, bend: 0.02,
-      camber: 0.09, stops: TAIL_ST, pale: 0.25, seg: 7 }, _m.compose(_p, _q, ONE));
+      camber: 0.09, stops: TAIL_ST, pale: 0.45, seg: 7 }, _m.compose(_p, _q, ONE));
   }
   return acc;
 }
@@ -574,10 +574,10 @@ function emitTail(acc, fan) {
 function emitScapulars(acc) {
   for (const sd of [1, -1]) {
     for (let k = 0; k < 5; k++) {
-      const len = 0.125 - 0.010 * k;
+      const len = 0.100 - 0.008 * k;
       _e.set(sd * (14 + 4 * k) * D, (Math.PI - (19 + 7 * k) * D) * (sd > 0 ? 1 : -1), 0, 'YXZ');
       _q.setFromEuler(_e);
-      _p.set(0.075 - 0.016 * k, 0.043 - 0.004 * k, sd * (0.030 + 0.004 * k));
+      _p.set(0.066 - 0.014 * k, 0.034 - 0.003 * k, sd * (0.024 + 0.003 * k));
       emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.05, bend: 0.03,
         camber: 0.11, stops: SCAP_ST, pale: 0.4, seg: 6 }, _m.compose(_p, _q, ONE));
     }
@@ -588,19 +588,20 @@ function emitScapulars(acc) {
 // ------------------------------------------------------------------ legs
 // hip inside the belly, a short tibia to the heel, the bare tarsus below it,
 // and the webbed foot on the end. Angles are about z: negative swings aft.
+// Everything here is short: a tern stands low over its feet.
 const LEG = {
-  hip: new THREE.Vector3(-0.008, -0.018, 0.024),
-  tibia: 0.046, tarsus: 0.062,
+  hip: new THREE.Vector3(-0.007, -0.015, 0.019),
+  tibia: 0.034, tarsus: 0.042,
   stand: { hip: -0.30, ankle: 0.46 },
   tuck: { hip: -1.42, ankle: 0.16, toe: -1.72 },
 };
-// how far the body rides above the sand when the gull is on its feet
-const STAND_Y = 0.126;
+// how far the body rides above the sand when the tern is on its feet
+const STAND_Y = 0.091;
 
 function webGeometry() {
   const p = [0, 0, 0], col = [], idx = [];
   col.push(PAL.leg.r, PAL.leg.g, PAL.leg.b);
-  const angs = [-26, -13, 0, 13, 26], rad = [0.049, 0.040, 0.052, 0.040, 0.049];
+  const angs = [-26, -13, 0, 13, 26], rad = [0.034, 0.028, 0.036, 0.028, 0.034];
   for (let k = 0; k < 5; k++) {
     const a = angs[k] * D;
     p.push(Math.cos(a) * rad[k], 0, Math.sin(a) * rad[k]);
@@ -617,8 +618,8 @@ function webGeometry() {
 }
 
 // --------------------------------------------------------------- the kit
-// Textures, geometry and materials for one gull, shared by a whole flock:
-// buildGull() only ever adds groups and bones on top. The /components viewer
+// Textures, geometry and materials for one tern, shared by a whole flock:
+// buildTern() only ever adds groups and bones on top. The /components viewer
 // builds its own kit per view so it can dispose it on the way out.
 const SPINE_T = { head: 0.13, neck: 0.30, torso: 0.50, tail: 0.86 };
 
@@ -631,7 +632,7 @@ function spineWeight(t) {
   return [2, 3, 1 - k, k];
 }
 
-export function gullAssets() {
+export function ternAssets() {
   // ---- body, skinned to a four-bone spine (head, neck, torso, tail)
   const B = sweptBody({ NS: NS_BODY, NR: NR_BODY, px: bodyX, py: bodyY,
     hw: bodyW, hUp: bodyH, nT: bodyNT, nB: bodyNB, uv: true });
@@ -647,34 +648,31 @@ export function gullAssets() {
   const spine = {};
   for (const k in SPINE_T) spine[k] = new THREE.Vector3(bodyX(SPINE_T[k]), bodyY(SPINE_T[k]), 0);
 
-  // ---- bill: a stubby loft off the feather line, yellow with the red gonys
-  // spot under the angle and a dark smudge at the nostril
-  const billLen = 0.054;
+  // ---- bill: a long slim dagger off the feather line, cold lemon yellow
+  // with a greenish wash at the base, a dark nostril slit, and the faintest
+  // droop at the very tip — no gonys knob, no gull hook
+  const billLen = 0.068;
   const billFr = bframe(0.022);
   const billQuat = new THREE.Quaternion()
     .setFromRotationMatrix(new THREE.Matrix4().makeBasis(billFr.F, billFr.U, billFr.S));
-  billQuat.multiply(new THREE.Quaternion().setFromAxisAngle(AX_Z, -5 * D));
-  const bhw = curve([[0, 0.0016], [0.1, 0.0035], [0.25, 0.0055], [0.5, 0.0080], [0.75, 0.0098], [1, 0.0110]]);
-  const bhu = curve([[0, 0.0022], [0.12, 0.0042], [0.30, 0.0058], [0.55, 0.0072], [0.80, 0.0092], [1, 0.0112]]);
-  const bhl = curve([[0, 0.0020], [0.10, 0.0048], [0.22, 0.0079], [0.35, 0.0071], [0.60, 0.0072], [0.80, 0.0090], [1, 0.0114]]);
+  billQuat.multiply(new THREE.Quaternion().setFromAxisAngle(AX_Z, -3 * D));
+  const bhw = curve([[0, 0.0009], [0.1, 0.0022], [0.25, 0.0036], [0.5, 0.0052], [0.75, 0.0063], [1, 0.0072]]);
+  const bhu = curve([[0, 0.0012], [0.12, 0.0026], [0.30, 0.0038], [0.55, 0.0047], [0.80, 0.0060], [1, 0.0074]]);
+  const bhl = curve([[0, 0.0011], [0.10, 0.0028], [0.22, 0.0042], [0.35, 0.0044], [0.60, 0.0048], [0.80, 0.0058], [1, 0.0074]]);
   const billGeo = sweptBody({ NS: 26, NR: 18,
     px: (t) => billLen * (1 - t),
-    py: (t) => -0.0060 * Math.pow(clamp((0.34 - t) / 0.34, 0, 1), 1.7),
+    py: (t) => -0.0038 * Math.pow(clamp((0.30 - t) / 0.30, 0, 1), 1.8),
     hw: bhw, hUp: bhu, hLo: bhl, nT: () => 2.5, nB: () => 2.25,
     color: (t, th, out) => {
-      out.copy(PAL.bill).lerp(PAL.billHot, sstep(t, 0.45, 0.05));
-      const gon = Math.exp(-Math.pow((t - 0.205) / 0.075, 2))
-        * Math.exp(-Math.pow((th - Math.PI) / 0.85, 2));
-      out.lerp(PAL.red, clamp(gon * 1.25, 0, 1));
-      const gp = Math.min(Math.abs(th - 1.88), Math.abs(th - (Math.PI * 2 - 1.88)));
-      out.lerp(PAL.billDark, Math.exp(-Math.pow(gp / 0.10, 2)) * 0.75 * sstep(t, 0.02, 0.10));
-      const nos = Math.exp(-Math.pow((t - 0.54) / 0.075, 2))
-        * Math.exp(-Math.pow(Math.min(Math.abs(th - 1.30), Math.abs(th - (Math.PI * 2 - 1.30))) / 0.20, 2));
-      out.lerp(PAL.billDark, clamp(nos * 0.85, 0, 1));
+      out.copy(PAL.bill).lerp(PAL.billHot, sstep(t, 0.55, 0.10));
+      out.lerp(PAL.billDark, 0.45 * sstep(t, 0.72, 0.97));
+      const nos = Math.exp(-Math.pow((t - 0.66) / 0.06, 2))
+        * Math.exp(-Math.pow(Math.min(Math.abs(th - 1.30), Math.abs(th - (Math.PI * 2 - 1.30))) / 0.16, 2));
+      out.lerp(PAL.legDk, clamp(nos * 0.85, 0, 1));
     } }).geom;
 
-  // ---- eyes: pale iris, black pupil, orange orbital ring, both sides baked
-  // into one geometry in head-bone space
+  // ---- eyes: dark brown iris lost in the black cap, black pupil, a thin
+  // near-black orbital ring, both sides baked into one geometry in head space
   const eyeFr = bframe(0.112);
   const eyeQ = new THREE.Quaternion()
     .setFromRotationMatrix(new THREE.Matrix4().makeBasis(eyeFr.F, eyeFr.U, eyeFr.S));
@@ -685,14 +683,14 @@ export function gullAssets() {
       .addScaledVector(eyeFr.S, sd * 0.93 * bodyW(0.112))
       .sub(spine.head);
     const base = new THREE.Matrix4().compose(at, eyeQ, ONE);
-    const iris = new THREE.SphereGeometry(0.0068, 12, 9);
+    const iris = new THREE.SphereGeometry(0.0058, 12, 9);
     iris.scale(1, 1, 0.9);
     eyeParts.iris.push(iris.applyMatrix4(base));
-    const pup = new THREE.SphereGeometry(0.0038, 10, 7);
-    pup.translate(0, 0, sd * 0.0033);
+    const pup = new THREE.SphereGeometry(0.0034, 10, 7);
+    pup.translate(0, 0, sd * 0.0028);
     eyeParts.pupil.push(pup.applyMatrix4(base));
-    const ring = new THREE.TorusGeometry(0.0073, 0.0009, 5, 16);
-    ring.translate(0, 0, sd * 0.0008);
+    const ring = new THREE.TorusGeometry(0.0061, 0.0007, 5, 16);
+    ring.translate(0, 0, sd * 0.0007);
     eyeParts.ring.push(ring.applyMatrix4(base));
   }
   const weld = (list) => {
@@ -714,6 +712,37 @@ export function gullAssets() {
     out.setIndex(idx);
     return out;
   };
+
+  // ---- the crest: the shaggy black wisps off the hindcrown that make the
+  // bird. Ten narrow feathers fanned down the nape in head-bone space, so
+  // they ride every nod and glance; the forward ones flick up, the rear ones
+  // drape, and the painted cap frays into them.
+  const crestAcc = Acc();
+  {
+    const NAPE = [
+      // [spine station, lift, yaw deg, pitch deg, length]
+      [0.128, 0.0035, 0, 26, 0.028],
+      [0.138, 0.0030, 9, 19, 0.034],
+      [0.138, 0.0030, -9, 19, 0.034],
+      [0.150, 0.0022, 4, 11, 0.040],
+      [0.150, 0.0022, -4, 11, 0.040],
+      [0.161, 0.0015, 12, 4, 0.038],
+      [0.161, 0.0015, -12, 4, 0.038],
+      [0.172, 0.0008, 0, -3, 0.042],
+      [0.183, 0.0004, 6, -9, 0.036],
+      [0.183, 0.0004, -6, -9, 0.036],
+    ];
+    for (const [tt, lift, yawD, pitD, len] of NAPE) {
+      const fr = bframe(tt);
+      _p.set(fr.p.x, fr.p.y + bodyH(tt) + lift, 0).sub(spine.head);
+      _e.set(0, Math.PI + yawD * D, pitD * D, 'YZX');
+      _q.setFromEuler(_e);
+      emitFeather(crestAcc, { len, wl: W_CREST_L, wt: W_CREST_T, droop: -0.10,
+        bend: 0.015, camber: 0.10, stops: CREST_ST, pale: 0.12, seg: 5 },
+      _m.compose(_p, _q, ONE));
+    }
+  }
+  const crestGeo = accToGeom(crestAcc);
 
   // ---- wings: one geometry per group, spread as the base shape and shut as
   // a morph target, so the fold is a continuous blend with no popping
@@ -743,21 +772,21 @@ export function gullAssets() {
     side: THREE.DoubleSide, roughness: 0.74, metalness: 0 });
   const bodyMat = new THREE.MeshStandardMaterial({ map: bodyTexture(), roughness: 0.82, metalness: 0 });
   const billMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.02 });
-  const irisMat = new THREE.MeshPhysicalMaterial({ color: 0xe7dda2, roughness: 0.18,
+  const irisMat = new THREE.MeshPhysicalMaterial({ color: 0x2a1c12, roughness: 0.18,
     clearcoat: 1, clearcoatRoughness: 0.04 });
   const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x0c0d10, roughness: 0.05, clearcoat: 1 });
-  const ringMat = new THREE.MeshStandardMaterial({ color: 0xdd8a26, roughness: 0.45 });
-  const legMat = new THREE.MeshStandardMaterial({ color: 0xe9a9a4, roughness: 0.5 });
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.45 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x26282c, roughness: 0.5 });
   const webMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45,
     side: THREE.DoubleSide });
 
-  const tibiaGeo = new THREE.CylinderGeometry(0.0062, 0.0050, LEG.tibia, 7);
+  const tibiaGeo = new THREE.CylinderGeometry(0.0044, 0.0036, LEG.tibia, 7);
   tibiaGeo.translate(0, -LEG.tibia / 2, 0);
-  const tarsusGeo = new THREE.CylinderGeometry(0.0048, 0.0040, LEG.tarsus, 8);
+  const tarsusGeo = new THREE.CylinderGeometry(0.0035, 0.0029, LEG.tarsus, 8);
   tarsusGeo.translate(0, -LEG.tarsus / 2, 0);
 
   return {
-    bodyGeo: B.geom, billGeo, armGeo, handGeo, tailGeo, scapGeo,
+    bodyGeo: B.geom, billGeo, armGeo, handGeo, tailGeo, scapGeo, crestGeo,
     irisGeo: weld(eyeParts.iris), pupilGeo: weld(eyeParts.pupil), ringGeo: weld(eyeParts.ring),
     tibiaGeo, tarsusGeo, webGeo: webGeometry(),
     mats: { body: bodyMat, feather: featherMat, bill: billMat, iris: irisMat,
@@ -786,10 +815,10 @@ const ANIMS = [
 ];
 const ANIM_IDS = new Set(ANIMS.map((a) => a.id));
 
-// One gull on the shared kit: groups, bones and the animation state. The
+// One tern on the shared kit: groups, bones and the animation state. The
 // model noses along +x, so a rotation puts it nose-first down +z, which is
 // the heading convention the world's brains use.
-export function buildGull(kit = gullAssets(), rand = Math.random) {
+export function buildTern(kit = ternAssets(), rand = Math.random) {
   const g = new THREE.Group();
   // yaw, then pitch, then roll: a heading can be set without the bank and
   // the climb angle fighting each other
@@ -825,6 +854,7 @@ export function buildGull(kit = gullAssets(), rand = Math.random) {
   head.add(new THREE.Mesh(kit.irisGeo, kit.mats.iris));
   head.add(new THREE.Mesh(kit.pupilGeo, kit.mats.pupil));
   head.add(new THREE.Mesh(kit.ringGeo, kit.mats.ring));
+  head.add(new THREE.Mesh(kit.crestGeo, kit.mats.feather));
 
   const scap = new THREE.Mesh(kit.scapGeo, kit.mats.feather);
   scap.castShadow = true;
@@ -898,7 +928,7 @@ export function buildGull(kit = gullAssets(), rand = Math.random) {
   }
 
   // a pace is one stride length of ground, so the feet keep up with the walk
-  const STRIDE_LEN = 0.089;
+  const STRIDE_LEN = 0.066;
   function walking(dt, speed) {
     st.stride += dt * (Math.max(speed, 0.02) / STRIDE_LEN);
   }
@@ -976,7 +1006,7 @@ export function buildGull(kit = gullAssets(), rand = Math.random) {
   function update(dt, opts = {}) {
     st.amb += dt;
     // a peck runs its arc out and a glance straightens whatever happens next,
-    // so a gull flushed mid-nod does not fly off with its neck still bent
+    // so a tern flushed mid-nod does not fly off with its neck still bent
     if (st.peck > 0) st.peck = Math.max(st.peck - dt * 5.5, 0);
     let foldT = 0, gearT = 0, fanT = 0.35, beatT = 0, strideT = 0;
     let hz = 2.35 * (opts.rate ?? 1);

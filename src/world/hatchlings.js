@@ -7,7 +7,7 @@
 // pulses over a staggered minute, 30-60 of them, and scramble downslope with
 // individually wiggling headings until the swash takes them. In the water the
 // gait switches to the frenzy stroke and they swim out until the shelf drops
-// away. Gulls hear it and come wheel over the nest, but this is menace and
+// away. Terns hear it and come wheel over the nest, but this is menace and
 // nothing more: every hatchling makes the water.
 //
 // The clutch is one instanced draw call however many of them are out (see
@@ -242,7 +242,7 @@ export function buildHatchlings(footprints, birds, sky) {
     dimple.material.opacity = 0;
     dimple.visible = true;
 
-    // the gulls hear it long before the first one is out
+    // the terns hear it long before the first one is out
     if (birds && birds.mob) birds.mob(nest.x, nest.z, DIMPLE_S + BOIL_S + 55);
     return nest;
   }

@@ -133,9 +133,9 @@ export const AUDIO_TRACKS = [
     apply(s, pose) { s.stand(ZONES[0].az, 3); s.fire(2, pose === 'dying' ? 0.3 : 1); },
   }),
   oneShot({
-    id: 'aud-gull', label: 'gull cry', layer: 'fx',
-    blurb: 'a two syllable kee-yah, each syllable sliding downward. Cried from wherever the gull actually is, so it pans and thins with distance.',
-    spec: 'two sawtooth syllables · 1380 to 920 Hz then 1260 to 800 Hz · bandpass Q 2.4',
+    id: 'aud-tern', label: 'tern cry', layer: 'fx',
+    blurb: 'the crested tern’s kerrak: a clipped syllable and then a longer grating one, raucous and crow-like, torn up by a hard tremolo. Cried from wherever the tern actually is, so it pans and thins with distance.',
+    spec: 'two sawtooth syllables · 1150 to 900 Hz then 980 to 720 Hz · square-wave rasp 96 to 130 Hz on the gain · bandpass Q 1.8',
     anims: [
       { id: 'near', label: 'close by' },
       { id: 'far', label: 'down the beach' },
@@ -143,7 +143,7 @@ export const AUDIO_TRACKS = [
     apply(s) { s.stand(ZONES[0].az, 1); },
     shot(audio, s) {
       const q = s.ahead(s.pose === 'far' ? 60 : 6);
-      audio.gullCry(q.x, q.z);
+      audio.ternCry(q.x, q.z);
     },
   }),
   oneShot({
@@ -161,9 +161,9 @@ export const AUDIO_TRACKS = [
     },
   }),
   oneShot({
-    id: 'aud-parrot', label: 'parrot squawk', layer: 'fx',
-    blurb: 'the rasping call that comes down out of the kapok crowns. One to three syllables, each tearing downward, with a hard tremolo buzzing through the tone. You hear these long before you see a parrot, and usually instead of.',
-    spec: 'sawtooth 910 to 460 Hz · square-wave rasp 58 to 98 Hz on the gain · bandpass sweep 2000 to 1050 Hz · breath transient per syllable',
+    id: 'aud-eclectus', label: 'eclectus squawk', layer: 'fx',
+    blurb: 'the harsh nasal screech that tears out of the kapok crowns, kraach, kraach, one to four times, slowing as it goes. Each cry rips upward for an instant, then slurs down through a gravelly, hornlike middle and frays away into breath. You hear these long before you see an eclectus, and usually instead of.',
+    spec: 'paired sawtooths drifting 6 to 48 cents apart, rising then slurring down a third from 400 to 700 Hz roots · formants near 1050 Hz Q 5 and 2400 Hz Q 6 over a chest band · roughness 21 to 45 Hz sliding in rate and depth · breath hiss at onset and fray',
     anims: [
       { id: 'overhead', label: 'in the crown above' },
       { id: 'across', label: 'across the clearing' },
@@ -171,7 +171,7 @@ export const AUDIO_TRACKS = [
     apply(s) { s.stand(ZONES[0].az, 2); },
     shot(audio, s) {
       const q = s.ahead(s.pose === 'across' ? 45 : 8);
-      audio.parrotSquawk(q.x, q.z);
+      audio.eclectusSquawk(q.x, q.z);
     },
   }),
   oneShot({

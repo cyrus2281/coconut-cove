@@ -146,7 +146,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   reefs.forEach((c, i) => add('reef', c, i === 0 ? 'coral' : '', { r: c.r }));
   if (deep) add('deepgarden', deep, 'the deep garden', { r: deep.r });
   // fauna, but only the ones whose home the seed actually fixes: the pod
-  // works whatever bearing the sun is on, the gulls and the nesting turtle
+  // works whatever bearing the sun is on, the terns and the nesting turtle
   // pick their beach on the night, so none of them belong on a chart.
   add('parrots', live.parrotRoost, 'parrots');
   // the cave gets the glyph and the label; the bats' own mark is dropped,
@@ -438,18 +438,24 @@ const GLYPH = {
     ctx.stroke();
   },
   parrots(ctx, s) {
-    ctx.beginPath(); // body and a long tail
-    ctx.moveTo(-s * 0.15, -s * 0.5);
-    ctx.quadraticCurveTo(s * 0.35, -s * 0.3, s * 0.15, s * 0.2);
-    ctx.quadraticCurveTo(s * 0.05, s * 0.8, -s * 0.35, s * 0.95);
+    ctx.beginPath(); // the big head and deep chest, down to the tail root
+    ctx.moveTo(-s * 0.12, -s * 0.52);
+    ctx.quadraticCurveTo(s * 0.42, -s * 0.32, s * 0.24, s * 0.14);
+    ctx.quadraticCurveTo(s * 0.14, s * 0.40, -s * 0.02, s * 0.50);
+    ctx.stroke();
+    ctx.beginPath(); // the stubby square tail — an eclectus, not a macaw
+    ctx.moveTo(s * 0.10, s * 0.36);
+    ctx.lineTo(s * 0.20, s * 0.66);
+    ctx.lineTo(-s * 0.02, s * 0.74);
+    ctx.lineTo(-s * 0.02, s * 0.50);
     ctx.stroke();
     ctx.beginPath(); // hooked beak
-    ctx.moveTo(-s * 0.15, -s * 0.5);
-    ctx.quadraticCurveTo(-s * 0.62, -s * 0.6, -s * 0.5, -s * 0.18);
+    ctx.moveTo(-s * 0.12, -s * 0.52);
+    ctx.quadraticCurveTo(-s * 0.60, -s * 0.62, -s * 0.48, -s * 0.20);
     ctx.stroke();
     ctx.beginPath(); // one folded wing
-    ctx.moveTo(-s * 0.02, -s * 0.16);
-    ctx.quadraticCurveTo(s * 0.5, s * 0.1, s * 0.02, s * 0.5);
+    ctx.moveTo(0, -s * 0.16);
+    ctx.quadraticCurveTo(s * 0.48, s * 0.06, s * 0.04, s * 0.42);
     ctx.stroke();
   },
   bats(ctx, s) {

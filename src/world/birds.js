@@ -1,12 +1,13 @@
-// Gulls. They ride thermals over the bay in flap-burst-and-glide circles,
-// and every so often one picks a stretch of dry beach (or the low-tide cay),
-// glides down a curved approach on reaching legs, shuts its wings and potters
-// about — pivoting, walking, pecking — until the player strolls too close or
-// the rising tide licks its toes, at which point it flushes back into the sky.
-// A turtle nest going off pulls the whole flock in: mob() puts every soaring
-// gull into a tight wheel over the boil, dropping into low passes and hauling
-// back up out of them. All menace, no meal.
-// The gull asset owns the animation set; this file only decides which clip
+// Greater crested terns. They ride thermals over the bay in
+// flap-burst-and-glide circles, and every so often one picks a stretch of
+// dry beach (or the low-tide cay), glides down a curved approach on reaching
+// legs, shuts its wings and potters about — pivoting, walking, pecking —
+// until the player strolls too close or the rising tide licks its toes, at
+// which point it flushes back into the sky with a grating cry. A turtle nest
+// going off pulls the whole flock in: mob() puts every soaring tern into a
+// tight wheel over the boil, dropping into low passes and hauling back up
+// out of them. All menace, no meal — a hatchling is a mouthful too big.
+// The tern asset owns the animation set; this file only decides which clip
 // each behaviour calls for.
 
 import * as THREE from 'three';
@@ -14,26 +15,29 @@ import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import { islandHeight, shoreRadius, cayCenter, isSandyShore, shoreRange } from './island.js';
-import { buildGull, gullAssets } from '../creatures/gull.js';
+import { buildTern, ternAssets } from '../creatures/tern.js';
 
 const WALK_SPEED = 0.30;   // m/s: an unhurried potter along the sand
-const TURN_RATE = 2.2;     // rad/s: how fast a standing gull pivots
+const TURN_RATE = 2.2;     // rad/s: how fast a standing tern pivots
 const PASS_S = 1.9;        // seconds a low pass over the nest takes
 const MOB_CRUISE = 11;     // m/s: the flight in from wherever the call found them
 
 export function buildBirds(player, audio) {
   const group = new THREE.Group();
-  group.name = 'gulls';
+  group.name = 'terns';
+  // the stream key predates the terns — it was the gulls' — and it stays:
+  // renaming it would reroll the flock (count, orbits, first landings) on
+  // every existing seed, and the seed contract says an island never changes
   const rand = mulberry32(subSeed('gulls'));
 
-  const gulls = [];
-  const kit = gullAssets();   // textures and geometry, shared by the flock
-  const N = 4 + Math.floor(rand() * 4); // 4-7 gulls, the seed decides
+  const terns = [];
+  const kit = ternAssets();   // textures and geometry, shared by the flock
+  const N = 4 + Math.floor(rand() * 4); // 4-7 terns, the seed decides
   const meanShore = (shoreRange().min + shoreRange().max) / 2;
   for (let i = 0; i < N; i++) {
-    const parts = buildGull(kit, rand);
+    const parts = buildTern(kit, rand);
     group.add(parts.group);
-    gulls.push({
+    terns.push({
       ...parts,
       r: (0.35 + rand() * 0.75) * meanShore,
       h: 24 + rand() * 26,
@@ -70,7 +74,7 @@ export function buildBirds(player, audio) {
         x = c.x + Math.cos(a) * rr; z = c.z + Math.sin(a) * rr;
       } else {
         const az = rand() * Math.PI * 2;
-        if (!isSandyShore(az)) continue; // gulls loaf on sand, not cliff toes
+        if (!isSandyShore(az)) continue; // terns loaf on sand, not cliff toes
         const r = shoreRadius(az) - 1 - rand() * 7;
         x = Math.cos(az) * r; z = Math.sin(az) * r;
       }
@@ -80,7 +84,7 @@ export function buildBirds(player, audio) {
     return null;
   }
 
-  // ease the heading the short way round, so a gull pivots on the spot
+  // ease the heading the short way round, so a tern pivots on the spot
   // instead of snapping to face its next few steps
   function turnTo(b, heading, dt, rate) {
     const d = Math.atan2(Math.sin(heading - b.yaw), Math.cos(heading - b.yaw));
@@ -110,7 +114,7 @@ export function buildBirds(player, audio) {
     b.mobIn = 0;   // still out over the bay: it has to fly in first
   }
 
-  // Back to the thermals, without the pop. A gull still low over the nest
+  // Back to the thermals, without the pop. A tern still low over the nest
   // has to climb out first, on the same arc a flush flies, because the soar
   // orbit lives at 24 m and up; one that never got there is already at
   // cruising height and simply resumes its circle from where it is.
@@ -143,7 +147,7 @@ export function buildBirds(player, audio) {
       mob.left -= dt;
       if (mob.left <= 0) mob.on = false;
     }
-    for (const b of gulls) {
+    for (const b of terns) {
       b.stateT -= dt;
 
       if (b.state === 'mob') {
@@ -175,7 +179,7 @@ export function buildBirds(player, audio) {
           continue;
         }
         if (b.mobIn < 1) {
-          // The call can find a gull halfway round the bay. It flies in on a
+          // The call can find a tern halfway round the bay. It flies in on a
           // moving intercept with the wheel instead of appearing on it.
           const d = Math.hypot(dx, dy, dz);
           const step = MOB_CRUISE * dt;
@@ -205,7 +209,7 @@ export function buildBirds(player, audio) {
         b.cryT -= dt;
         if (b.cryT <= 0) {
           b.cryT = 5 + rand() * 9; // they get loud over a nest
-          if (audio) audio.gullCry(b.pos.x, b.pos.z);
+          if (audio) audio.ternCry(b.pos.x, b.pos.z);
         }
         if (!mob.on && b.passK < 0) leaveMob(b);
       } else if (b.state === 'soar') {
@@ -224,7 +228,7 @@ export function buildBirds(player, audio) {
         b.cryT -= dt;
         if (b.cryT <= 0) {
           b.cryT = 16 + rand() * 32;
-          if (audio) audio.gullCry(x, z);
+          if (audio) audio.ternCry(x, z);
         }
         b.yaw = -b.a - (b.speed > 0 ? 0 : Math.PI);
         b.bank = 0.22 * Math.sign(b.speed);
@@ -321,7 +325,7 @@ export function buildBirds(player, audio) {
         if (pd < b.shy || soaked || b.stateT <= 0) {
           b.state = 'flush';
           b.stateT = 4.5;
-          if (audio) audio.gullCry(b.pos.x, b.pos.z); // indignant departure
+          if (audio) audio.ternCry(b.pos.x, b.pos.z); // indignant departure
           b.from.copy(b.pos);
           b.walking = false;
           const away = Math.atan2(b.pos.z - player.pos.z, b.pos.x - player.pos.x);
@@ -369,6 +373,6 @@ export function buildBirds(player, audio) {
     }
   }
 
-  // a turtle nest boiling: pull every soaring gull over it for `seconds`
-  return { group, update, gulls, mob: mobbing, mobbing: () => mob.on };
+  // a turtle nest boiling: pull every soaring tern over it for `seconds`
+  return { group, update, terns, mob: mobbing, mobbing: () => mob.on };
 }
