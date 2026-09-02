@@ -89,7 +89,16 @@ function caudalShape(type, cl, ch) {
   return s;
 }
 
-function sailShape(bw, dh, sweep) {
+// A fin's base is one straight edge unless `segs` splits it. The swim shader
+// displaces vertices, so a long unsplit base rides a straight chord while the
+// body's rings under it follow the sine: on a fish thin enough (the idol's
+// 5 mm peduncle) the plate's foot then shows through the flank mid-beat.
+// Species that leave `segs` off get the shape they always had.
+function baseSegs(s, bw, y, segs) {
+  for (let k = 1; k < segs; k++) s.lineTo(bw * (1 - k / segs), y);
+}
+
+function sailShape(bw, dh, sweep, segs = 0) {
   // dorsal/anal: straight base along +x, curved crest above (dh < 0 = anal)
   const s = new THREE.Shape();
   s.moveTo(0, -0.001 * Math.sign(dh));
@@ -100,6 +109,7 @@ function sailShape(bw, dh, sweep) {
     s.quadraticCurveTo(bw * 0.12, dh, bw * 0.42, dh * 0.94);
     s.quadraticCurveTo(bw * 0.78, dh * 0.6, bw, -0.001 * Math.sign(dh));
   }
+  baseSegs(s, bw, -0.001 * Math.sign(dh), segs);
   s.closePath();
   return s;
 }
@@ -139,8 +149,9 @@ function sickleShape(bw, dh, p, len) {
   for (let i = 1; i <= N; i++) s.lineTo(upper[i][0], upper[i][1]);
   for (let i = N; i >= 0; i--) s.lineTo(lower[i][0], lower[i][1]);
   // trailing edge: the soft dorsal, steep and slightly hollowed, down to the
-  // peduncle
+  // peduncle, then back along a base split fine enough to ride the swim wave
   s.bezierCurveTo(ax * 0.55, dh * 0.7, bw * 0.06, dh * 0.45, 0, -0.001);
+  for (let k = 1; k < 12; k++) s.lineTo(bw * (k / 12), -0.001);
   s.closePath();
   return s;
 }
@@ -194,11 +205,14 @@ export function fishGeometry({
     : spindle;
   // the tube itself: radius r in metres, closed at the nose by a quarter-
   // ellipse cap `cap` long (in u); its radii are combined with the body's
-  // in quadrature so the head takes over smoothly where it grows past it
+  // in quadrature so the head takes over smoothly where it grows past it,
+  // and it fades out over `fade` (default the back half of the head ramp) so
+  // it thickens the head but never the disc behind it
   const tubeR = (u) => {
     const c = snout.cap ?? 0.04;
+    const [f0, f1] = snout.fade ?? [snout.u1 * 0.5, snout.u1];
     const k = u < c ? Math.sqrt(Math.max(1 - Math.pow(1 - u / c, 2), 0)) : 1;
-    return snout.r * k;
+    return snout.r * k * (1 - THREE.MathUtils.smoothstep(u, f0, f1));
   };
   // the horn: a gaussian lift of the back ridge, k*height tall, w wide in u,
   // confined to the crown of the ring so the flanks keep their line
@@ -221,10 +235,21 @@ export function fishGeometry({
   };
 
   // ---- the body: rings of ellipses from nose (+x) to tail (-x) ----
-  const N = slices, M = ring;
+  // Even rings along u; a tubular snout also gets three rings inside its cap,
+  // since a nose that is a real rounded tube (not a spindle's point) needs
+  // them to read round rather than as a lopped cone.
+  const M = ring;
+  const us = [];
+  for (let i = 0; i <= slices; i++) us.push(i / slices);
+  if (snout) {
+    const c = snout.cap ?? 0.04;
+    for (const k of [0.12, 0.3, 0.55]) us.push(c * k);
+    us.sort((a, b) => a - b);
+  }
+  const N = us.length - 1;
   const pos = [], uv = [], idx = [];
   for (let i = 0; i <= N; i++) {
-    const u = i / N;
+    const u = us[i];
     const f = prof(u) * gillK(u);
     const x = len / 2 - u * len;
     // the snout eases down toward the mouth line
@@ -297,7 +322,8 @@ export function fishGeometry({
   }
   if (anal) {
     const bw = (anal.u1 - anal.u0) * len;
-    const g = finGeo(sailShape(bw, -anal.h * height, false), ...finRect(anal.uv));
+    const g = finGeo(sailShape(bw, -anal.h * height, false, anal.segs ?? 0), ...finRect(anal.uv),
+      anal.thick ?? 0.0045);
     note('anal', g, anal);
     const baseY = (height / 2) * Math.min(prof(anal.u0), prof(anal.u1)) * 0.8;
     g.translate(len / 2 - anal.u1 * len, -baseY, 0);
@@ -305,17 +331,19 @@ export function fishGeometry({
   }
   if (pect) {
     for (const m of [1, -1]) {
-      const g = finGeo(pectShape(pect.l * len, pect.h * height * m), ...finRect(pect.uv));
+      const g = finGeo(pectShape(pect.l * len, pect.h * height * m), ...finRect(pect.uv),
+        pect.thick ?? 0.0045);
       if (m === 1) note('pect', g, pect);
       g.rotateX(m * (pect.droop ?? 0.35)); // blade angled off the flank
       g.rotateY(m * -(pect.back ?? 0.55)); // swept back and out
-      g.translate(len * (pect.x ?? 0.16), -height * (pect.down ?? 0.04), m * width * 0.42);
+      g.translate(len * (pect.x ?? 0.16), -height * (pect.down ?? 0.04), m * width * (pect.z ?? 0.42));
       parts.push(g);
     }
   }
   if (pelvic) {
     for (const m of [1, -1]) {
-      const g = finGeo(pectShape(pelvic.l * len, pelvic.h * height * m), ...finRect(pelvic.uv));
+      const g = finGeo(pectShape(pelvic.l * len, pelvic.h * height * m), ...finRect(pelvic.uv),
+        pelvic.thick ?? 0.0045);
       if (m === 1) note('pelvic', g, pelvic);
       g.rotateX(m * (pelvic.droop ?? 0.85));   // hanging down-and-out under the keel
       g.rotateY(m * -(pelvic.back ?? 0.35));
@@ -639,6 +667,7 @@ export function fishMaterial({
   map, bump, name, len, freq = 7, rough = 0.5, metal = 0.2,
   clearcoat = 0.45, irid = 0, bumpScale = 0.6,
   headAmp = 0.035, tailPow = 2.0, // stiff swimmers: low headAmp, high tailPow
+  tailAmp = 0.16, // the beat at the tail root, in body lengths (a disc barely bends)
   pennant = null, // { l, y0 }: flutter for a dorsal ribbon trailing past the tail
 }) {
   const mat = new THREE.MeshPhysicalMaterial({
@@ -665,7 +694,7 @@ export function fishMaterial({
       {
         float fu = clamp((${(len / 2).toFixed(4)} - transformed.x) / ${len.toFixed(4)}, 0.0, 1.0);
         float fph = uTime * ${freq.toFixed(2)} * aWig.z + aWig.x;
-        float fenv = ${headAmp.toFixed(4)} + pow(fu, ${tailPow.toFixed(2)}) * 0.16;
+        float fenv = ${headAmp.toFixed(4)} + pow(fu, ${tailPow.toFixed(2)}) * ${tailAmp.toFixed(2)};
         transformed.z += (sin(fph - fu * 4.2) - sin(fph) * 0.35 * (1.0 - fu))
           * fenv * ${len.toFixed(4)} * aWig.y;
         ${pennant ? `

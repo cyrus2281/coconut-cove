@@ -17,7 +17,7 @@ export function speciesLibrary() {
     // a fin tint also gets the geometry, whose userData.fins says which rect
     // of the strip each fin samples (only the idol paints its fins apart)
     if (texOpts.finTint) {
-      tintFinStrip(map, (ctx, x, y, w, hh) => texOpts.finTint(ctx, x, y, w, hh, geo));
+      tintFinStrip(map, (ctx, x, y, w, hh) => texOpts.finTint(ctx, x, y, w, hh, geo, bump));
     }
     const mat = fishMaterial({ map, bump, name, len: geoOpts.len, ...matOpts });
     return { geo, mat, len: geoOpts.len };
@@ -330,10 +330,18 @@ export function speciesLibrary() {
           h: 0.8, u0: 0.42, u1: 0.93, uv: [0.85, 0.995, 0.53, 0.98], thick: 0.002,
           pennant: { l: 0.6, apex: 0.35, tip: 0.45, w: 0.02 },
         },
-        anal: { h: 0.6, u0: 0.6, u1: 0.93, uv: [0.85, 0.995, 0.3, 0.5] },
-        pect: { l: 0.17, h: 0.45, x: 0.06, down: -0.12, uv: [0.93, 0.995, 0.005, 0.03] },
+        anal: { h: 0.6, u0: 0.6, u1: 0.93, segs: 10, thick: 0.002, uv: [0.85, 0.995, 0.3, 0.5] },
+        // paired fins are sized in body heights, and this body is all height:
+        // a small clear fan and two narrow blades, both thin as membrane
+        // (fishcraft's `back` swings a pectoral's tip toward the centreline,
+        // which buries all but the root of a fan this size in a disc this
+        // thin, so the idol's sweeps the other way, lying along the flank)
+        pect: {
+          l: 0.2, h: 0.16, x: 0.06, down: -0.06, z: 0.55, droop: 0.35, back: -0.2,
+          thick: 0.0012, uv: [0.93, 0.995, 0.005, 0.03],
+        },
         pelvic: {
-          l: 0.2, h: 0.35, u: 0.48, down: 0.92, back: 0.8, droop: 0.6,
+          l: 0.22, h: 0.12, u: 0.48, down: 0.92, back: 0.8, droop: 0.6, thick: 0.0015,
           uv: [0.85, 0.915, 0.005, 0.03],
         },
       },
@@ -376,22 +384,28 @@ export function speciesLibrary() {
         c.lineTo(X(0.4), Y(0));
         c.closePath();
         c.fill();
-        // the snout: soot underside from the lip back to the saddle, whose
-        // black margin climbs behind the saddle to the crown
+        // the snout: soot along the underside of the tube's rear half, joining
+        // the saddle's black margin, which climbs behind the saddle to the
+        // crown; the tip itself stays pale all round
         poly(IDOL_SOOT, [
           [0.165, 1], [0.19, 1], [0.195, 0.75], [0.19, 0.45], [0.15, 0],
-          [0, 0], [0, 0.4], [0.12, 0.42], [0.155, 0.6],
+          [0.055, 0], [0.045, 0.2], [0.06, 0.38], [0.12, 0.42], [0.155, 0.6],
         ]);
         // the orange saddle across the top of the snout
         c.fillStyle = '#ef9c2c';
         c.beginPath();
         c.ellipse(X(0.135), Y(0.8), W * 0.036, H * 0.24, 0, 0, Math.PI * 2);
         c.fill();
-        // the tube reads greyer than the flank, and ends in a dark lip
-        c.fillStyle = 'rgba(150,150,144,0.3)';
-        c.fillRect(0, Y(0.4), X(0.1), Y(0.6));
-        c.fillStyle = '#3e3b39';
-        c.fillRect(0, 0, X(0.012), H);
+        // the tube is a shade greyer than the flank; the mouth is a small
+        // pursed dark spot at the very tip inside a pale lip ring
+        c.fillStyle = 'rgba(120,122,118,0.22)';
+        c.fillRect(0, 0, X(0.16), H);
+        c.fillStyle = 'rgba(236,234,226,0.9)';
+        c.fillRect(0, 0, X(0.03), H);
+        c.fillStyle = '#4a4442';
+        c.fillRect(0, 0, X(0.014), H);
+        c.fillStyle = 'rgba(30,26,26,0.85)';
+        c.fillRect(0, 0, X(0.006), H);
         // bar 1: nape to chest, hollowed behind so the pale mid-bar is widest
         // at mid-flank, broadest along the belly, and closing in front of the
         // eye so the eye sits at its leading edge
@@ -413,10 +427,19 @@ export function speciesLibrary() {
         h.shade(0.5);
         h.gill(0.34, 0.3);
         h.eye(0.36, 0.7, 0.05, '#5a3e1e');
+        // the helper's sclera rim reads as a target against the black bar;
+        // thin it to the hairline the real eye shows
+        c.strokeStyle = 'rgba(20,20,24,0.7)';
+        c.lineWidth = Math.max(H * 0.05 * 0.22, 1);
+        c.beginPath();
+        c.arc(X(0.36), Y(0.7), H * 0.05 * 1.46, 0, Math.PI * 2);
+        c.stroke();
       },
       { W: 1024, H: 512, finColor: '#f2f2ec', rayColor: 'rgba(40,40,40,0.18)', finTint: idolFins },
       {
-        rough: 0.42, clearcoat: 0.5, freq: 6, headAmp: 0.012, tailPow: 3.5,
+        // a disc that sculls with its pectorals: the body barely bends, the
+        // tail beats small, and the pennant does the trailing
+        rough: 0.42, clearcoat: 0.5, freq: 6, headAmp: 0.01, tailPow: 3, tailAmp: 0.07,
         pennant: { l: 0.6, y0: 0.05 },
       }),
   };
@@ -430,9 +453,18 @@ const IDOL_SOOT = '#141518', IDOL_WHITE = '#f5f5ef', IDOL_LEMON = '#eee44c';
 // geo.userData.fins): the sickle and pennant white with the body's bars
 // running up into the sail's foot, the anal fin lemon then soot, the tail
 // soot with a white arc and a hyaline rim, black pelvics, glassy pectorals.
-function idolFins(ctx, fx, fy, fw, fh, geo) {
+function idolFins(ctx, fx, fy, fw, fh, geo, bump) {
   const W = fx + fw, H = fh;
   const fins = geo.userData.fins;
+  // the strip's stock fin relief (wavy rays across the whole strip) would run
+  // over every rect painted here, so flatten it under them
+  const bc = bump.image.getContext('2d');
+  bc.fillStyle = '#808080';
+  for (const f of Object.values(fins)) {
+    const [u0, u1, v0, v1] = f.uv;
+    bc.fillRect(u0 * W, (1 - v1) * H, (u1 - u0) * W, (v1 - v0) * H);
+  }
+  bump.needsUpdate = true;
   const LEN = 0.17, U1 = 0.93; // the idol's len, and its dorsal/anal rear base
   const sx = (ub) => (U1 - ub) * LEN; // body u → shape x on those two fins
   // a fin's rect in canvas pixels: t runs 0 → 1 across it (shape x min → max),
@@ -564,10 +596,24 @@ function idolFins(ctx, fx, fy, fw, fh, geo) {
   });
 
   // ---- black pelvic blades, glassy pectorals ----
+  // the pectoral is a clear fan over a black flank: an opaque plate can only
+  // suggest that with a smoky mid-grey, darker rays and a paler free edge
   rect(fins.pelvic).fill(IDOL_SOOT);
   const pc = rect(fins.pect);
   pc.clip(() => {
-    pc.fill('#e2dfd4');
-    pc.rays(9, 0.1, 'rgba(70,70,64,0.22)');
+    const g = ctx.createLinearGradient(pc.px(1), 0, pc.px(0), 0);
+    g.addColorStop(0, '#8e8f88');
+    g.addColorStop(1, '#c8c7bc');
+    ctx.fillStyle = g;
+    ctx.fillRect(pc.x, pc.y, pc.w, pc.h);
+    ctx.strokeStyle = 'rgba(40,40,36,0.4)';
+    ctx.lineWidth = Math.max(pc.w * 0.01, 0.8);
+    for (let i = 0; i <= 8; i++) {
+      const s1 = i / 8, s0 = 0.5 + (s1 - 0.5) * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(pc.px(1), pc.py(s0));
+      ctx.lineTo(pc.px(0), pc.py(s1));
+      ctx.stroke();
+    }
   });
 }
