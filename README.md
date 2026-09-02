@@ -93,7 +93,10 @@ Everything is generated at startup from seeded noise — geometry, textures
   3 draw calls.
 - **Beach dressing** — instanced sea shells (spiral whelks, augers, scallops,
   clams), starfish, a pebble/shell-hash drift line, weathered boulders,
-  driftwood, dune grass, seaweed wrack.
+  driftwood, dune grass, seaweed wrack, and pandanus (screw pines) standing
+  on their prop-root tepees where the sand thins into scrub: every tree
+  seeded, ring-scarred trunks, spiral rosettes of saw-edged strap leaves
+  over a dead-leaf skirt, key-fruit balls on the female trees.
 - **Footprints** — walking stamps alternating bare feet (instanced decals
   with pressed-sole normal maps). They fade out over ~90 s, melt fast near
   the waterline, and get washed away when a wave rolls over them.
@@ -462,6 +465,7 @@ where they live rather than by when they were written:
   snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
 - **Flora** — **palms** (a coconut palm, a single frond green or dead),
+  **strand** (a pandanus on its stilt roots),
   **canopy** (the grandmother fig with her rope swing, kapok, tropical
   almond), **understory** (banana clump, tree fern, big-leaf shrub) and
   **ground cover** (dune grass, pond reeds). Wind is the pose: still air,

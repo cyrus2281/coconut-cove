@@ -33,6 +33,7 @@ import { buildHorizon } from './world/horizon.js';
 import { buildSky } from './world/sky.js';
 import { buildPalms } from './world/palms.js';
 import { buildScatter } from './world/scatter.js';
+import { buildPandanus } from './world/pandanus.js';
 import { buildBirds } from './world/birds.js';
 import { buildFootprints } from './world/footprints.js';
 import { buildSandcastles } from './world/sandcastle.js';
@@ -172,6 +173,10 @@ function worldPhases(w) {
       scene.add(w.forest.group);
       w.scatterG = buildScatter();
       scene.add(w.scatterG);
+      // the screw pines take the back of the beaches once the palms, the
+      // wreck and the boulders have their ground, and keep clear of them all
+      w.pandanus = buildPandanus(w.palms.trees);
+      scene.add(w.pandanus.group);
     } },
     { label: 'kindling the fires', weight: 0.03, run() {
       // after scatter and the palms: one fire camps beside the cairn, the
@@ -310,6 +315,7 @@ function freezeStatic(w) {
   freeze(w.forest.group);
   freeze(w.scatterG);
   freeze(w.palms.group);
+  freeze(w.pandanus.group);
   freeze(w.pond.group);
   // the cave's rock: shell, floor skin, dripstone, traces. Its LIFE (crickets,
   // the crab, the olm, the worms, the drips) is deliberately not in here.
@@ -433,7 +439,8 @@ function applySeedMood() {
 function disposeWorld() {
   for (const obj of [
     world.terrain, world.ocean.group, world.pond.group, world.horizon.group,
-    world.palms.group, world.fig.group, world.forest.group, world.scatterG, world.campfire.group,
+    world.palms.group, world.pandanus.group, world.fig.group, world.forest.group, world.scatterG,
+    world.campfire.group,
     world.fireflies.group, world.butterflies.group, world.bats.group,
     world.cave.group,
     world.coconuts.group, world.bottles.group, world.hammock.group,
@@ -1094,6 +1101,7 @@ window.__beach = {
   }),
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
+  get pandanus() { return world.pandanus; },
   get fireflies() { return world.fireflies; },
   get butterflies() { return world.butterflies; },
   get batColony() { return world.bats; },
@@ -1191,6 +1199,19 @@ window.__beach = {
   lagoon: () => lagoonInfo(),
   lagoons: () => lagoonsInfo(),
   cay: () => cayCenter(),
+  // stand off one of the screw pines, looking at it (seaward side by default)
+  strand(i = 0, dist = 7, bearing = null) {
+    const list = world.pandanus.trees;
+    if (!list.length) return 'no pandanus on this island';
+    const t = list[((i % list.length) + list.length) % list.length];
+    const b = bearing ?? Math.atan2(t.base.z, t.base.x);
+    const x = t.base.x + Math.cos(b) * dist, z = t.base.z + Math.sin(b) * dist;
+    this.teleport(x, z, Math.atan2(-(t.base.x - x), -(t.base.z - z)), -0.05);
+    return {
+      tree: i, of: list.length, at: [+t.base.x.toFixed(1), +t.base.z.toFixed(1)],
+      height: +t.height.toFixed(1), heads: t.heads.length, female: t.female,
+    };
+  },
   // stand by one of the campfires: 'beach' or 'summit'
   campview(where = 'beach', bearing = 0.8, dist = 3.2) {
     const f = world.campfire.fire(where);
