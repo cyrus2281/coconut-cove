@@ -345,7 +345,9 @@ Everything is generated at startup from seeded noise — geometry, textures
   Nothing announces them beyond a faint dashed ring on the chart and the
   odd line in a bottle; `__beach.sculptures()` takes you there.
 - **Life below** — sergeant majors, blue tangs, yellow tangs, butterflyfish
-  pairs, an emperor angelfish, parrotfish, clownfish that tuck into their
+  pairs, an emperor angelfish, parrotfish, a pair or trio of Moorish idols
+  picking over one shallow garden with their long white dorsal pennants
+  trailing past their black tails, clownfish that tuck into their
   anemones when you get close, a shimmering fusilier bait ball that parts
   around you, stingrays gliding over the meadows (they bury themselves in
   the sand to rest), cruising green sea turtles that rise to breathe,
@@ -492,7 +494,7 @@ where they live rather than by when they were written:
   (holding station, sculling, flaring its gills) and cave crickets, perched
   and then scattering.
   **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
-  **The reef**: all eight reef fish, the giant moray in its den, the red
+  **The reef**: all nine reef fish, the giant moray in its den, the red
   lionfish (hover / display / cruise), a trio of bigfin reef squid (hover /
   flicker / jet), the painted
   spiny lobster and a sea cucumber (feeding, resting, or packing itself up). **Open water**:

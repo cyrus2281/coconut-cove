@@ -6,6 +6,12 @@
 // instanced swim material (physical, with optional clearcoat/iridescence)
 // whose vertex shader whips the tail and carries the shared underwater
 // caustic light. Every species in species.js is assembled from these parts.
+//
+// Options that only some species set (a tubular snout, a nape horn, the
+// sickle dorsal trailing a pennant, an emarginate tail, per-fin texture
+// rects) are strictly additive: a spec that leaves them out builds the exact
+// geometry it always did, down to the bit, so the eight original reef fish
+// never move when a ninth is added.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -33,13 +39,22 @@ function remapUV(geo, u0, u1, v0, v1) {
   return geo;
 }
 
-function finGeo(shape, u0 = FIN_U0, u1 = FIN_U1) {
+// A fin samples a rect of the fin strip: the whole strip by default, or the
+// sub-rect a species hands over as `uv: [u0, u1, v0, v1]` so its fins can be
+// painted apart (the idol's black tail beside its white pennant). The shape's
+// own bounding box rides along in userData so a painter can map fin
+// coordinates back onto that rect.
+function finGeo(shape, u0 = FIN_U0, u1 = FIN_U1, v0 = 0.05, v1 = 0.95, depth = 0.0045) {
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.0045, bevelEnabled: false, curveSegments: 8,
+    depth, bevelEnabled: false, curveSegments: 8,
   });
-  geo.translate(0, 0, -0.00225);
-  return remapUV(geo, u0, u1, 0.05, 0.95);
+  geo.translate(0, 0, -depth / 2);
+  geo.computeBoundingBox();
+  const b = geo.boundingBox;
+  geo.userData.box = [b.min.x, b.max.x, b.min.y, b.max.y];
+  return remapUV(geo, u0, u1, v0, v1);
 }
+const finRect = (spec) => spec ?? [FIN_U0, FIN_U1, 0.05, 0.95];
 
 function caudalShape(type, cl, ch) {
   const s = new THREE.Shape();
@@ -58,6 +73,11 @@ function caudalShape(type, cl, ch) {
     s.lineTo(-cl * 0.85, ch * 0.8);
     s.quadraticCurveTo(-cl, 0, -cl * 0.85, -ch * 0.8);
     s.lineTo(0.01, -ch * 0.42);
+  } else if (type === 'emarginate') { // the idol's: hollowed rear edge, drawn lobes
+    s.moveTo(0.01, ch * 0.4);
+    s.quadraticCurveTo(-cl * 0.55, ch * 0.72, -cl * 0.92, ch * 0.85);
+    s.quadraticCurveTo(-cl * 0.62, 0, -cl * 0.92, -ch * 0.85);
+    s.quadraticCurveTo(-cl * 0.55, -ch * 0.72, 0.01, -ch * 0.4);
   } else { // lunate: the shark's crescent, long raked upper lobe
     s.moveTo(0.01, ch * 0.12);
     s.quadraticCurveTo(-cl * 0.35, ch * 0.55, -cl * 1.15, ch * 1.55);
@@ -69,7 +89,16 @@ function caudalShape(type, cl, ch) {
   return s;
 }
 
-function sailShape(bw, dh, sweep) {
+// A fin's base is one straight edge unless `segs` splits it. The swim shader
+// displaces vertices, so a long unsplit base rides a straight chord while the
+// body's rings under it follow the sine: on a fish thin enough (the idol's
+// 5 mm peduncle) the plate's foot then shows through the flank mid-beat.
+// Species that leave `segs` off get the shape they always had.
+function baseSegs(s, bw, y, segs) {
+  for (let k = 1; k < segs; k++) s.lineTo(bw * (1 - k / segs), y);
+}
+
+function sailShape(bw, dh, sweep, segs = 0) {
   // dorsal/anal: straight base along +x, curved crest above (dh < 0 = anal)
   const s = new THREE.Shape();
   s.moveTo(0, -0.001 * Math.sign(dh));
@@ -80,6 +109,49 @@ function sailShape(bw, dh, sweep) {
     s.quadraticCurveTo(bw * 0.12, dh, bw * 0.42, dh * 0.94);
     s.quadraticCurveTo(bw * 0.78, dh * 0.6, bw, -0.001 * Math.sign(dh));
   }
+  baseSegs(s, bw, -0.001 * Math.sign(dh), segs);
+  s.closePath();
+  return s;
+}
+
+// The Moorish idol's dorsal: a sail that stands straight off the nape and
+// shoulders back into an apex over the rear half of the body, then trails
+// its leading spines as a pennant, a tapering ribbon arcing back well past
+// the tail. `p` is the pennant spec: `l` its reach past the fin's rear base
+// in body lengths, `apex` where the sail peaks (fraction of the base from the
+// rear), `tip` how high the tip still hangs (fraction of the sail height), `w`
+// the ribbon's root width (fraction of the sail height). Same frame as
+// sailShape: x = 0 at the rear of the base, x = bw at the front, y up.
+function sickleShape(bw, dh, p, len) {
+  const ax = bw * (p.apex ?? 0.45), pl = (p.l ?? 0.5) * len;
+  const w0 = dh * (p.w ?? 0.02), tipY = dh * (p.tip ?? 0.4);
+  // the ribbon's spine is a quadratic from the apex, up and over, down to the
+  // tip; both edges are offset along its normal and sampled as a polyline so
+  // the taper stays smooth from root to hair
+  const cx = ax - (ax + pl) * 0.42, cy = dh * 1.14;
+  const N = 18, upper = [], lower = [];
+  for (let i = 0; i <= N; i++) {
+    const k = i / N, m = 1 - k;
+    const x = m * m * ax + 2 * m * k * cx + k * k * -pl;
+    const y = m * m * dh + 2 * m * k * cy + k * k * tipY;
+    const tx = 2 * m * (cx - ax) + 2 * k * (-pl - cx);
+    const ty = 2 * m * (cy - dh) + 2 * k * (tipY - cy);
+    const tl = Math.hypot(tx, ty) || 1;
+    const nx = ty / tl, ny = -tx / tl; // the side of the spine that faces up
+    const w = w0 * (0.12 + 0.88 * (1 - k) * (1 - k * 0.4));
+    upper.push([x + nx * w * 0.5, y + ny * w * 0.5]);
+    lower.push([x - nx * w * 0.5, y - ny * w * 0.5]);
+  }
+  const s = new THREE.Shape();
+  s.moveTo(bw, -0.001);
+  // leading edge: off the nape and straight into a long rake back to the apex
+  s.bezierCurveTo(bw, dh * 0.3, bw * 0.7, dh * 0.92, upper[0][0], upper[0][1]);
+  for (let i = 1; i <= N; i++) s.lineTo(upper[i][0], upper[i][1]);
+  for (let i = N; i >= 0; i--) s.lineTo(lower[i][0], lower[i][1]);
+  // trailing edge: the soft dorsal, steep and slightly hollowed, down to the
+  // peduncle, then back along a base split fine enough to ride the swim wave
+  s.bezierCurveTo(ax * 0.55, dh * 0.7, bw * 0.06, dh * 0.45, 0, -0.001);
+  for (let k = 1; k < 12; k++) s.lineTo(bw * (k / 12), -0.001);
   s.closePath();
   return s;
 }
@@ -106,8 +178,10 @@ export function fishGeometry({
   anal = { h: 0.32, u0: 0.52, u1: 0.76 },
   pect = { l: 0.2, h: 0.5 },
   pelvic = null,                          // e.g. { l: 0.12, h: 0.4, u: 0.42 }
+  snout = null,                           // tubular snout: { r, u0, u1, cap }
+  horn = null,                            // bony nape bump: { u, k, w }
 } = {}) {
-  const prof = (u) => {
+  const spindle = (u) => {
     const uu = u <= peak ? u / (2 * peak) : 0.5 + (u - peak) / (2 * (1 - peak));
     let f = Math.pow(Math.max(4 * uu * (1 - uu), 0), blunt);
     f = Math.max(f, peduncle
@@ -115,6 +189,34 @@ export function fishGeometry({
       * (1 - THREE.MathUtils.smoothstep(u, 0.9, 1.0)));
     return f;
   };
+  // Behind a tubular snout the head is a wedge, not a spindle's nose: it
+  // rises straight from nothing at u0 to the body's own depth at u1 (the
+  // idol's forehead is that steep) and is eased into the spindle over the
+  // last stretch. The tube itself is added in the ring loop. Without a snout
+  // the profile is the spindle, untouched.
+  const prof = snout
+    ? (u) => {
+      const f = spindle(u);
+      const ramp = THREE.MathUtils.clamp((u - snout.u0) / (snout.u1 - snout.u0), 0, 1)
+        * spindle(snout.u1);
+      const k = THREE.MathUtils.smoothstep(u, snout.u1 - 0.12, snout.u1);
+      return ramp * (1 - k) + f * k;
+    }
+    : spindle;
+  // the tube itself: radius r in metres, closed at the nose by a quarter-
+  // ellipse cap `cap` long (in u); its radii are combined with the body's
+  // in quadrature so the head takes over smoothly where it grows past it,
+  // and it fades out over `fade` (default the back half of the head ramp) so
+  // it thickens the head but never the disc behind it
+  const tubeR = (u) => {
+    const c = snout.cap ?? 0.04;
+    const [f0, f1] = snout.fade ?? [snout.u1 * 0.5, snout.u1];
+    const k = u < c ? Math.sqrt(Math.max(1 - Math.pow(1 - u / c, 2), 0)) : 1;
+    return snout.r * k * (1 - THREE.MathUtils.smoothstep(u, f0, f1));
+  };
+  // the horn: a gaussian lift of the back ridge, k*height tall, w wide in u,
+  // confined to the crown of the ring so the flanks keep their line
+  const hornY = (u) => horn.k * height * Math.exp(-Math.pow((u - horn.u) / horn.w, 2));
   // operculum: a soft radial swell that falls into a shallow crease
   const gillK = (u) => {
     if (!gillFlare) return 1;
@@ -133,21 +235,40 @@ export function fishGeometry({
   };
 
   // ---- the body: rings of ellipses from nose (+x) to tail (-x) ----
-  const N = slices, M = ring;
+  // Even rings along u; a tubular snout also gets three rings inside its cap,
+  // since a nose that is a real rounded tube (not a spindle's point) needs
+  // them to read round rather than as a lopped cone.
+  const M = ring;
+  const us = [];
+  for (let i = 0; i <= slices; i++) us.push(i / slices);
+  if (snout) {
+    const c = snout.cap ?? 0.04;
+    for (const k of [0.12, 0.3, 0.55]) us.push(c * k);
+    us.sort((a, b) => a - b);
+  }
+  const N = us.length - 1;
   const pos = [], uv = [], idx = [];
   for (let i = 0; i <= N; i++) {
-    const u = i / N;
+    const u = us[i];
     const f = prof(u) * gillK(u);
     const x = len / 2 - u * len;
     // the snout eases down toward the mouth line
     const cy = -snoutDroop * (height * 0.5)
       * Math.pow(Math.max(1 - u / 0.16, 0), 1.7) * 0.5;
-    const ry = (height / 2) * f;
-    const rz = (width / 2) * Math.pow(Math.max(f, 1e-4), 0.8);
+    let ry = (height / 2) * f;
+    let rz = (width / 2) * Math.pow(Math.max(f, 1e-4), 0.8);
+    if (snout) {
+      const tr = tubeR(u);
+      ry = Math.hypot(ry, tr);
+      rz = Math.hypot(rz, tr);
+    }
+    const hy = horn ? hornY(u) : 0;
     for (let j = 0; j <= M; j++) {
       const v = j / M;
       const phi = v * Math.PI * 2;
-      pos.push(x, cy - Math.cos(phi) * ry, Math.sin(phi) * rz * bulgeK(u, v));
+      let y = cy - Math.cos(phi) * ry;
+      if (horn) y += hy * Math.pow(Math.max(-Math.cos(phi), 0), 6);
+      pos.push(x, y, Math.sin(phi) * rz * bulgeK(u, v));
       uv.push(0.02 + u * 0.8, v);
     }
   }
@@ -167,56 +288,74 @@ export function fishGeometry({
   body = body.toNonIndexed(); // the fins are extrudes: everything non-indexed
 
   const parts = [body];
+  // each fin's shape box and strip rect, for painters that map onto fins
+  const fins = {};
+  const note = (name, g, spec) => { fins[name] = { box: g.userData.box, uv: finRect(spec.uv) }; };
 
   // ---- fins ----
   if (caudal) {
-    const g = finGeo(caudalShape(caudal.type, caudal.l * len, caudal.h * height));
+    const g = finGeo(caudalShape(caudal.type, caudal.l * len, caudal.h * height),
+      ...finRect(caudal.uv));
+    note('caudal', g, caudal);
     g.translate(-len / 2 + len * 0.03, 0, 0);
     parts.push(g);
   }
   if (dorsal) {
     const bw = (dorsal.u1 - dorsal.u0) * len;
-    const g = finGeo(sailShape(bw, dorsal.h * height, dorsal.sweep));
+    const shape = dorsal.pennant
+      ? sickleShape(bw, dorsal.h * height, dorsal.pennant, len)
+      : sailShape(bw, dorsal.h * height, dorsal.sweep);
+    // a pennant is a hair, so a sickle may ask for a thinner plate
+    const g = finGeo(shape, ...finRect(dorsal.uv), dorsal.thick ?? 0.0045);
+    note('dorsal', g, dorsal);
     const baseY = (height / 2) * Math.min(prof(dorsal.u0), prof(dorsal.u1)) * 0.8;
     g.translate(len / 2 - dorsal.u1 * len, baseY, 0);
     parts.push(g);
   }
   if (dorsal2) {
     const bw = (dorsal2.u1 - dorsal2.u0) * len;
-    const g = finGeo(sailShape(bw, dorsal2.h * height, dorsal2.sweep));
+    const g = finGeo(sailShape(bw, dorsal2.h * height, dorsal2.sweep), ...finRect(dorsal2.uv));
+    note('dorsal2', g, dorsal2);
     const baseY = (height / 2) * Math.min(prof(dorsal2.u0), prof(dorsal2.u1)) * 0.8;
     g.translate(len / 2 - dorsal2.u1 * len, baseY, 0);
     parts.push(g);
   }
   if (anal) {
     const bw = (anal.u1 - anal.u0) * len;
-    const g = finGeo(sailShape(bw, -anal.h * height, false));
+    const g = finGeo(sailShape(bw, -anal.h * height, false, anal.segs ?? 0), ...finRect(anal.uv),
+      anal.thick ?? 0.0045);
+    note('anal', g, anal);
     const baseY = (height / 2) * Math.min(prof(anal.u0), prof(anal.u1)) * 0.8;
     g.translate(len / 2 - anal.u1 * len, -baseY, 0);
     parts.push(g);
   }
   if (pect) {
     for (const m of [1, -1]) {
-      const g = finGeo(pectShape(pect.l * len, pect.h * height * m));
+      const g = finGeo(pectShape(pect.l * len, pect.h * height * m), ...finRect(pect.uv),
+        pect.thick ?? 0.0045);
+      if (m === 1) note('pect', g, pect);
       g.rotateX(m * (pect.droop ?? 0.35)); // blade angled off the flank
       g.rotateY(m * -(pect.back ?? 0.55)); // swept back and out
-      g.translate(len * (pect.x ?? 0.16), -height * (pect.down ?? 0.04), m * width * 0.42);
+      g.translate(len * (pect.x ?? 0.16), -height * (pect.down ?? 0.04), m * width * (pect.z ?? 0.42));
       parts.push(g);
     }
   }
   if (pelvic) {
     for (const m of [1, -1]) {
-      const g = finGeo(pectShape(pelvic.l * len, pelvic.h * height * m));
-      g.rotateX(m * 0.85);   // hanging down-and-out under the keel
-      g.rotateY(m * -0.35);
+      const g = finGeo(pectShape(pelvic.l * len, pelvic.h * height * m), ...finRect(pelvic.uv),
+        pelvic.thick ?? 0.0045);
+      if (m === 1) note('pelvic', g, pelvic);
+      g.rotateX(m * (pelvic.droop ?? 0.85));   // hanging down-and-out under the keel
+      g.rotateY(m * -(pelvic.back ?? 0.35));
       g.translate(len / 2 - (pelvic.u ?? 0.42) * len,
-        -(height / 2) * prof(pelvic.u ?? 0.42) * 0.55, m * width * 0.2);
+        -(height / 2) * prof(pelvic.u ?? 0.42) * (pelvic.down ?? 0.55), m * width * 0.2);
       parts.push(g);
     }
   }
 
   const geo = mergeGeometries(parts);
   geo.computeBoundingSphere();
+  geo.userData.fins = fins;
   return geo;
 }
 
@@ -528,6 +667,8 @@ export function fishMaterial({
   map, bump, name, len, freq = 7, rough = 0.5, metal = 0.2,
   clearcoat = 0.45, irid = 0, bumpScale = 0.6,
   headAmp = 0.035, tailPow = 2.0, // stiff swimmers: low headAmp, high tailPow
+  tailAmp = 0.16, // the beat at the tail root, in body lengths (a disc barely bends)
+  pennant = null, // { l, y0 }: flutter for a dorsal ribbon trailing past the tail
 }) {
   const mat = new THREE.MeshPhysicalMaterial({
     map, roughness: rough, metalness: metal,
@@ -553,9 +694,16 @@ export function fishMaterial({
       {
         float fu = clamp((${(len / 2).toFixed(4)} - transformed.x) / ${len.toFixed(4)}, 0.0, 1.0);
         float fph = uTime * ${freq.toFixed(2)} * aWig.z + aWig.x;
-        float fenv = ${headAmp.toFixed(4)} + pow(fu, ${tailPow.toFixed(2)}) * 0.16;
+        float fenv = ${headAmp.toFixed(4)} + pow(fu, ${tailPow.toFixed(2)}) * ${tailAmp.toFixed(2)};
         transformed.z += (sin(fph - fu * 4.2) - sin(fph) * 0.35 * (1.0 - fu))
           * fenv * ${len.toFixed(4)} * aWig.y;
+        ${pennant ? `
+        // the pennant: past the tail root fu is pinned at 1, so the ribbon
+        // would swing as one stiff rod with the tail; a wave travelling out
+        // along it, growing toward the hair, is what makes it trail
+        float pu = clamp((${(-len / 2).toFixed(4)} - transformed.x) / ${(pennant.l * len).toFixed(4)}, 0.0, 1.0)
+          * step(${pennant.y0.toFixed(4)}, transformed.y);
+        transformed.z += sin(fph * 1.35 - pu * 5.5) * pu * pu * ${(0.09 * len).toFixed(4)} * aWig.y;` : ''}
       }`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       ${UW_WPOS_VERT}`);

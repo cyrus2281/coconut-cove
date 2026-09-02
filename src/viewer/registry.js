@@ -1069,6 +1069,7 @@ export const CREATURES = [
   fishEntry('angelfish', 'emperor angelfish', 'reef'),
   fishEntry('parrotfish', 'parrotfish', 'reef'),
   fishEntry('clownfish', 'clownfish', 'reef', { size: 1.3 }),
+  fishEntry('moorishIdol', 'Moorish idol', 'reef'),
   {
     id: 'eel', label: 'giant moray', section: 'reef', env: 'water',
     build(rand) {

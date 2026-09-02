@@ -3,7 +3,7 @@
 // parametric body, a painted mirrored skin with a matching bump map, and the
 // instanced swim material. sealife.js gives them brains; the /components
 // viewer shows them one at a time. (The blacktip shark is not one of these:
-// it has its own CPU-flexed rig in shark.js.) All eight swim for real in the
+// it has its own CPU-flexed rig in shark.js.) All nine swim for real in the
 // cove's home waters, the seas off coastal New Guinea — keep any new species
 // native to those reefs too.
 
@@ -14,7 +14,11 @@ export function speciesLibrary() {
   const mk = (name, geoOpts, painter, texOpts = {}, matOpts = {}) => {
     const geo = fishGeometry(geoOpts);
     const { map, bump } = fishTexture(painter, texOpts);
-    if (texOpts.finTint) tintFinStrip(map, texOpts.finTint);
+    // a fin tint also gets the geometry, whose userData.fins says which rect
+    // of the strip each fin samples (only the idol paints its fins apart)
+    if (texOpts.finTint) {
+      tintFinStrip(map, (ctx, x, y, w, hh) => texOpts.finTint(ctx, x, y, w, hh, geo, bump));
+    }
     const mat = fishMaterial({ map, bump, name, len: geoOpts.len, ...matOpts });
     return { geo, mat, len: geoOpts.len };
   };
@@ -304,5 +308,312 @@ export function speciesLibrary() {
           ctx.fillRect(x, y, w, hh);
         } },
       { freq: 10, rough: 0.42, clearcoat: 0.55 }),
+
+    // Zanclus cornutus, the Moorish idol: the Indo-Pacific poster fish. A
+    // strongly compressed disc behind a tubular snout, two soot bars over a
+    // white forebody and a lemon rear field, a black-edged orange saddle on
+    // the snout, a black tail edged white, and the sickle dorsal whose first
+    // spines trail as a long white pennant past the tail. Every landmark is
+    // placed off the reference photo, in body u (0 nose, 1 tail root) and
+    // girth v (0 belly, 1 back); the fins are painted apart in idolFins.
+    moorishIdol: mk('moorishIdol',
+      {
+        len: 0.17, height: 0.13, width: 0.02, peak: 0.5, blunt: 1.4, peduncle: 0.22,
+        slices: 40, ring: 20, snoutDroop: 0.15,
+        // the forehead climbs from the tube at u 0.13 to the full disc by 0.47
+        snout: { r: 0.006, u0: 0.13, u1: 0.47, cap: 0.035 },
+        horn: { u: 0.26, k: 0.05, w: 0.035 },
+        eyeBulge: { u: 0.36, v: 0.7, k: 0.2 },
+        gillFlare: { u: 0.31, k: 0.04 },
+        caudal: { type: 'emarginate', l: 0.25, h: 0.32, uv: [0.85, 0.995, 0.05, 0.27] },
+        dorsal: {
+          h: 0.8, u0: 0.42, u1: 0.93, uv: [0.85, 0.995, 0.53, 0.98], thick: 0.002,
+          pennant: { l: 0.6, apex: 0.35, tip: 0.45, w: 0.02 },
+        },
+        anal: { h: 0.6, u0: 0.6, u1: 0.93, segs: 10, thick: 0.002, uv: [0.85, 0.995, 0.3, 0.5] },
+        // paired fins are sized in body heights, and this body is all height:
+        // a small clear fan and two narrow blades, both thin as membrane
+        // (fishcraft's `back` swings a pectoral's tip toward the centreline,
+        // which buries all but the root of a fan this size in a disc this
+        // thin, so the idol's sweeps the other way, lying along the flank)
+        pect: {
+          l: 0.2, h: 0.16, x: 0.06, down: -0.06, z: 0.55, droop: 0.35, back: -0.2,
+          thick: 0.0012, uv: [0.93, 0.995, 0.005, 0.03],
+        },
+        pelvic: {
+          l: 0.22, h: 0.12, u: 0.48, down: 0.92, back: 0.8, droop: 0.6, thick: 0.0015,
+          uv: [0.85, 0.915, 0.005, 0.03],
+        },
+      },
+      (h) => {
+        const c = h.ctx, W = h.W, H = h.H;
+        const X = (u) => u * W, Y = (v) => v * H;
+        const poly = (fill, pts) => {
+          c.fillStyle = fill;
+          c.beginPath();
+          pts.forEach(([u, v], i) => (i ? c.lineTo(X(u), Y(v)) : c.moveTo(X(u), Y(v))));
+          c.closePath();
+          c.fill();
+        };
+        h.base([[0, '#d9dbd8'], [0.22, '#eeefeb'], [1, '#f6f6f1']]);
+        // the lemon rear field, whitening forward toward the first bar, and
+        // the yellow peduncle
+        const g = c.createLinearGradient(X(0.55), 0, X(0.76), 0);
+        g.addColorStop(0, 'rgba(238,228,96,0)');
+        g.addColorStop(0.5, 'rgba(240,228,80,0.8)');
+        g.addColorStop(1, IDOL_LEMON);
+        c.fillStyle = g;
+        c.fillRect(X(0.55), 0, X(0.21), H);
+        c.fillStyle = IDOL_LEMON;
+        c.fillRect(X(0.885), 0, X(0.1), H);
+        // bar 2, dorsal fin to anal fin, leaning back a touch at the top; a
+        // white hairline behind it, and the white bar at the tail root
+        poly(IDOL_SOOT, [[0.775, 1], [0.905, 1], [0.87, 0], [0.74, 0]]);
+        c.strokeStyle = IDOL_WHITE;
+        c.lineWidth = Math.max(W * 0.005, 1.5);
+        c.beginPath(); c.moveTo(X(0.905), Y(1)); c.lineTo(X(0.87), Y(0)); c.stroke();
+        c.fillStyle = IDOL_WHITE;
+        c.fillRect(X(0.985), 0, X(0.02), H);
+        // the white face band, nape to throat, bowing forward under the snout
+        // (bar 1, laid over it below, draws its rear edge)
+        c.fillStyle = IDOL_WHITE;
+        c.beginPath();
+        c.moveTo(X(0.21), Y(0));
+        c.quadraticCurveTo(X(0.14), Y(0.5), X(0.28), Y(1));
+        c.lineTo(X(0.4), Y(1));
+        c.lineTo(X(0.4), Y(0));
+        c.closePath();
+        c.fill();
+        // the snout: soot along the underside of the tube's rear half, joining
+        // the saddle's black margin, which climbs behind the saddle to the
+        // crown; the tip itself stays pale all round
+        poly(IDOL_SOOT, [
+          [0.165, 1], [0.19, 1], [0.195, 0.75], [0.19, 0.45], [0.15, 0],
+          [0.055, 0], [0.045, 0.2], [0.06, 0.38], [0.12, 0.42], [0.155, 0.6],
+        ]);
+        // the orange saddle across the top of the snout
+        c.fillStyle = '#ef9c2c';
+        c.beginPath();
+        c.ellipse(X(0.135), Y(0.8), W * 0.036, H * 0.24, 0, 0, Math.PI * 2);
+        c.fill();
+        // the tube is a shade greyer than the flank; the mouth is a small
+        // pursed dark spot at the very tip inside a pale lip ring
+        c.fillStyle = 'rgba(120,122,118,0.22)';
+        c.fillRect(0, 0, X(0.16), H);
+        c.fillStyle = 'rgba(236,234,226,0.9)';
+        c.fillRect(0, 0, X(0.03), H);
+        c.fillStyle = '#4a4442';
+        c.fillRect(0, 0, X(0.014), H);
+        c.fillStyle = 'rgba(30,26,26,0.85)';
+        c.fillRect(0, 0, X(0.006), H);
+        // bar 1: nape to chest, hollowed behind so the pale mid-bar is widest
+        // at mid-flank, broadest along the belly, and closing in front of the
+        // eye so the eye sits at its leading edge
+        c.fillStyle = IDOL_SOOT;
+        c.beginPath();
+        c.moveTo(X(0.32), Y(1));
+        c.lineTo(X(0.6), Y(1));
+        c.quadraticCurveTo(X(0.34), Y(0.5), X(0.68), Y(0));
+        c.lineTo(X(0.29), Y(0));
+        c.quadraticCurveTo(X(0.21), Y(0.55), X(0.32), Y(1));
+        c.closePath();
+        c.fill();
+        // the horns: a dark speck on the brow where the bump is
+        poly(IDOL_SOOT, [[0.235, 1], [0.285, 1], [0.275, 0.92], [0.245, 0.92]]);
+        // skin: velvet-fine scales (mostly relief) and a pale lateral line
+        // arcing over the black shoulder
+        h.scales({ rows: 22, size: 0.5, light: 0.02, dark: 0.015, from: 0.3 });
+        h.lateral(0.82, 'rgba(255,255,255,0.16)');
+        h.shade(0.5);
+        h.gill(0.34, 0.3);
+        h.eye(0.36, 0.7, 0.05, '#5a3e1e');
+        // the helper's sclera rim reads as a target against the black bar;
+        // thin it to the hairline the real eye shows
+        c.strokeStyle = 'rgba(20,20,24,0.7)';
+        c.lineWidth = Math.max(H * 0.05 * 0.22, 1);
+        c.beginPath();
+        c.arc(X(0.36), Y(0.7), H * 0.05 * 1.46, 0, Math.PI * 2);
+        c.stroke();
+      },
+      { W: 1024, H: 512, finColor: '#f2f2ec', rayColor: 'rgba(40,40,40,0.18)', finTint: idolFins },
+      {
+        // a disc that sculls with its pectorals: the body barely bends, the
+        // tail beats small, and the pennant does the trailing
+        rough: 0.42, clearcoat: 0.5, freq: 6, headAmp: 0.01, tailPow: 3, tailAmp: 0.07,
+        pennant: { l: 0.6, y0: 0.05 },
+      }),
   };
+}
+
+// ---------------------------------------------------------- the idol's fins
+const IDOL_SOOT = '#141518', IDOL_WHITE = '#f5f5ef', IDOL_LEMON = '#eee44c';
+
+// The Moorish idol paints its fins apart, each on the rect of the strip its
+// spec claims (fishcraft records the rects and the shapes' boxes in
+// geo.userData.fins): the sickle and pennant white with the body's bars
+// running up into the sail's foot, the anal fin lemon then soot, the tail
+// soot with a white arc and a hyaline rim, black pelvics, glassy pectorals.
+function idolFins(ctx, fx, fy, fw, fh, geo, bump) {
+  const W = fx + fw, H = fh;
+  const fins = geo.userData.fins;
+  // the strip's stock fin relief (wavy rays across the whole strip) would run
+  // over every rect painted here, so flatten it under them
+  const bc = bump.image.getContext('2d');
+  bc.fillStyle = '#808080';
+  for (const f of Object.values(fins)) {
+    const [u0, u1, v0, v1] = f.uv;
+    bc.fillRect(u0 * W, (1 - v1) * H, (u1 - u0) * W, (v1 - v0) * H);
+  }
+  bump.needsUpdate = true;
+  const LEN = 0.17, U1 = 0.93; // the idol's len, and its dorsal/anal rear base
+  const sx = (ub) => (U1 - ub) * LEN; // body u → shape x on those two fins
+  // a fin's rect in canvas pixels: t runs 0 → 1 across it (shape x min → max),
+  // s runs 0 → 1 up it (shape y min → max)
+  const rect = (f) => {
+    const [u0, u1, v0, v1] = f.uv;
+    const x = u0 * W, w = (u1 - u0) * W, y = (1 - v1) * H, hh = (v1 - v0) * H;
+    const px = (t) => x + t * w, py = (s) => y + (1 - s) * hh;
+    return {
+      x, y, w, h: hh, px, py,
+      tx: (shapeX) => (shapeX - f.box[0]) / (f.box[1] - f.box[0]),
+      fill(col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, hh); },
+      poly(col, pts) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        pts.forEach(([t, s], i) => (i ? ctx.lineTo(px(t), py(s)) : ctx.moveTo(px(t), py(s))));
+        ctx.closePath();
+        ctx.fill();
+      },
+      // thin rays fanning from the base (s = 0) to the free edge, raked by
+      // `rake` of the rect's width toward the rear
+      rays(n, rake, col) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(w * 0.006, 0.8);
+        for (let i = 0; i <= n; i++) {
+          const t0 = i / n;
+          ctx.beginPath();
+          ctx.moveTo(px(t0), py(0));
+          ctx.lineTo(px(t0 - rake), py(1));
+          ctx.stroke();
+        }
+      },
+      clip(fn) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, hh);
+        ctx.clip();
+        fn();
+        ctx.restore();
+      },
+    };
+  };
+
+  // ---- the sickle and its pennant ----
+  const d = rect(fins.dorsal);
+  d.clip(() => {
+    const t = (ub) => d.tx(sx(ub));
+    d.fill(IDOL_WHITE);
+    // bar 1 climbing into the sail's foot (the rest of that foot is inside
+    // the body), then the lemon field up to where the white sail takes over
+    d.poly(IDOL_SOOT, [[t(0.42), 0], [t(0.6), 0], [t(0.55), 0.5], [t(0.42), 0.5]]);
+    const x0 = d.px(t(0.6)), x1 = d.px(t(0.78));
+    const g = ctx.createLinearGradient(x0, 0, d.px(t(0.77)), 0);
+    g.addColorStop(0, 'rgba(238,228,76,0)');
+    g.addColorStop(0.5, 'rgba(238,228,76,0.8)');
+    g.addColorStop(1, IDOL_LEMON);
+    ctx.fillStyle = g;
+    ctx.fillRect(x0, d.py(0.56), x1 - x0, d.py(0) - d.py(0.56));
+    const g2 = ctx.createLinearGradient(0, d.py(0.36), 0, d.py(0.56));
+    g2.addColorStop(0, IDOL_WHITE);
+    g2.addColorStop(1, 'rgba(245,245,239,0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(x0, d.py(0.56), x1 - x0, d.py(0.36) - d.py(0.56));
+    // bar 2 up the soft dorsal, leaning back with height, a lemon sliver and
+    // a white hairline behind it at the fin's rear corner
+    d.poly(IDOL_LEMON, [[t(0.9), 0], [t(0.96), 0], [t(0.96), 0.45], [t(0.92), 0.45]]);
+    d.poly(IDOL_SOOT, [[t(0.775), 0], [t(0.905), 0], [t(0.95), 0.66], [t(0.8), 0.66]]);
+    ctx.strokeStyle = IDOL_WHITE;
+    ctx.lineWidth = Math.max(d.w * 0.012, 1.2);
+    ctx.beginPath();
+    ctx.moveTo(d.px(t(0.905)), d.py(0));
+    ctx.lineTo(d.px(t(0.95)), d.py(0.66));
+    ctx.stroke();
+    d.rays(26, 0.3, 'rgba(60,60,56,0.09)');
+  });
+
+  // ---- the anal fin: lemon leading half, soot behind, white trailing hair ----
+  const a = rect(fins.anal);
+  a.clip(() => {
+    const t = (ub) => a.tx(sx(ub));
+    a.fill(IDOL_LEMON);
+    const g = ctx.createLinearGradient(a.px(t(0.72)), 0, a.px(t(0.6)), 0);
+    g.addColorStop(0, 'rgba(245,245,239,0)');
+    g.addColorStop(1, 'rgba(245,245,239,0.85)');
+    ctx.fillStyle = g;
+    ctx.fillRect(a.px(t(0.72)), a.y, a.px(t(0.6)) - a.px(t(0.72)), a.h);
+    // the base is the rect's top (s = 1), the tip its bottom
+    a.poly(IDOL_SOOT, [[t(0.76), 1], [t(0.905), 1], [t(0.95), 0], [t(0.8), 0]]);
+    ctx.strokeStyle = IDOL_WHITE;
+    ctx.lineWidth = Math.max(a.w * 0.012, 1.2);
+    ctx.beginPath();
+    ctx.moveTo(a.px(t(0.905)), a.py(1));
+    ctx.lineTo(a.px(t(0.95)), a.py(0));
+    ctx.stroke();
+    a.rays(22, -0.22, 'rgba(60,60,56,0.09)');
+  });
+
+  // ---- the tail: soot, a white arc along the hollowed edge, hyaline rim ----
+  const k = rect(fins.caudal);
+  k.clip(() => {
+    k.fill(IDOL_SOOT);
+    // rays fanning from the root (t = 1) out to the edge
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = Math.max(k.w * 0.006, 0.8);
+    for (let i = 0; i <= 16; i++) {
+      const s1 = i / 16, s0 = 0.5 + (s1 - 0.5) * 0.4;
+      ctx.beginPath();
+      ctx.moveTo(k.px(1), k.py(s0));
+      ctx.lineTo(k.px(0), k.py(s1));
+      ctx.stroke();
+    }
+    // the rear edge, tips at t = 0 hollowing to t ≈ 0.16 at mid height
+    // (the same quadratic the emarginate shape draws); strokes centred on it
+    // paint the inner half: white, then the pale rim at the very edge
+    const edge = () => {
+      ctx.beginPath();
+      ctx.moveTo(k.px(0), k.py(1));
+      ctx.quadraticCurveTo(k.px(0.32), k.py(0.5), k.px(0), k.py(0));
+    };
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = IDOL_WHITE;
+    ctx.lineWidth = k.w * 0.13;
+    edge(); ctx.stroke();
+    ctx.strokeStyle = '#c9d2d0';
+    ctx.lineWidth = k.w * 0.04;
+    edge(); ctx.stroke();
+    // the narrow white bar at the tail root
+    k.poly(IDOL_WHITE, [[0.955, 0], [1, 0], [1, 1], [0.955, 1]]);
+  });
+
+  // ---- black pelvic blades, glassy pectorals ----
+  // the pectoral is a clear fan over a black flank: an opaque plate can only
+  // suggest that with a smoky mid-grey, darker rays and a paler free edge
+  rect(fins.pelvic).fill(IDOL_SOOT);
+  const pc = rect(fins.pect);
+  pc.clip(() => {
+    const g = ctx.createLinearGradient(pc.px(1), 0, pc.px(0), 0);
+    g.addColorStop(0, '#8e8f88');
+    g.addColorStop(1, '#c8c7bc');
+    ctx.fillStyle = g;
+    ctx.fillRect(pc.x, pc.y, pc.w, pc.h);
+    ctx.strokeStyle = 'rgba(40,40,36,0.4)';
+    ctx.lineWidth = Math.max(pc.w * 0.01, 0.8);
+    for (let i = 0; i <= 8; i++) {
+      const s1 = i / 8, s0 = 0.5 + (s1 - 0.5) * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(pc.px(1), pc.py(s0));
+      ctx.lineTo(pc.px(0), pc.py(s1));
+      ctx.stroke();
+    }
+  });
 }
