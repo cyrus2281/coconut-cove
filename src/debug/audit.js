@@ -5,10 +5,10 @@
 // profile, walkability from spawn to summit) and every placement promise
 // (cairn on the summit, fire beside it, hammock sited, the fig's rope swing
 // rideable and clear of her trunk, wreck on sand, crabs and palms on beaches,
-// hermits dry on the drift line, forest off the path, the coconut crab in
-// real shade with nuts to hand, the parrots up in a tight stand of crowns,
-// the gecko on a dry boulder, the frogs keeping to their pond). Zero fails
-// = a healthy island.
+// the screw pines on the strand, hermits dry on the drift line, forest off
+// the path, the coconut crab in real shade with nuts to hand, the parrots up
+// in a tight stand of crowns, the gecko on a dry boulder, the frogs keeping
+// to their pond). Zero fails = a healthy island.
 
 import * as THREE from 'three';
 import {
@@ -223,6 +223,20 @@ export function makeAudit(deps) {
       const az = Math.atan2(t.base.z, t.base.x);
       const d = shoreRadius(az) - Math.hypot(t.base.x, t.base.z);
       if (!isSandyShore(az) || d < 1 || d > 65) { fails.push('palm off its beach'); break; }
+    }
+    // the screw pines keep to the strand: sandy bearings, well back from the
+    // water, on sand thinning into scrub, never in the swash or on rock
+    const pand = world.pandanus ? world.pandanus.trees : [];
+    notes.pandanus = pand.length;
+    if (!pand.length) fails.push('no pandanus on the strand');
+    for (const t of pand) {
+      const az = Math.atan2(t.base.z, t.base.x);
+      const d = shoreRadius(az) - Math.hypot(t.base.x, t.base.z);
+      const bio = biomeAt(t.base.x, t.base.z);
+      if (!isSandyShore(az) || d < 12 || d > 60 || bio.w.sand < 0.2 || bio.h < 2.5 || bio.w.rock > 0.3) {
+        fails.push('pandanus off the strand');
+        break;
+      }
     }
     for (const c of world.crabs.crabs) {
       if (biomeAt(c.pos.x, c.pos.y).w.sand < 0.25) { fails.push('crab off the sand'); break; }

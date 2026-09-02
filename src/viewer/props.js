@@ -19,6 +19,7 @@ import {
 } from '../world/island.js';
 import { uwPatch } from '../world/underwater.js';
 import { MeshData, buildPalm, buildFrond, palmMaterials } from '../world/palms.js';
+import { buildPandanusTree, pandanusMaterials } from '../world/pandanus.js';
 import { buildFig } from '../world/fig.js';
 import { swingMotion } from '../world/swing.js';
 import { buildForestPlant } from '../world/forest.js';
@@ -282,6 +283,28 @@ export const PROPS = [
       };
     },
   },
+
+  // ------------------------------------------------------------------ strand
+  windEntry('pandanus', 'pandanus', 'strand', (rand) => {
+    // a screw pine on flat sand, its roots settled onto the studio floor;
+    // reroll alternates the sexes so the fruit turns up every other tree
+    const bark = new MeshData(), leaf = new MeshData(), fruit = new MeshData();
+    const leanA = rand() * Math.PI * 2;
+    buildPandanusTree(bark, leaf, fruit, {
+      x: 0, z: 0, ground: FLAT,
+      height: 3.4 + rand() * 2.2,
+      leanDir: new THREE.Vector2(Math.cos(leanA), Math.sin(leanA)),
+      leanAmount: 0.15 + rand() * 0.7,
+      female: rand() < 0.5,
+      seed: (rand() * 0xffffffff) >>> 0,
+    });
+    const { barkMat, leafMat, fruitMat } = pandanusMaterials();
+    const group = new THREE.Group();
+    for (const [data, mat] of [[bark, barkMat], [leaf, leafMat], [fruit, fruitMat]]) {
+      if (data.pos.length) group.add(meshOf(data, mat));
+    }
+    return group;
+  }),
 
   // ------------------------------------------------------------------ canopy
   {

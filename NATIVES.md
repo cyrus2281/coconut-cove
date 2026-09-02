@@ -73,8 +73,6 @@ adding more.
 
 ## Strand flora (sells the setting as much as any animal)
 
-- **Pandanus (screw pine)** — the signature Pacific beach tree: prop roots,
-  spiral tufts, dangling key-fruit.
 - **Beach hibiscus** (*Hibiscus tiliaceus*) — leaning over the sand, yellow
   flowers that fall and drift on the water.
 - **Casuarina (she-oak)** — the wispy needle-leaved tree of Pacific
@@ -87,6 +85,6 @@ fish, silversides, blacktip reef shark, whale shark, bluespotted ribbontail
 ray, green turtle, moon jellies, reef octopus, spiny lobster, sea cucumbers,
 giant clams, ghost/hermit/coconut crabs, the three frogs, dusk bats, cave
 crickets, butterflies, fireflies, bottlenose dolphins and flying fish — plus
-a coconut-palm, fig, tropical-almond, banana, tree-fern and taro flora. The
-deliberate non-natives (olm, glowworms, yellow tang, kapok) are listed as
-kept exceptions in `CLAUDE.md`.
+a coconut-palm, pandanus, fig, tropical-almond, banana, tree-fern and taro
+flora. The deliberate non-natives (olm, glowworms, yellow tang, kapok) are
+listed as kept exceptions in `CLAUDE.md`.
