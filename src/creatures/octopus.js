@@ -985,7 +985,10 @@ function inkTexture() {
   return t;
 }
 
-export function buildInkCloud() {
+// `size` scales the puffs (their billboard size is set in view space, so
+// a scaled group alone would only pull the centres in): 1 is the octopus's
+// cloud, the bigfin squid puffs about half of it
+export function buildInkCloud(size = 1) {
   const texture = inkTexture();
   const PUFFS = 7;
   const pos = new Float32Array(PUFFS * 4 * 3);
@@ -1016,12 +1019,13 @@ export function buildInkCloud() {
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { uProg: { value: 1 }, uTint: { value: new THREE.Color(0x0b0d16) } },
+      { uProg: { value: 1 }, uTint: { value: new THREE.Color(0x0b0d16) }, uSize: { value: size } },
     ]),
     vertexShader: `
       attribute vec3 aCtr;
       attribute vec4 aRnd;
       uniform float uProg;
+      uniform float uSize;
       varying vec2 vUv;
       varying float vA;
       varying float vPg;
@@ -1029,9 +1033,9 @@ export function buildInkCloud() {
       void main() {
         float pg = clamp((uProg - aRnd.w * 0.22) / (1.0 - aRnd.w * 0.22), 0.0, 1.0);
         float grow = pow(pg, 0.55);
-        vec3 c3 = aCtr * (0.25 + 1.6 * grow);
-        c3.y += pg * pg * 0.5;
-        float size = (0.1 + 0.62 * grow) * aRnd.z;
+        vec3 c3 = aCtr * (0.25 + 1.6 * grow) * uSize;
+        c3.y += pg * pg * 0.5 * uSize;
+        float size = (0.1 + 0.62 * grow) * aRnd.z * uSize;
         float ang = aRnd.x + aRnd.y * pg * 2.2;
         vec2 rc = vec2(
           position.x * cos(ang) - position.y * sin(ang),
