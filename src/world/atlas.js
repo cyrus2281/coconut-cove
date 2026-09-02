@@ -45,6 +45,9 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   const deep = live.deepReef
     ? { x: live.deepReef.x, z: live.deepReef.z, r: live.deepReef.r }
     : null;
+  const stones = live.stones
+    ? { x: live.stones.x, z: live.stones.z, r: live.stones.r }
+    : null;
 
   // the chart frames the island and everything it owns, with a hand's width
   // of open sea round the outside
@@ -54,6 +57,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   // the deep garden pulls the sheet out to the drop-off: a survey that
   // leaves its grandest find off the paper is not a survey
   if (deep) ext = Math.max(ext, Math.hypot(deep.x, deep.z) + deep.r + 8);
+  if (stones) ext = Math.max(ext, Math.hypot(stones.x, stones.z) + stones.r + 8);
   ext = Math.min(ext * 1.02, hmapHalf());
 
   // ---- height + biome samplers, off the baked maps when we have them ----
@@ -145,6 +149,8 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   }
   reefs.forEach((c, i) => add('reef', c, i === 0 ? 'coral' : '', { r: c.r }));
   if (deep) add('deepgarden', deep, 'the deep garden', { r: deep.r });
+  // the drowned stones: a survey marks a ruin, however quietly
+  if (stones) add('stones', stones, 'old stones', { r: stones.r });
   // fauna, but only the ones whose home the seed actually fixes: the pod
   // works whatever bearing the sun is on, the terns and the nesting turtle
   // pick their beach on the night, so none of them belong on a chart.
@@ -166,7 +172,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
     seed: seed >>> 0,
     ext, step, G,
     gh, gs, gsand, grock, gwood, hMax,
-    coast, cay: { ...cay, r: CAY_R }, deep,
+    coast, cay: { ...cay, r: CAY_R }, deep, stones,
     ponds, trails: ti.paths, marks,
     range, summit: s,
   };
@@ -435,6 +441,23 @@ const GLYPH = {
     ctx.lineTo(-s * 0.68, s * 0.38);
     ctx.moveTo(s * 0.5, s * 0.75);
     ctx.lineTo(s * 0.7, s * 0.42);
+    ctx.stroke();
+  },
+  stones(ctx, s) {
+    // three standing stones, one of them leaning, and one lying at their
+    // feet: the way a chart marks a ruin
+    for (const [u, h, lean] of [[-0.5, 0.8, -0.05], [0.02, 1.05, 0.02], [0.52, 0.7, 0.16]]) {
+      ctx.beginPath();
+      ctx.moveTo(u * s - s * 0.15, s * 0.7);
+      ctx.lineTo(u * s - s * 0.12 + lean * s, s * 0.7 - h * s * 0.85);
+      ctx.quadraticCurveTo(u * s + lean * s * 1.2, s * 0.7 - h * s * 1.2,
+        u * s + s * 0.12 + lean * s, s * 0.7 - h * s * 0.85);
+      ctx.lineTo(u * s + s * 0.15, s * 0.7);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.85, s * 0.92);
+    ctx.lineTo(-s * 0.05, s * 1.0);
     ctx.stroke();
   },
   parrots(ctx, s) {
@@ -846,6 +869,22 @@ export function drawAtlas(canvas, opts = {}) {
     strokeThrough(ctx, dp, true);
     ctx.restore();
   }
+  // the drowned stones: a smaller dashed ring, unwashed and a shade fainter,
+  // the mark of something a survey noted and did not dwell on
+  if (chart.stones) {
+    const sp = [];
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2;
+      const r = chart.stones.r * (1 + 0.1 * Math.sin(2 * a + 1.3) + 0.06 * Math.sin(5 * a + 0.4));
+      sp.push(pen(...project(chart.stones.x + Math.cos(a) * r, chart.stones.z + Math.sin(a) * r), size * 0.001));
+    }
+    ctx.save();
+    ctx.setLineDash([size * 0.003, size * 0.0048]);
+    ctx.strokeStyle = ink(0.42);
+    ctx.lineWidth = size * 0.0011;
+    strokeThrough(ctx, sp, true);
+    ctx.restore();
+  }
 
   // ---- 5. the footpath ---------------------------------------------------
   ctx.save();
@@ -908,13 +947,13 @@ export function drawAtlas(canvas, opts = {}) {
   const hits = (b) => taken.some((t) => !(b[2] < t[0] || b[0] > t[2] || b[3] < t[1] || b[1] > t[3]));
   const SCALED = {
     summit: 1.5, peak: 1.15, reef: 0.72, deepgarden: 1.05, cay: 1.0, pond: 0,
-    trailhead: 0.6, cave: 1.25, aven: 0.85,
+    trailhead: 0.6, cave: 1.25, aven: 0.85, stones: 0.95,
   };
   // who gets to keep their true spot when two glyphs want the same paper
   const PRIORITY = [
     'summit', 'peak', 'cay', 'pond', 'cave', 'aven', 'camp', 'fig', 'cairn',
     'wreck', 'lookout', 'trailhead', 'parrots', 'bats', 'crab', 'gecko',
-    'deepgarden', 'reef',
+    'stones', 'deepgarden', 'reef',
   ];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

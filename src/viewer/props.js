@@ -38,6 +38,7 @@ import {
   FAN_TINTS, SPONGE_TINTS, STAR_TINTS, ANEM_TINTS,
   KELP_TINTS, LETTUCE_TINTS, WHIP_TINTS,
 } from '../world/reef.js';
+import { figureMesh } from '../world/sculptures.js';
 import {
   spiralShellGeometry, scallopGeometry, clamGeometry, starfishGeometry,
   shellMaterial, starfishMaterial, SHELL_TINTS, pebbleAssets,
@@ -754,6 +755,43 @@ export const PROPS = [
           mantle.scale.setScalar(Math.max(state.open * 1.6, 0.05));
           mantle.scale.z = 0.55 * Math.max(state.open * 1.6, 0.05);
           mantle.visible = state.open > 0.1;
+        },
+      };
+    },
+  },
+  {
+    // one of the drowned stones, carved by the island's own recipe with the
+    // bench's numbers; the poses are the three ways they are found out there
+    id: 'sculpture', label: 'drowned stone figure', section: 'seafloor', env: 'water',
+    build(rand) {
+      const H = 2.2 + rand() * 0.6;
+      const mesh = figureMesh(rand, { height: H });
+      const root = new THREE.Group();
+      // the face is the stone's +Z; the bench's opening camera sits off +X,
+      // so turn it to meet the eye (the pose pitch stays the stone's own)
+      root.rotation.y = Math.PI / 2;
+      root.add(mesh);
+      const state = { anim: 'standing' };
+      // pitch of the stone, the height of its feet and how far it slides
+      // toward the bench centre, per pose (the toppled one lies on its back,
+      // face up, sunk to the shoulders of its own thickness)
+      const POSE = {
+        standing: [0, -0.08, 0], leaning: [-0.3, -0.14, 0], toppled: [-1.52, 0.075 * H, H * 0.5],
+      };
+      return {
+        object: root,
+        anims: [
+          { id: 'standing', label: 'standing' },
+          { id: 'leaning', label: 'leaning' },
+          { id: 'toppled', label: 'toppled' },
+        ],
+        state,
+        tick(t, dt) {
+          const [rx, y, z] = POSE[state.anim] ?? POSE.standing;
+          const e = Math.min(dt * 3, 1);
+          mesh.rotation.x += (rx - mesh.rotation.x) * e;
+          mesh.position.y += (y - mesh.position.y) * e;
+          mesh.position.z += (z - mesh.position.z) * e;
         },
       };
     },

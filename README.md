@@ -320,6 +320,18 @@ Everything is generated at startup from seeded noise — geometry, textures
   clownfish, a drift of moon jellies hanging over the canopy, and two giant
   clams bigger than any inshore. It sits inside the swim fence, on the
   whale shark's own cruising lane, and it is marked on the chart.
+- **The drowned stones** — down the same drop-off, off on a bearing of
+  their own, a small group of weathered carved figures stands on the deep
+  sand where somebody set them long ago: five to nine of them in a loose
+  ring or a procession, faces turned up to the light, some leaning, one or
+  two toppled and half-buried, one perhaps missing the head that lies a
+  stride away. The carving is invented and near-abstract (two arm ridges
+  cupping a spiral, a brow shelf over hollow eyes, a slot of a mouth) and
+  aged the way the reef ages everything: pink crust in patches, algae film
+  in the hollows, sand drifted against the bases, the odd sponge or anemone
+  riding a shoulder. They loom out of the sea fog as silhouettes first.
+  Nothing announces them beyond a faint dashed ring on the chart and the
+  odd line in a bottle; `__beach.sculptures()` takes you there.
 - **Life below** — sergeant majors, blue tangs, yellow tangs, butterflyfish
   pairs, an emperor angelfish, parrotfish, clownfish that tuck into their
   anemones when you get close, a shimmering fusilier bait ball that parts
@@ -401,7 +413,8 @@ Everything is generated at startup from seeded noise — geometry, textures
   the real trail polyline as a dotted ink path; the fig, the two camps, the
   cairn, the wreck's ribs, the reef (its glyph sized to the garden it
   marks), the deep garden past the drop-off (a dashed shoal ring around
-  swaying kelp fronds), the ponds, the cay, the clifftop lookout and the
+  swaying kelp fronds), the drowned stones near it (a fainter dashed ring
+  round three standing stones), the ponds, the cay, the clifftop lookout and the
   trailhead each get a tiny ink glyph on their true world
   position, and anything that would be drawn on top of something else steps
   aside and keeps a hairline back to where it really is. Animals appear only
@@ -479,8 +492,9 @@ where they live rather than by when they were written:
   palms, the walker's cairn and the wrecked hull dug out of its dune.
 - **Coral garden** — **corals**: brain, staghorn in both morphs, table coral,
   sea fan, barrel sponge, lettuce coral, sea whips. **Sea floor**: anemone,
-  urchin, sea star, seagrass, strap kelp, reef boulder, and a giant clam
-  that slams shut on cue.
+  urchin, sea star, seagrass, strap kelp, reef boulder, a giant clam that
+  slams shut on cue, and one of the drowned stone figures (standing,
+  leaning, toppled).
 - **Landscape** — **the cave**: dripstone and flowstone lifted out of a real
   chamber (at the arch, or deep in — the two ends of the cave's own dark), a
   glowworm colony on its silk (lit up / doused) and the still pool with a drip
@@ -601,6 +615,7 @@ __beach.postcard()              // compose the view into a postcard and download
 __beach.postcard({save:false})  // ...leave it on window.__card instead, no file
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
+__beach.sculptures()            // hang off the drowned stones, looking down the slope at them
 __beach.flyingfish()            // put a school of flying fish up right now
 __beach.flyingfish('boat')      // ...off the sloop's bow instead
 __beach.atlas()                 // unfold the island map (atlas(false) folds it away);

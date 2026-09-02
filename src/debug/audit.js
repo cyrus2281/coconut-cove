@@ -348,6 +348,26 @@ export function makeAudit(deps) {
         if (d > SWIM_MAX) fails.push('deep garden beyond the swim fence');
       }
     }
+    // the drowned stones: on the deep floor, reachable, and their own find
+    {
+      const sc = world.sculptures;
+      const st = sc && sc.site;
+      if (!st) fails.push('no drowned stones');
+      else {
+        const d = Math.hypot(st.x, st.z) - shoreRadius(Math.atan2(st.z, st.x));
+        notes.stones = { offshoreM: Math.round(d), depth: +(-st.h).toFixed(1), n: st.n, layout: st.ring ? 'ring' : 'line' };
+        if (st.h > -8.5 || st.h < -13.5) fails.push('drowned stones off the deep floor');
+        // every figure inside the fence, with the soft current's 9m to spare
+        if (d + st.r > SWIM_MAX - 9) fails.push('drowned stones beyond the swim fence');
+        const dg = world.reef.deep;
+        if (dg && Math.hypot(st.x - dg.x, st.z - dg.z) < dg.r + st.r) fails.push('drowned stones inside the deep garden');
+        if (sc.figures.length < st.n) fails.push('drowned stones missing figures');
+        for (const f of sc.figures) {
+          if (![f.x, f.y, f.z].every(Number.isFinite)) { fails.push('drowned stone NaN'); break; }
+          if (f.y > -6) { fails.push('drowned stone in the shallows'); break; }
+        }
+      }
+    }
     if (shoreRange().max + SWIM_MAX > 760) fails.push('boat lap too tight');
 
     return { seed: deps.getSeed(), pass: fails.length === 0, fails, notes };

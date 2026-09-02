@@ -58,6 +58,7 @@ import { buildLobsters } from './world/lobster.js';
 import { buildSeaCucumbers } from './world/seacucumber.js';
 import { buildSeaCrabs } from './world/seacrabs.js';
 import { buildUnderwater } from './world/underwater.js';
+import { buildSculptures } from './world/sculptures.js';
 import { Player, SWIM_MAX } from './player.js';
 import { makeAudit } from './debug/audit.js';
 import { buildTouchUI } from './touchui.js';
@@ -216,6 +217,10 @@ function worldPhases(w) {
       scene.add(w.reef.group);
       w.sealife = buildSealife(player, w.reef);
       scene.add(w.sealife.group);
+      // the drowned stones on the deep floor, sited clear of the deep garden;
+      // the sand drifted against their feet wears the terrain's own material
+      w.sculptures = buildSculptures(w.reef, w.terrain.children[0].material);
+      scene.add(w.sculptures.group);
       // the octopuses den off the reef's cluster data, each on its own seed
       // stream: two to four of them, marching down the garden size order
       // behind the moray's (the biggest garden stays the eel's). The first
@@ -320,6 +325,7 @@ function freezeStatic(w) {
     }
   }
   freeze(w.ocean.group);
+  freeze(w.sculptures.group); // the drowned stones never move
   // the reef's instanced gardens are write-once; the clam groups beside
   // them keep their lids animating, so only the instanced meshes freeze
   for (const o of w.reef.group.children) {
@@ -441,7 +447,7 @@ function disposeWorld() {
     world.coconutCrab.group, world.parrots.group, world.gecko.group,
     world.frogs.group, world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
-    world.reef.group, world.sealife.group, world.octopus.group,
+    world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.cucumbers.group, world.seacrabs.group,
     world.dolphins.group, world.whaleshark.group,
   ]) {
@@ -655,6 +661,7 @@ function surveyThisIsland() {
       fires: world.campfire.fires.map((f) => ({ where: f.where, x: f.pos.x, z: f.pos.z })),
       reefs: world.reef.clusters,
       deepReef: world.reef.deep,
+      stones: world.sculptures.site,
       cave: world.cave.info,
       crabDen: world.coconutCrab.den,
       geckoRock: world.gecko.rock,
@@ -937,6 +944,7 @@ function stepFrame(dt, render = true, real = dt) {
   sky.update(dt, t);
   underwater.update(t, dt); // after sky: it overrides the fog when submerged
   world.reef.update(t, dt, player);
+  world.sculptures.update(t, dt, player); // its own submerged cull, like the reef's
   world.sealife.update(t, dt);
   world.octopus.update(t, dt);
   world.lobsters.update(t, dt);
@@ -1434,6 +1442,29 @@ window.__beach = {
     player.pitch = -0.15;
     return { garden: [+dg.x.toFixed(1), +dg.z.toFixed(1)], r: +dg.r.toFixed(1), depth: +(-dg.h).toFixed(1) };
   },
+  // hang in the water on the shoreward side of the drowned stones, looking
+  // down the slope at them: the way a diver first meets them, silhouettes in
+  // the fog. Inside the swim fence, so the teleport sticks. .site() and
+  // .figures() read the placement without moving you.
+  sculptures: Object.assign((above = 2.4, back = 4.5) => {
+    const st = world.sculptures.site;
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const az = Math.atan2(st.z, st.x);
+    const x = st.x - Math.cos(az) * (st.r + back), z = st.z - Math.sin(az) * (st.r + back);
+    player.pos.set(x, islandHeight(x, z) + above, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - st.x, z - st.z);
+    player.pitch = -0.18;
+    return {
+      site: [+st.x.toFixed(1), +st.z.toFixed(1)], r: +st.r.toFixed(1),
+      depth: +(-st.h).toFixed(1), n: st.n, layout: st.ring ? 'ring' : 'line',
+    };
+  }, {
+    site: () => world.sculptures.site,
+    figures: () => world.sculptures.figures,
+  }),
   // hang in the water off the nth lobster's crevice, looking into it. The
   // default floats you ~3.4 m out: inside the 6 m its antennae start
   // tracking you at, outside the 2.5 m that sends it backing in. By day it
