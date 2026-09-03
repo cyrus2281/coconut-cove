@@ -386,12 +386,18 @@ function sharedParts() {
       secZ[k] = w * Math.sign(s) * Math.pow(Math.abs(s), e);
     }
   }
-  // u runs snout to tail, v wraps the girth from the belly seam
-  const uv = new Float32Array(V * 2);
+  // u runs snout to tail, v wraps the girth from the belly seam. Two extra
+  // vertices close the tube: a snout cap (the tip is yellow all round, so any
+  // v will do) and a tail cap, each fanned to its end ring, so neither end is
+  // a hole you can see into.
+  const CAP_S = V, CAP_T = V + 1;
+  const uv = new Float32Array((V + 2) * 2);
   for (let i = 0; i <= NS; i++) {
     for (let j = 0; j < RW; j++) { const k = (i * RW + j) * 2; uv[k] = TS[i]; uv[k + 1] = j / NR; }
   }
-  const index = new Uint16Array(NS * NR * 6);
+  uv[CAP_S * 2] = 0; uv[CAP_S * 2 + 1] = 0.25;
+  uv[CAP_T * 2] = 1; uv[CAP_T * 2 + 1] = 0.25;
+  const index = new Uint16Array(NS * NR * 6 + NR * 6);
   let ii = 0;
   for (let i = 0; i < NS; i++) {
     for (let j = 0; j < NR; j++) {
@@ -399,6 +405,12 @@ function sharedParts() {
       index[ii++] = a; index[ii++] = c; index[ii++] = b;
       index[ii++] = a; index[ii++] = d; index[ii++] = c;
     }
+  }
+  // the fans wind like a quad whose far ring has collapsed to the cap point
+  for (let j = 0; j < NR; j++) {
+    index[ii++] = CAP_S; index[ii++] = j + 1; index[ii++] = j;
+    const a = NS * RW + j, d = NS * RW + j + 1;
+    index[ii++] = a; index[ii++] = d; index[ii++] = CAP_T;
   }
   // rest pose (straight, nose +x, snout at the origin): its smooth normals
   // decomposed into each rib's frame, so a bent spine can rebuild them
@@ -412,7 +424,8 @@ function sharedParts() {
   writeBody(restPos, null, restP, restF, restU, restS, secY, secZ, null);
   const probe = new THREE.BufferGeometry();
   probe.setAttribute('position', new THREE.BufferAttribute(restPos, 3));
-  probe.setIndex(new THREE.BufferAttribute(index.slice(), 1));
+  // the ring normals are what the frames rebuild; the caps are set by hand
+  probe.setIndex(new THREE.BufferAttribute(index.slice(0, NS * NR * 6), 1));
   probe.computeVertexNormals();
   const nSmooth = probe.attributes.normal.array;
   const nLoc = new Float32Array(V * 3);
@@ -425,7 +438,7 @@ function sharedParts() {
       nLoc[o + 2] = x * S.x + y * S.y + z * S.z;
     }
   }
-  _shared = { V, secY, secZ, uv, index, nLoc };
+  _shared = { V, secY, secZ, uv, index, nLoc, CAP_S, CAP_T };
   return _shared;
 }
 
@@ -440,13 +453,13 @@ function sharedParts() {
 //   lift   how far the head and neck are raised off the path, metres
 //   tongue 0..1, how far the tongue is out
 export function buildKrait(size = 1) {
-  const { V, secY, secZ, uv, index, nLoc } = sharedParts();
+  const { V, secY, secZ, uv, index, nLoc, CAP_S, CAP_T } = sharedParts();
   const mats = kraitMaterials();
   const L = KRAIT_LEN * size;
   const group = new THREE.Group();
   group.name = 'krait';
 
-  const posArr = new Float32Array(V * 3), nrmArr = new Float32Array(V * 3);
+  const posArr = new Float32Array((V + 2) * 3), nrmArr = new Float32Array((V + 2) * 3);
   const bodyGeo = new THREE.BufferGeometry();
   bodyGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
   bodyGeo.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
@@ -526,6 +539,18 @@ export function buildKrait(size = 1) {
     }
     buildFrames(P, F, U, S);
     writeBody(posArr, nrmArr, P, F, U, S, sY, sZ, nLoc);
+    // the caps: the snout's a few millimetres ahead of its ring so the nose
+    // is blunt and rounded rather than flat, the tail's a hair past the tip
+    {
+      const o = CAP_S * 3, f = F[0];
+      const push = halfH(0) * L * 1.1;
+      posArr[o] = P[0].x - f.x * push; posArr[o + 1] = P[0].y - f.y * push; posArr[o + 2] = P[0].z - f.z * push;
+      nrmArr[o] = -f.x; nrmArr[o + 1] = -f.y; nrmArr[o + 2] = -f.z;
+      const q = CAP_T * 3, g = F[NS];
+      const nudge = halfH(1) * L * 0.6;
+      posArr[q] = P[NS].x + g.x * nudge; posArr[q + 1] = P[NS].y + g.y * nudge; posArr[q + 2] = P[NS].z + g.z * nudge;
+      nrmArr[q] = g.x; nrmArr[q + 1] = g.y; nrmArr[q + 2] = g.z;
+    }
     bodyGeo.attributes.position.needsUpdate = true;
     bodyGeo.attributes.normal.needsUpdate = true;
 
