@@ -668,33 +668,33 @@ function emitArm(acc, shutMode, inv) {
     const len = 0.150 + j * 0.0012;
     emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.045, bend: 0.03,
       camber: 0.12, stops: SEC_ST, pale: 0.35, seg: 6 },
-    shutMode ? shut(inv, 0.010 + 0.0040 * j, 0.038 + 0.0005 * j, len,
-      -1 - 0.04 * j, -14 + 0.2 * j, -66 + 0.3 * j, 0.007 - 0.0002 * j)
+    shutMode ? shut(inv, 0.024 + 0.0040 * j, 0.032 + 0.0006 * j, len,
+      -1 - 0.04 * j, -20 + 0.25 * j, -66 + 0.3 * j, 0.007 - 0.0002 * j)
       : spread(0.200 - j * 0.0125, -0.0015, 0.016, 84 + j * 0.45, -3 - 0.2 * j));
   }
   for (let j = 0; j < 3; j++) {               // tertials
     const len = 0.165 - 0.008 * j;
     emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.05, bend: 0.04,
       camber: 0.12, stops: TER_ST, pale: 0.3, seg: 7 },
-    shutMode ? shut(inv, 0.075 - 0.012 * j, 0.049 - 0.002 * j, len, -1.5, -11 - j, -50 - 3 * j, 0.009)
+    shutMode ? shut(inv, 0.090 - 0.012 * j, 0.046 - 0.002 * j, len, -1.5, -16 - j, -50 - 3 * j, 0.009)
       : spread(0.045 - 0.017 * j, 0.001, 0.012, 92 + 4 * j, -4));
   }
   for (let j = 0; j < 14; j++) {              // greater coverts
     emitFeather(acc, { len: 0.080, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
       camber: 0.14, stops: COV_ST, pale: 0.3, seg: 5 },
-    shutMode ? shut(inv, 0.026 + 0.0040 * j, 0.047 + 0.0004 * j, 0.080, -1, -16, -58, 0.010)
+    shutMode ? shut(inv, 0.040 + 0.0040 * j, 0.042 + 0.0004 * j, 0.080, -1, -22, -58, 0.010)
       : spread(0.203 - j * 0.0135, 0.0065, 0.004, 82 + j * 0.35, -5));
   }
   for (let j = 0; j < 12; j++) {              // median coverts
     emitFeather(acc, { len: 0.056, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
       camber: 0.14, stops: COV_ST, pale: 0.3, seg: 5 },
-    shutMode ? shut(inv, 0.040 + 0.0038 * j, 0.053 + 0.0003 * j, 0.056, -1, -19, -48, 0.011)
+    shutMode ? shut(inv, 0.054 + 0.0038 * j, 0.050 + 0.0003 * j, 0.056, -1, -25, -48, 0.011)
       : spread(0.185 - j * 0.0145, 0.0105, -0.008, 79 + j * 0.4, -6));
   }
   for (let j = 0; j < 10; j++) {              // lesser coverts along the leading edge
     emitFeather(acc, { len: 0.038, wl: W_COV_L, wt: W_COV_T, droop: -0.04, bend: 0.02,
       camber: 0.14, stops: LESS_ST, pale: 0.3, seg: 4 },
-    shutMode ? shut(inv, 0.052 + 0.0038 * j, 0.058, 0.038, -1, -24, -40, 0.012)
+    shutMode ? shut(inv, 0.066 + 0.0038 * j, 0.056, 0.038, -1, -30, -40, 0.012)
       : spread(0.170 - j * 0.016, 0.0135, -0.019, 72 + j * 0.4, -7));
   }
   return acc;
@@ -707,22 +707,22 @@ function emitHand(acc, shutMode, inv) {
     emitFeather(acc, { len: P_LEN[i], wl: W_PRIM_L, wt: W_PRIM_T,
       droop: 0.040 + 0.012 * i, bend: 0.03, camber: 0.085,
       stops: PRIM_ST, pale: 0.35, seg: 10 },
-    shutMode ? shut(inv, 0.000 - 0.0030 * i, 0.036 - 0.0012 * i, P_LEN[i],
-      -(0.6 + 0.22 * i), -11 - 0.5 * i, -76 - 0.4 * i, 0.008 + 0.0005 * i)
+    shutMode ? shut(inv, 0.012 - 0.0030 * i, 0.030 - 0.0010 * i, P_LEN[i],
+      -(0.6 + 0.22 * i), -7 - 0.35 * i, -76 - 0.4 * i, 0.008 + 0.0005 * i)
       : spread(P_X[i], 0.0012 + 0.0013 * i, 0.010 - 0.0040 * (i / 9), P_SW[i], -(3 + 0.9 * i)));
   }
   for (let j = 0; j < 9; j++) {               // primary coverts
     const len = 0.072 + 0.0020 * j;
     emitFeather(acc, { len, wl: W_COV_L, wt: W_COV_T, droop: 0.02, bend: 0.02,
       camber: 0.13, stops: PC_ST, pale: 0.3, seg: 5 },
-    shutMode ? shut(inv, 0.000 - 0.0040 * j, 0.038 - 0.0008 * j, len, -1, -13, -64, 0.009)
+    shutMode ? shut(inv, 0.014 - 0.0040 * j, 0.034 - 0.0008 * j, len, -1, -16, -64, 0.009)
       : spread(-0.004 + j * 0.0148, 0.0058 + 0.0006 * j, 0.003, 76 - 3.2 * j, -5));
   }
   for (let j = 0; j < 3; j++) {               // alula
     const len = 0.048 - 0.005 * j;
     emitFeather(acc, { len, wl: W_COV_L, wt: W_COV_T, droop: 0.02, bend: 0.03,
       camber: 0.12, stops: PC_ST, pale: 0.3, seg: 5 },
-    shutMode ? shut(inv, 0.016 + 0.004 * j, 0.036, len, -1, -15, -66, 0.007)
+    shutMode ? shut(inv, 0.030 + 0.004 * j, 0.034, len, -1, -18, -66, 0.007)
       : spread(0.006 + j * 0.006, 0.0055, -0.014 + j * 0.002, 55 + j * 4, -8));
   }
   return acc;
@@ -735,7 +735,7 @@ function emitTail(acc, fan) {
   for (let k = 0; k < 12; k++) {
     const side = k < 6 ? 1 : -1, j = k < 6 ? k : 11 - k;   // j0 = central pair
     const phi = (2.0 + j * 5.0) * D * side * fan;
-    const len = 0.090 - 0.0015 * j;
+    const len = 0.082 - 0.0015 * j;
     _e.set((-1.5 - 1.6 * j) * D * side * (0.35 + 0.65 * fan), phi - Math.PI, 0, 'YXZ');
     _q.setFromEuler(_e);
     _p.set(0.004, 0.004 - 0.0008 * j, side * 0.004 * fan);
@@ -771,7 +771,7 @@ const LEG = {
   tibia: 0.090, tarsus: 0.082,
   stand: { hip: -0.42, ankle: 0.55 },   // the tibia angled back, the tarsus near upright
   trail: { hip: -1.55, ankle: 0.15 },   // streamed aft under the tail in flight
-  tuck: { hip: 1.10, ankle: -2.75 },    // the rest pose's drawn-up leg, folded under the belly
+  tuck: { hip: 0.75, ankle: -2.85 },    // the rest pose's drawn-up leg, folded under the belly
 };
 // how far the feet fall below the hip for a given pair of joint angles
 function footDrop(hipA, ankA) {
@@ -781,7 +781,7 @@ function footDrop(hipA, ankA) {
 const STAND_Y = -LEG.hip.y + footDrop(LEG.stand.hip, LEG.stand.ankle);
 // the horizontal reach of the bill tip at the bottom of a strike, ahead of
 // the body's origin - what the brain stands off a fish by
-const STRIKE_REACH = 0.27;
+const STRIKE_REACH = 0.31;
 
 // positions + normals + index of several small geometries into one
 function weld(list) {
@@ -1060,7 +1060,7 @@ function setBone(gr, flap, sweep, twist, ms) {
 const NK_SUNK = [-35, 45, 45, -5, -55], NK_SUNK_H = -8;
 const NK_FWD = [-10, -5, -10, -15, -12], NK_FWD_H = 0;
 const NK_UP = [0, 20, 5, -15, -25], NK_UP_H = -8;
-const NK_DOWN = [-35, -15, -15, -10, -5], NK_DOWN_H = -25;
+const NK_DOWN = [-45, -20, -15, -10, -5], NK_DOWN_H = -38;
 
 const ANIMS = [
   { id: 'stalk', label: 'stalk' },
@@ -1072,9 +1072,9 @@ const ANIMS = [
 ];
 const ANIM_IDS = new Set(ANIMS.map((a) => a.id));
 const STRIKE_S = 0.85;   // seconds, windup to recoil
-// a standing heron carries its body tail-up, breast-down, well off level; the
-// head stays level over it, which is the neck's job
-const BODY_TILT = 0.38;
+// a standing heron carries its body well off level, shoulders up and tail
+// down toward the sand; the head stays level over it, which is the neck's job
+const BODY_TILT = 0.35;
 
 // One heron on the shared kit: groups, bones and the animation state. The
 // model noses along +x, so a rotation puts it nose-first down +z, which is
@@ -1256,8 +1256,8 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
     wF = lerp(wF, FOLD_WR.flap, fold);
     wS = lerp(wS, FOLD_WR.sweep, fold);
     wT = lerp(wT, FOLD_WR.twist, fold);
-    pitch = lerp(pitch, -BODY_TILT, fold);
-    tailP = lerp(tailP, 0.16, fold);
+    pitch = lerp(pitch, BODY_TILT, fold);
+    tailP = lerp(tailP, 0.40, fold);
     bob = lerp(bob, 0, fold);
 
     for (const w of wings) {
@@ -1312,7 +1312,7 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
       sum += rots[i];
     }
     // the head bone's bind axis runs up the neck; level it, then pitch it
-    head.rotation.z = (-(NECK_DEG + sum) + hp) * D + st.lean + BODY_TILT * fold;
+    head.rotation.z = (-(NECK_DEG + sum) + hp) * D + st.lean - BODY_TILT * fold;
     // a glance turns the upper neck as well as the head
     necks[N_BONES - 1].rotation.y = 0.35 * st.look;
     head.rotation.y = 0.65 * st.look;
@@ -1323,8 +1323,8 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
   // parameters chase them, fast in the lunge and slower either side of it.
   function strikeTargets(k, T) {
     if (k < 0.28) { T.ext = 0.12; T.aim = -0.35; T.lean = -0.06; T.crouch = 0.25; T.rate = 6; }
-    else if (k < 0.46) { T.ext = 1.0; T.aim = -1.0; T.lean = 0.15; T.crouch = 0.8; T.rate = 30; }
-    else if (k < 0.62) { T.ext = 1.0; T.aim = -1.0; T.lean = 0.15; T.crouch = 0.8; T.rate = 10; }
+    else if (k < 0.46) { T.ext = 1.0; T.aim = -1.0; T.lean = 0.58; T.crouch = 0.8; T.rate = 30; }
+    else if (k < 0.62) { T.ext = 1.0; T.aim = -1.0; T.lean = 0.58; T.crouch = 0.8; T.rate = 10; }
     else { T.ext = 0.30; T.aim = 0.35; T.lean = -0.02; T.crouch = 0.05; T.rate = 7; }
   }
   const T = { ext: 0, aim: 0, lean: 0, crouch: 0, rate: 4 };
