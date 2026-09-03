@@ -62,6 +62,7 @@ import { buildSquid } from './world/squid.js';
 import { buildLobsters } from './world/lobster.js';
 import { buildSeaCucumbers } from './world/seacucumber.js';
 import { buildSeaCrabs } from './world/seacrabs.js';
+import { buildGardenEels } from './world/gardeneels.js';
 import { buildUnderwater } from './world/underwater.js';
 import { buildSculptures } from './world/sculptures.js';
 import { Player, SWIM_MAX } from './player.js';
@@ -234,6 +235,10 @@ function worldPhases(w) {
       scene.add(w.reef.group);
       w.sealife = buildSealife(player, w.reef);
       scene.add(w.sealife.group);
+      // the garden eels stand in colonies on the open sand lanes between the
+      // gardens, sited off the reef's cluster data on their own stream
+      w.gardeneels = buildGardenEels(player, w.reef);
+      scene.add(w.gardeneels.group);
       // the drowned stones on the deep floor, sited clear of the deep garden;
       // the sand drifted against their feet wears the terrain's own material
       w.sculptures = buildSculptures(w.reef, w.terrain.children[0].material);
@@ -482,6 +487,7 @@ function disposeWorld() {
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
+    world.gardeneels.group,
     world.dolphins.group, world.whaleshark.group,
     world.squid.group,
   ]) {
@@ -989,6 +995,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.lionfish.update(t, dt);
   world.cucumbers.update(t, dt);
   world.seacrabs.update(t, dt);
+  world.gardeneels.update(t, dt);
   world.squid.update(t, dt);
   world.crabs.update(t, dt);
   world.hermits.update(t, dt);
@@ -1137,6 +1144,7 @@ window.__beach = {
   get lionfish() { return world.lionfish; },
   get seacucumbers() { return world.cucumbers; },
   get seacrabs() { return world.seacrabs; },
+  get gardeneels() { return world.gardeneels; },
   get squid() { return world.squid; },
   get dolphins() { return world.dolphins; },
   // summon the rare whale shark onto the drop-off lane right now;
@@ -1674,6 +1682,40 @@ window.__beach = {
       depth: +(-c.h).toFixed(1), state: c.state,
       home: c.home.deep ? 'the deep garden' : 'a garden apron',
     };
+  },
+  // hang in the water off the nth garden eel colony, low over the sand and
+  // upstream of it where the eels face, just outside the 7 m that starts the
+  // nearest of them sinking (the default stands off the colony's whole
+  // length). Swim in to watch the retreat; hold still and they come back up,
+  // far rows first. Buoyancy floats you up unless you hold C, so look soon.
+  // __beach.gardeneels.force(n, 'up' | 'heads' | 'gone') poses a colony by
+  // hand; force(n, null) hands it back to your distance.
+  eelgarden(n = 0, dist = null) {
+    const ge = world.gardeneels;
+    if (!ge.colonies.length) return 'no garden eels on this island';
+    const which = n % ge.colonies.length;
+    const c = ge.colonies[which];
+    const f = ge.facing;
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const d = dist ?? 7.8 + c.a;
+    // upstream by preference, but the swell comes from one fixed bearing and
+    // on the shoreward side of a colony that can be wading water: take the
+    // first stand with a metre of sea over the eye, else the deepest
+    const tide = uniforms.uTide.value;
+    const stands = [[f.x, f.z], [-f.x, -f.z], [-f.z, f.x], [f.z, -f.x]]
+      .map(([sx, sz]) => ({ x: c.x + sx * d, z: c.z + sz * d }))
+      .map((p) => ({ ...p, g: islandHeight(p.x, p.z) }));
+    const st = stands.find((p) => p.g + 0.5 < tide - 1.0)
+      || stands.reduce((a, b) => (b.g < a.g ? b : a));
+    const x = st.x, z = st.z;
+    const eye = Math.max(Math.min(c.h + 1.1, tide - 0.6), st.g + 0.5);
+    player.pos.set(x, eye, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - c.x, z - c.z);
+    player.pitch = Math.atan2(c.h + 0.2 - eye, Math.hypot(x - c.x, z - c.z));
+    return ge.state(which);
   },
   // put a school of flying fish up right now ('boat' flushes one off the
   // sloop's bow instead). __beach.flyers.ready() reports what the trigger

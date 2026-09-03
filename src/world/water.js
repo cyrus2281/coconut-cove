@@ -79,6 +79,14 @@ for (const w of SWELL) {
   w.c = Math.sqrt(9.8 / w.k);
 }
 
+// The primary swell as the rest of the island reads it: unit direction,
+// wavenumber and phase speed (plus the wavelength). The garden eels face into
+// it and bow in time with it, so a change to the table above moves them too.
+export function primarySwell() {
+  const w = SWELL[0];
+  return { dx: w.dx, dz: w.dz, k: w.k, c: w.c, len: w.len };
+}
+
 // Waves flatten as the water shallows and fade out before the mesh grows too
 // sparse to resolve them — mirrors ampScale in the vertex shader below.
 // The fade radii scale with the island (buildOcean refreshes them per seed);

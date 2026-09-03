@@ -30,6 +30,9 @@ import { buildEel } from '../creatures/eel.js';
 import { buildLobster } from '../creatures/lobster.js';
 import { buildLionfishMesh } from '../creatures/lionfish.js';
 import { buildSeaCucumber, cucumberAssets, CUCUMBER_VARIANTS } from '../creatures/seacucumber.js';
+import {
+  gardenEelAssets, eelColonyMesh, stepEmergence, eelTarget, EEL_FAR,
+} from '../creatures/gardeneel.js';
 import { buildShark } from '../creatures/shark.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
@@ -1530,6 +1533,59 @@ export const CREATURES = [
           rig.pose(state.contract, Math.sin(t * 0.11) * 0.013);
           // a slow heading sway walks the light across the warts
           root.rotation.y = Math.sin(t * 0.2) * 0.55;
+        },
+      };
+    },
+  },
+  {
+    id: 'gardenEel', label: 'spotted garden eel', section: 'reef', env: 'water',
+    build(rand) {
+      // a corner of a colony: nine eels on a patch of the bench, all facing
+      // the same way the island's do (heads into the swell — here, toward
+      // the camera), so the arcs, the blotches and the bow read together
+      const assets = gardenEelAssets();
+      const fx = 0.48, fz = 0.88; // where the heads point
+      const yaw0 = Math.atan2(-fz, fx);
+      const eels = [];
+      for (let i = 0; i < 400 && eels.length < 9; i++) {
+        const a = rand() * Math.PI * 2, f = Math.sqrt(rand());
+        const x = Math.cos(a) * 0.62 * f, z = Math.sin(a) * 0.42 * f;
+        if (eels.some((e) => Math.hypot(e.x - x, e.z - z) < 0.3)) continue;
+        eels.push({
+          x, y: 0, z, yaw: yaw0 + (rand() - 0.5) * 0.3, lean: 0.04 + rand() * 0.16,
+          size: 0.82 + rand() * 0.36, u0: 0.2 + rand() * 0.25, phi: 0.85 + rand() * 0.7,
+          phase: rand() * Math.PI * 2, ampK: 0.7 + rand() * 0.6, up: 0.78 + rand() * 0.22,
+          jit: (rand() - 0.5) * 0.1, rate: 0.85 + rand() * 0.3,
+        });
+      }
+      const col = eelColonyMesh(eels, assets, { name: 'viewer' });
+      const state = { anim: 'swaying', last: null, wave: 0 };
+      return {
+        object: col.mesh,
+        anims: [
+          { id: 'swaying', label: 'swaying' },
+          { id: 'retreating', label: 'retreating' },
+          { id: 'gone', label: 'gone' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== state.last) { state.last = state.anim; state.wave = 0; }
+          state.wave += dt;
+          // the retreat as the island plays it: a diver coming in along the
+          // eels' own line of sight, from 7.5 m out to 4.6 m in about four
+          // seconds and hanging there, so the eels facing the approach go
+          // first, down to the heads, and the back row settles a little higher
+          const dd = Math.max(7.5 - state.wave * 0.75, 4.6);
+          for (let i = 0; i < col.n; i++) {
+            const E = eels[i];
+            let target = E.up;
+            if (state.anim === 'gone') target = 0;
+            else if (state.anim === 'retreating') {
+              target = Math.min(eelTarget(dd - (E.x * fx + E.z * fz), EEL_FAR, 0, E.jit), E.up);
+            }
+            col.emerge[i] = stepEmergence(col.emerge[i], target, dt, E.rate);
+          }
+          col.attr.needsUpdate = true;
         },
       };
     },
