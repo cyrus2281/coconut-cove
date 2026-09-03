@@ -396,16 +396,16 @@ function sweptBody(o) {
 // a rump that lifts toward the tail. Both ends run to (almost) a point: an
 // open loft end is a hole with the sky showing through it.
 const NS_BODY = 90, NR_BODY = 28;
-const bodyX = curve([[0, 0.135], [0.06, 0.128], [0.15, 0.105], [0.28, 0.070], [0.42, 0.030],
-  [0.56, -0.012], [0.70, -0.055], [0.84, -0.100], [1, -0.150]]);
-const bodyY = curve([[0, 0.030], [0.06, 0.028], [0.15, 0.020], [0.28, 0.011], [0.42, 0.004],
-  [0.56, 0.006], [0.70, 0.012], [0.84, 0.022], [1, 0.036]]);
-const bodyW = curve([[0, 0.0001], [0.02, 0.018], [0.05, 0.028], [0.10, 0.035], [0.18, 0.039], [0.30, 0.042],
-  [0.45, 0.042], [0.60, 0.039], [0.75, 0.032], [0.88, 0.021], [0.96, 0.009], [1, 0.0001]]);
-const bodyH = curve([[0, 0.0001], [0.02, 0.028], [0.05, 0.042], [0.10, 0.049], [0.18, 0.052], [0.30, 0.054],
-  [0.45, 0.054], [0.60, 0.049], [0.75, 0.040], [0.88, 0.026], [0.96, 0.011], [1, 0.0001]]);
-const bodyLo = curve([[0, 0.0001], [0.02, 0.030], [0.05, 0.048], [0.10, 0.058], [0.18, 0.064], [0.30, 0.066],
-  [0.45, 0.063], [0.60, 0.053], [0.75, 0.039], [0.88, 0.023], [0.96, 0.009], [1, 0.0001]]);
+const bodyX = curve([[0, 0.119], [0.06, 0.113], [0.15, 0.092], [0.28, 0.062], [0.42, 0.026],
+  [0.56, -0.011], [0.70, -0.048], [0.84, -0.088], [1, -0.132]]);
+const bodyY = curve([[0, 0.027], [0.06, 0.025], [0.15, 0.018], [0.28, 0.010], [0.42, 0.004],
+  [0.56, 0.005], [0.70, 0.011], [0.84, 0.020], [1, 0.032]]);
+const bodyW = curve([[0, 0.0001], [0.02, 0.016], [0.05, 0.025], [0.10, 0.032], [0.18, 0.035], [0.30, 0.038],
+  [0.45, 0.038], [0.60, 0.035], [0.75, 0.029], [0.88, 0.019], [0.96, 0.008], [1, 0.0001]]);
+const bodyH = curve([[0, 0.0001], [0.02, 0.025], [0.05, 0.038], [0.10, 0.044], [0.18, 0.047], [0.30, 0.049],
+  [0.45, 0.049], [0.60, 0.044], [0.75, 0.036], [0.88, 0.023], [0.96, 0.010], [1, 0.0001]]);
+const bodyLo = curve([[0, 0.0001], [0.02, 0.027], [0.05, 0.043], [0.10, 0.052], [0.18, 0.058], [0.30, 0.059],
+  [0.45, 0.057], [0.60, 0.048], [0.75, 0.035], [0.88, 0.021], [0.96, 0.008], [1, 0.0001]]);
 const bodyNT = curve([[0, 2.2], [0.3, 2.3], [1, 2.3]]);
 const bodyNB = curve([[0, 2.2], [0.3, 2.4], [1, 2.3]]);
 
@@ -446,7 +446,7 @@ function clearZ(x0, y0, dx, dy, len, clear) {
 // hunched S is buried in the breast feathers. t0 = neck base, NECK_T = the
 // back of the skull, t1 = the bill base.
 const NECK_DEG = 60;
-const NECK_BASE = new THREE.Vector3(0.098, -0.018, 0);
+const NECK_BASE = new THREE.Vector3(0.086, -0.016, 0);
 const NECK_DIR = new THREE.Vector3(Math.cos(NECK_DEG * D), Math.sin(NECK_DEG * D), 0);
 const N_BONES = 5;                    // neck bones; the head bone follows
 const NECK_SEG = NECK_LEN / N_BONES;
@@ -589,7 +589,7 @@ const CREST_ST = [[0, SD], [0.7, SD], [1, CO]];
 
 // ----------------------------------------------------------------- wings
 // the shoulder joint, on the upper flank just behind the chest
-const WING_ROOT = new THREE.Vector3(0.085, 0.040, 0.031);
+const WING_ROOT = new THREE.Vector3(0.056, 0.036, 0.028);
 const ARM_LEN = 0.210;
 // the pose the bones hold when the wing is shut. The arm telescopes as it
 // folds (one rigid bone standing in for humerus plus forearm), which lands
@@ -628,7 +628,7 @@ const HAND_ST_FOLD = [{ x: -0.006, le: 0.026, te: 0.036, th: 0.007, y: 0.000 },
 // outer ones fall away again, which is what rounds a heron's wingtip.
 const P_X = [0.000, 0.016, 0.032, 0.048, 0.064, 0.080, 0.096, 0.111, 0.126, 0.140];
 const P_SW = [82, 78, 73, 68, 63, 58, 53, 48, 44, 40];
-const P_LEN = [0.160, 0.172, 0.185, 0.200, 0.215, 0.226, 0.232, 0.230, 0.218, 0.200];
+const P_LEN = [0.149, 0.160, 0.172, 0.186, 0.200, 0.210, 0.216, 0.214, 0.203, 0.186];
 
 // spread: place a feather in the wing group's own frame, swept back from the
 // spar and rolled a few degrees out of the wing plane
@@ -665,36 +665,36 @@ function boneQuat(flap, sweep, twist, ms, out) {
 function emitArm(acc, shutMode, inv) {
   emitLoft(acc, shutMode ? ARM_ST_FOLD : ARM_ST, PAL.slate, PAL.under);
   for (let j = 0; j < 16; j++) {              // secondaries, j0 nearest wrist
-    const len = 0.150 + j * 0.0012;
+    const len = 0.155 + j * 0.0036;
     emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.045, bend: 0.03,
       camber: 0.12, stops: SEC_ST, pale: 0.35, seg: 6 },
-    shutMode ? shut(inv, 0.024 + 0.0040 * j, 0.032 + 0.0006 * j, len,
+    shutMode ? shut(inv, 0.021 + 0.0035 * j, 0.029 + 0.0005 * j, len,
       -1 - 0.04 * j, -20 + 0.25 * j, -66 + 0.3 * j, 0.007 - 0.0002 * j)
       : spread(0.200 - j * 0.0125, -0.0015, 0.016, 84 + j * 0.45, -3 - 0.2 * j));
   }
   for (let j = 0; j < 3; j++) {               // tertials
-    const len = 0.165 - 0.008 * j;
+    const len = 0.205 - 0.008 * j;
     emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.05, bend: 0.04,
       camber: 0.12, stops: TER_ST, pale: 0.3, seg: 7 },
-    shutMode ? shut(inv, 0.090 - 0.012 * j, 0.046 - 0.002 * j, len, -1.5, -16 - j, -50 - 3 * j, 0.009)
+    shutMode ? shut(inv, 0.079 - 0.011 * j, 0.041 - 0.002 * j, len, -1.5, -16 - j, -50 - 3 * j, 0.009)
       : spread(0.045 - 0.017 * j, 0.001, 0.012, 92 + 4 * j, -4));
   }
   for (let j = 0; j < 14; j++) {              // greater coverts
-    emitFeather(acc, { len: 0.080, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
+    emitFeather(acc, { len: 0.095, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
       camber: 0.14, stops: COV_ST, pale: 0.3, seg: 5 },
-    shutMode ? shut(inv, 0.040 + 0.0040 * j, 0.042 + 0.0004 * j, 0.080, -1, -22, -58, 0.010)
+    shutMode ? shut(inv, 0.035 + 0.0035 * j, 0.038 + 0.0004 * j, 0.095, -1, -22, -58, 0.010)
       : spread(0.203 - j * 0.0135, 0.0065, 0.004, 82 + j * 0.35, -5));
   }
   for (let j = 0; j < 12; j++) {              // median coverts
-    emitFeather(acc, { len: 0.056, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
+    emitFeather(acc, { len: 0.066, wl: W_COV_L, wt: W_COV_T, droop: -0.05, bend: 0.02,
       camber: 0.14, stops: COV_ST, pale: 0.3, seg: 5 },
-    shutMode ? shut(inv, 0.054 + 0.0038 * j, 0.050 + 0.0003 * j, 0.056, -1, -25, -48, 0.011)
+    shutMode ? shut(inv, 0.048 + 0.0034 * j, 0.045 + 0.0003 * j, 0.066, -1, -25, -48, 0.011)
       : spread(0.185 - j * 0.0145, 0.0105, -0.008, 79 + j * 0.4, -6));
   }
   for (let j = 0; j < 10; j++) {              // lesser coverts along the leading edge
     emitFeather(acc, { len: 0.038, wl: W_COV_L, wt: W_COV_T, droop: -0.04, bend: 0.02,
       camber: 0.14, stops: LESS_ST, pale: 0.3, seg: 4 },
-    shutMode ? shut(inv, 0.066 + 0.0038 * j, 0.056, 0.038, -1, -30, -40, 0.012)
+    shutMode ? shut(inv, 0.058 + 0.0034 * j, 0.050, 0.038, -1, -30, -40, 0.012)
       : spread(0.170 - j * 0.016, 0.0135, -0.019, 72 + j * 0.4, -7));
   }
   return acc;
@@ -707,7 +707,7 @@ function emitHand(acc, shutMode, inv) {
     emitFeather(acc, { len: P_LEN[i], wl: W_PRIM_L, wt: W_PRIM_T,
       droop: 0.040 + 0.012 * i, bend: 0.03, camber: 0.085,
       stops: PRIM_ST, pale: 0.35, seg: 10 },
-    shutMode ? shut(inv, 0.012 - 0.0030 * i, 0.030 - 0.0010 * i, P_LEN[i],
+    shutMode ? shut(inv, 0.011 - 0.0026 * i, 0.027 - 0.0009 * i, P_LEN[i],
       -(0.6 + 0.22 * i), -7 - 0.35 * i, -76 - 0.4 * i, 0.008 + 0.0005 * i)
       : spread(P_X[i], 0.0012 + 0.0013 * i, 0.010 - 0.0040 * (i / 9), P_SW[i], -(3 + 0.9 * i)));
   }
@@ -715,14 +715,14 @@ function emitHand(acc, shutMode, inv) {
     const len = 0.072 + 0.0020 * j;
     emitFeather(acc, { len, wl: W_COV_L, wt: W_COV_T, droop: 0.02, bend: 0.02,
       camber: 0.13, stops: PC_ST, pale: 0.3, seg: 5 },
-    shutMode ? shut(inv, 0.014 - 0.0040 * j, 0.034 - 0.0008 * j, len, -1, -16, -64, 0.009)
+    shutMode ? shut(inv, 0.012 - 0.0035 * j, 0.031 - 0.0007 * j, len, -1, -16, -64, 0.009)
       : spread(-0.004 + j * 0.0148, 0.0058 + 0.0006 * j, 0.003, 76 - 3.2 * j, -5));
   }
   for (let j = 0; j < 3; j++) {               // alula
     const len = 0.048 - 0.005 * j;
     emitFeather(acc, { len, wl: W_COV_L, wt: W_COV_T, droop: 0.02, bend: 0.03,
       camber: 0.12, stops: PC_ST, pale: 0.3, seg: 5 },
-    shutMode ? shut(inv, 0.030 + 0.004 * j, 0.034, len, -1, -18, -66, 0.007)
+    shutMode ? shut(inv, 0.026 + 0.0035 * j, 0.031, len, -1, -18, -66, 0.007)
       : spread(0.006 + j * 0.006, 0.0055, -0.014 + j * 0.002, 55 + j * 4, -8));
   }
   return acc;
@@ -750,10 +750,10 @@ function emitTail(acc, fan) {
 function emitScapulars(acc) {
   for (const sd of [1, -1]) {
     for (let k = 0; k < 5; k++) {
-      const len = 0.115 - 0.009 * k;
+      const len = 0.105 - 0.009 * k;
       _e.set(sd * (12 + 4 * k) * D, (Math.PI - (16 + 7 * k) * D) * (sd > 0 ? 1 : -1), 0, 'YXZ');
       _q.setFromEuler(_e);
-      _p.set(0.080 - 0.016 * k, 0.056 - 0.004 * k, sd * (0.027 + 0.003 * k));
+      _p.set(0.070 - 0.014 * k, 0.050 - 0.004 * k, sd * (0.024 + 0.003 * k));
       emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.05, bend: 0.03,
         camber: 0.11, stops: SCAP_ST, pale: 0.3, seg: 6 }, _m.compose(_p, _q, ONE));
     }
@@ -767,7 +767,7 @@ function emitScapulars(acc) {
 // negative swings aft. Short for a heron: the tarsus is barely longer than
 // the bill, which is why the bird stands so low and hunched.
 const LEG = {
-  hip: new THREE.Vector3(0.010, -0.040, 0.027),
+  hip: new THREE.Vector3(0.009, -0.036, 0.024),
   tibia: 0.090, tarsus: 0.082,
   stand: { hip: -0.42, ankle: 0.55 },   // the tibia angled back, the tarsus near upright
   trail: { hip: -1.55, ankle: 0.15 },   // streamed aft under the tail in flight
@@ -781,7 +781,7 @@ function footDrop(hipA, ankA) {
 const STAND_Y = -LEG.hip.y + footDrop(LEG.stand.hip, LEG.stand.ankle);
 // the horizontal reach of the bill tip at the bottom of a strike, ahead of
 // the body's origin - what the brain stands off a fish by
-const STRIKE_REACH = 0.31;
+const STRIKE_REACH = 0.30;
 
 // positions + normals + index of several small geometries into one
 function weld(list) {
