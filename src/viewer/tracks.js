@@ -175,6 +175,20 @@ export const AUDIO_TRACKS = [
     },
   }),
   oneShot({
+    id: 'aud-foxchatter', label: 'flying fox squabble', layer: 'fx',
+    blurb: 'the camp talking: a harsh nasal squabble of three to seven quick syllables, each tearing in, rasping and slurring down, the neighbours taking it up a beat later. Loud on the twig beside you; the same voice at a third the gain is the murmur a camp keeps up all day.',
+    spec: 'sawtooth syllables 1.5 to 2 kHz slurring down by half, 50 to 120 ms · rasp tremolo 60 to 110 Hz · formants near 820 Hz Q 1.4 and 2.3 kHz Q 4.5 over a chest band · breath hiss per syllable',
+    anims: [
+      { id: 'camp', label: 'under the camp' },
+      { id: 'murmur', label: 'the murmur, off in the trees' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 2); },
+    shot(audio, s) {
+      const q = s.ahead(s.pose === 'murmur' ? 40 : 6);
+      audio.foxChatter(q.x, q.z, s.pose === 'murmur' ? 0.35 : 1);
+    },
+  }),
+  oneShot({
     id: 'aud-eclectus', label: 'eclectus squawk', layer: 'fx',
     blurb: 'the harsh nasal screech that tears out of the kapok crowns, kraach, kraach, one to four times, slowing as it goes. Each cry rips upward for an instant, then slurs down through a gravelly, hornlike middle and frays away into breath. You hear these long before you see an eclectus, and usually instead of.',
     spec: 'paired sawtooths drifting 6 to 48 cents apart, rising then slurring down a third from 400 to 700 Hz roots · formants near 1050 Hz Q 5 and 2400 Hz Q 6 over a chest band · roughness 21 to 45 Hz sliding in rate and depth · breath hiss at onset and fray',
@@ -233,8 +247,8 @@ export const AUDIO_TRACKS = [
   }),
   oneShot({
     id: 'aud-splash', label: 'splash', layer: 'fx',
-    blurb: 'a body meeting the water: a burst of noise sweeping down as it closes over.',
-    spec: 'noise burst · bandpass sweep 1400 to 320 Hz · 300 to 550 ms decay',
+    blurb: 'a body meeting the water, built from a recording of one: the impact pushing in and closing over, the thump of the body under it, a spatter of droplets landing back for half a second, and a chorus of bubbles rising in pitch as they neck off. A step in is short, high and thin; a dive is long, low and heavy.',
+    spec: 'impact: white noise, bandpass 1.1 kHz closing to 950 Hz, 12 ms attack, gone by 90 ms · thump: bandpass 90 to 120 Hz peaking 70 ms in · spray: bandpass 1.8 kHz sliding to 1.2 kHz over 0.65 to 1 s, 12 to 30 droplet ticks at 2.4 / 3.4 / 5 kHz · 10 to 21 sine bubbles 400 to 1100 Hz rising 1.15 to 1.5x over 25 to 70 ms · a 7 dB shelf down from 1.5 kHz and a 10 kHz lowpass over all of it',
     anims: [
       { id: 'step', label: 'a step in' },
       { id: 'dive', label: 'a dive' },
@@ -259,9 +273,9 @@ export const AUDIO_TRACKS = [
     },
   }),
   oneShot({
-    id: 'aud-chuff', label: 'dolphin chuff', layer: 'fx',
-    blurb: 'the blowhole of a dolphin clearing the surface: the low pop of the flap, then the exhale falling away. It carries a long way over flat water, so the pod is audible from the beach they are porpoising off.',
-    spec: 'sine click 215 to 112 Hz · noise at 2.4x through highpass 650 Hz · lowpass sweep 9 kHz to 2.6 kHz · 340 to 440 ms',
+    id: 'aud-dolphin-call', label: 'dolphin call', layer: 'fx',
+    blurb: 'a dolphin vocalizing at the top of its leap: an echolocation click train, a rising-then-falling FM whistle, and the soft slap of the tail settling back in. It carries a long way over flat water, so the pod is audible from the beach they are porpoising off.',
+    spec: '3 to 5 clicks, noise at 2.1 to 2.6x through highpass 2.6 to 3.8 kHz + bandpass 4.2 to 6.8 kHz · FM sine whistle 1.5 to 2.1 kHz up to 1.9 to 2.5x then down, 340 to 520 ms, with 16 to 26 Hz vibrato · tail: noise at 1.4 to 1.8x, lowpass sweep 3.8 kHz to 850 Hz',
     anims: [
       { id: 'close', label: 'just off the bar' },
       { id: 'lane', label: 'out on the lane' },
@@ -269,7 +283,7 @@ export const AUDIO_TRACKS = [
     apply(s) { s.stand(ZONES[0].az, 0); },
     shot(audio, s) {
       const q = s.ahead(s.pose === 'lane' ? 95 : 22);
-      audio.chuff(q.x, q.z, 1);
+      audio.dolphinCall(q.x, q.z, 1);
     },
   }),
   oneShot({

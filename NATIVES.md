@@ -10,11 +10,6 @@ adding more.
 
 ## Above the water
 
-- **Flying fox** (*Pteropus*) — THE Pacific island mammal. A tree-roosting
-  colony with a dusk emergence over the cove. Deliberately distinct from the
-  cave's hawking microbats (see the Bats section of `CLAUDE.md`): flying
-  foxes shroud themselves in their wings, roost in a fruit tree, and fly
-  slow and straight, so this is a new system, not a variant of bats.js.
 - **Seabirds for the cliffs** — the sea-cliff arcs are currently birdless.
   White-tailed tropicbirds trailing streamers off the cliff faces, boobies
   plunge-diving past the drop-off, and a frigatebird silhouette riding the
@@ -41,9 +36,6 @@ adding more.
   periodically detonates the existing silverside bait ball.
 - **Triggerfish** — a lagoon (Picasso) triggerfish in the shallows, or a
   titan triggerfish guarding a nest crater the player learns to respect.
-- **Garden eels** (*Heteroconger*) — a colony of swaying pencils in the sand
-  lanes between reef gardens, retracting as the player approaches. The
-  shelf's open sand between clusters is exactly their habitat.
 - **Dugong** (*Dugong dugon*) — the seagrass meadows are already grown, and
   the dugong is their grazer; also the sharpest possible Pacific statement
   (the Caribbean equivalent would be a manatee).
@@ -72,9 +64,9 @@ adding more.
 For the record, the cast that already fits these waters: the nine reef
 fish (the Moorish idol among them), silversides, blacktip reef shark, whale shark, bluespotted ribbontail
 ray, green turtle, moon jellies, reef octopus, bigfin reef squid, red lionfish,
-spiny lobster, sea cucumbers,
-giant clams, ghost/hermit/coconut crabs, the three frogs, dusk bats, cave
-crickets, butterflies, fireflies, bottlenose dolphins and flying fish — plus
+spiny lobster, sea cucumbers, spotted garden eels,
+giant clams, ghost/hermit/coconut crabs, the three frogs, dusk bats, the
+great flying fox camp, cave crickets, butterflies, fireflies, bottlenose dolphins and flying fish — plus
 a coconut-palm, pandanus, fig, tropical-almond, banana, tree-fern and taro
 flora. The deliberate non-natives (olm, glowworms, yellow tang, kapok) are
 listed as kept exceptions in `CLAUDE.md`.

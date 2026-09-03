@@ -302,6 +302,19 @@ Everything is generated at startup from seeded noise — geometry, textures
   you are, and will not settle until the cave has been left alone for a while.
   Then they file back down the corridor, one behind another, and hang up
   again.
+- **Flying fox camp** — the other bat, and the opposite one in every way that
+  shows. A colony of 15-30 great flying foxes (the largest bat alive, a New
+  Guinea native) hangs by day in one big tropical almond crown deep in the
+  forest, each shrouded in its own near-black wings with a fox's face poking
+  out under a russet-gold collar. The camp fidgets: wings fanned in the
+  midday heat, a scratch, a shuffle round on the feet, a squabble that
+  ripples along the branch, the odd short flap to another twig. Around
+  sunset they leave in a stream, a few at a time, and disperse over the
+  forest to feed on the bananas and the other almonds, flying slow, straight
+  and heavy on deep rowing wingbeats; through the night singles pass
+  overhead against the sky and the moon, some come back and leave again,
+  and before dawn everyone is home. Stand under the camp and you hear its
+  harsh nasal chatter; stand under a passing one and you hear the wings.
 - **Sandcastles** — hold `B` on dry sand above the run-up line and one grows
   a couple of steps in front of you over ~6 s in three passes: a packed
   mound, then a crenellated curtain wall with a gateway and a
@@ -378,7 +391,13 @@ Everything is generated at startup from seeded noise — geometry, textures
   crabs — cream shells stamped with the species' eleven oxblood spots —
   scuttle the gardens' sandy aprons and the deep garden's lanes, waving
   their claws as they go; swim in close and they throw both up and bolt
-  sideways.
+  sideways. On the open sand lanes between the gardens stand one to three
+  colonies of spotted garden eels, thirty to eighty pencil-thin bodies each,
+  white peppered with black under three big black blotches, every one
+  leaning into the swell and bowing as it passes over; swim toward a colony
+  and it sinks into the sand in a wave, nearest eels first, down to just the
+  heads and then gone, and if you hold still it comes back up, far rows
+  first (`__beach.eelgarden()` hangs you off one).
 - **A reef octopus** — denned in the coral-garden boulders (arm tips and gold
   eyes by day, probing the rocks arm by arm at night), it freezes and matches
   whatever it sits on when you swim up looking; crowd it and it jets away on
@@ -449,7 +468,8 @@ Everything is generated at startup from seeded noise — geometry, textures
   trailhead each get a tiny ink glyph on their true world
   position, and anything that would be drawn on top of something else steps
   aside and keeps a hairline back to where it really is. Animals appear only
-  where the seed actually fixes a home: the parrots' kapok roost, the bat
+  where the seed actually fixes a home: the parrots' kapok roost, the flying
+  fox camp's almond, the bat
   colony's cliff notch, the robber crab's den and the gecko's boulder. The
   dolphin pod (it works whatever bearing the sun is on), the terns and the
   nesting turtle (she picks her beach on the night) are wanderers, so they
@@ -493,7 +513,9 @@ where they live rather than by when they were written:
   leaving and the one it is moving into), the gecko on its boulder, and both
   ends of the turtle's night — the nester (crawl / dig / rest) and a hatchling
   out of the nest. **Forest & interior**: the eclectus pair — emerald cock,
-  scarlet hen — flying the same instanced cards the canopy sees, the coconut crab (patrolling, working a nut, frozen
+  scarlet hen — flying the same instanced cards the canopy sees, the great
+  flying fox (three on a twig: shrouded, fanning, squabbling, or on the wing),
+  the coconut crab (patrolling, working a nut, frozen
   still) and butterflies. **In the cave**: the dusk bat (hawking, hanging
   head-down on its claws, or bursting out of the roost), the blind olm
   (holding station, sculling, flaring its gills) and cave crickets, perched
@@ -502,7 +524,8 @@ where they live rather than by when they were written:
   **The reef**: all nine reef fish, the giant moray in its den, the red
   lionfish (hover / display / cruise), a trio of bigfin reef squid (hover /
   flicker / jet), the painted
-  spiny lobster and a sea cucumber (feeding, resting, or packing itself up). **Open water**:
+  spiny lobster, a sea cucumber (feeding, resting, or packing itself up) and a
+  corner of a spotted garden eel colony (swaying / retreating / gone). **Open water**:
   the shark, the whale shark (cruise / filter feed / dive away), the dolphin,
   the green turtle and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
@@ -549,9 +572,9 @@ where they live rather than by when they were written:
 - **Audio** — the one group with nothing to look at: every track the island
   synthesizes, on its own. Nine **ambience beds** (both surf beaches, the
   shore lap, wind, palm rustle, the two halves of the rain, the campfire and
-  the underwater wash) and nine **one-shots** (fire crackle, tern cry, bat
-  chitter, eclectus squawk, coconut thock, splash, thunder, dolphin chuff,
-  bubble), each with a live spectrum, a level meter, and the filter, swell and
+  the underwater wash) and ten **one-shots** (fire crackle, tern cry, bat
+  chitter, flying fox squabble, eclectus squawk, coconut thock, splash,
+  thunder, dolphin chuff, bubble), each with a live spectrum, a level meter, and the filter, swell and
   gain numbers read straight off the running node graph. Here the poses are
   **where you hear it from**: at the waterline or up the dune, under the crown
   or a few steps off, blazing or dying down, drizzle or downpour. The layer
@@ -616,6 +639,8 @@ __beach.volcano.rumble()        // make tonight restless + pulse now (rumble lan
 __beach.volcano.calm()          // settle the mountain back down for tonight
 __beach.turtle.visit()          // invite the sea turtle ashore right now
 __beach.bats()                  // force the bat colony's roost-burst right now
+__beach.foxes()                 // stream the flying fox camp out to feed right now
+__beach.foxview()               // stand under the flying fox camp, looking up into the crown
 __beach.squidline()             // hang off the squid line (squid.force('jet' | 'flicker') drives it)
 __beach.batColony.panic()       // how far up the colony's fright is (0..1)
 __beach.cave()                  // the cave's shape: spine, chambers, aven, pool, roost
@@ -651,6 +676,7 @@ __beach.postcard()              // compose the view into a postcard and download
 __beach.postcard({save:false})  // ...leave it on window.__card instead, no file
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
+__beach.eelgarden()             // hang off a garden eel colony, upstream where the eels face
 __beach.sculptures()            // hang off the drowned stones, looking down the slope at them
 __beach.flyingfish()            // put a school of flying fish up right now
 __beach.flyingfish('boat')      // ...off the sloop's bow instead

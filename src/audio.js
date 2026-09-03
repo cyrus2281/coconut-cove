@@ -142,6 +142,13 @@ export class OceanAudio {
     this.uwBed = mkLayer({ id: 'uw', kind: 'uw', freq: 210, q: 0.7, rate: 0.62 });
     this.uwK = 0;
     this.noiseBuf = buf;
+    // and one second of white noise for the splash: the pink bed above is too
+    // dark for droplets and spray, whose whole character is the top end
+    const wlen = ctx.sampleRate;
+    const wbuf = ctx.createBuffer(1, wlen, ctx.sampleRate);
+    const wd = wbuf.getChannelData(0);
+    for (let i = 0; i < wlen; i++) wd[i] = Math.random() * 2 - 1;
+    this.whiteBuf = wbuf;
     this._nextPop = 0;
 
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, ctx.currentTime, 1.2);
@@ -443,6 +450,112 @@ export class OceanAudio {
       o.start(at);
       o.stop(at + 0.032);
     }
+  }
+
+  // The flying fox camp's voice: a harsh nasal squabble, three to seven quick
+  // syllables that each tear in, rasp and slur down, the neighbours joining
+  // in a beat later. k scales it: 1 is a full squabble on the twig beside
+  // you, 0.3 the murmur a camp keeps up all day. Positional, like the tern.
+  foxChatter(x, z, k = 1) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 95) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.13 * Math.min(k, 1) / (1 + dist * 0.045);
+    if (amp < 0.001) return;
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    // the throat: a chest band and a nasal formant pair over the raw buzz
+    const feed = ctx.createGain();
+    feed.gain.value = 0.32;
+    for (const [fc, q, lv] of [
+      [820, 1.4, 0.8],
+      [2300 + Math.random() * 300, 4.5, 1.4],
+      [3600 + Math.random() * 300, 5, 0.6],
+    ]) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = fc;
+      bp.Q.value = q;
+      const bg = ctx.createGain();
+      bg.gain.value = lv;
+      feed.connect(bp).connect(bg).connect(out);
+    }
+    const n = 3 + Math.floor(Math.random() * (k > 0.6 ? 5 : 3));
+    const f0 = 1450 + Math.random() * 500; // this animal's register
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const dur = 0.05 + Math.random() * 0.07;
+      const t0 = now + at, t1 = t0 + dur;
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      const fs = f0 * (0.9 + Math.random() * 0.25);
+      o.frequency.setValueAtTime(fs, t0);
+      o.frequency.exponentialRampToValueAtTime(fs * 0.55, t1);
+      // the rasp: a fast tremolo at 60-110 Hz, never the same speed twice
+      const trem = ctx.createGain();
+      trem.gain.value = 0.6;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 60 + Math.random() * 50;
+      const lg = ctx.createGain();
+      lg.gain.value = 0.4;
+      lfo.connect(lg).connect(trem.gain);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(amp, t0 + 0.008);
+      g.gain.setValueAtTime(amp, Math.max(t0 + 0.009, t1 - 0.015));
+      g.gain.linearRampToValueAtTime(0, t1);
+      o.connect(trem).connect(g).connect(feed);
+      // and a hiss of breath in every syllable
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 2800;
+      hp.Q.value = 1;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0, t0);
+      ng.gain.linearRampToValueAtTime(amp * 0.5, t0 + 0.01);
+      ng.gain.linearRampToValueAtTime(0, t1);
+      src.connect(hp).connect(ng).connect(out);
+      o.start(t0); o.stop(t1 + 0.01);
+      lfo.start(t0); lfo.stop(t1 + 0.01);
+      src.start(t0); src.stop(t1 + 0.01);
+      at += dur + 0.04 + Math.random() * 0.07;
+    }
+  }
+
+  // one beat of a metre-and-a-half wing going over: a soft leathery whup,
+  // low and close, gone in a tenth of a second
+  foxWing(x, z) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 18) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.06 / (1 + dist * 0.3);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    src.playbackRate.value = 0.7 + Math.random() * 0.3;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 380;
+    lp.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(amp, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    src.connect(lp).connect(g).connect(out);
+    out.connect(this.fx);
+    src.start(now);
+    src.stop(now + 0.15);
   }
 
   // A whole roost going off at once: not a chitter but a ROAR of wings, dozens
@@ -916,20 +1029,21 @@ export class OceanAudio {
     o.stop(now + 0.13);
   }
 
-  // The blowhole. Two parts, the way it carries over water: the low pop of
-  // the flap opening, then the exhale itself — a burst of breath that dulls
-  // as the lungs empty.
+  // A dolphin vocalizing at the top of its leap: an echolocation click
+  // train, a rising-then-falling FM whistle, and the soft slap of the tail
+  // settling back in. Replaces the old blowhole chuff, which read as a
+  // breath rather than an animal calling out.
   //
-  // The shared noise bed is heavily pink (b0 = 0.997 * b0), so it has almost
-  // nothing left above a kilohertz; a bandpass up there passes silence and
-  // leaves you hearing the pop alone. So the breath is built the way the fire
-  // pops are: run the buffer fast to drag the spectrum up, high-pass the
-  // rumble out from under it, and shape it with a lowpass falling from bright
-  // to dull. A peaking filter parks a formant in the throat so it reads as an
-  // animal breathing rather than tape hiss. The falloff is gentle on purpose:
-  // a chuff crosses a hundred metres of flat water easily, which is exactly
+  // The click train runs the shared pink bed at 2.1-2.6x through a highpass
+  // and a narrow bandpass, the way the old chuff dragged the same bed up to
+  // build its own breath — pink noise has almost nothing above a kilohertz
+  // at rest, so it has to be resampled fast to leave anything for the filter
+  // to pass. The whistle is one FM sine (vibrato riding its own frequency)
+  // swept up then down, and the tail is a short lowpass-swept noise burst,
+  // quieter and darker than the clicks. Positional, and falls off the way
+  // chuff did: a call carries a long way over flat water, which is exactly
   // the range the pod is heard from.
-  chuff(x, z, k = 1) {
+  dolphinCall(x, z, k = 1) {
     if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 180) return;
@@ -939,52 +1053,88 @@ export class OceanAudio {
     const out = ctx.createStereoPanner();
     out.pan.value = pan;
     out.connect(this.fx);
+    const noiseBuf = this.noiseBuf;
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const floor = (v) => Math.max(v, 0.0002);
 
-    // the exhale
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const rate = 2.4 + Math.random() * 0.7;   // drag the pink spectrum up
-    src.playbackRate.value = rate;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 650;                 // clear the mud out from under it
-    hp.Q.value = 0.6;
-    const throat = ctx.createBiquadFilter();
-    throat.type = 'peaking';
-    throat.frequency.value = 1000 + Math.random() * 260;
-    throat.Q.value = 1.2;
-    throat.gain.value = 7;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(8600 + Math.random() * 1600, now);
-    lp.frequency.exponentialRampToValueAtTime(2600, now + 0.30);
-    lp.Q.value = 0.6;
-    const g = ctx.createGain();
-    // explosive attack, then the breath running out
-    const tail = 0.34 + Math.random() * 0.1;
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(amp, now + 0.010);
-    g.gain.exponentialRampToValueAtTime(amp * 0.45, now + 0.070);
-    g.gain.exponentialRampToValueAtTime(0.0008, now + tail);
-    src.connect(hp).connect(throat).connect(lp).connect(g).connect(out);
-    // start()'s duration is measured in BUFFER seconds, so a source running at
-    // 2.7x needs 2.7x of it to cover the same stretch of wall clock. Passing
-    // the envelope length raw cut the exhale off a third of the way through.
-    src.start(now, Math.random() * 3, (tail + 0.12) * rate);
+    // the click train (echolocation transient)
+    const clickCount = 3 + Math.floor(Math.random() * 3);
+    const clickPeak = floor(0.08 * amp);
+    let ct = now;
+    for (let i = 0; i < clickCount; i++) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      src.playbackRate.value = rand(2.1, 2.6);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = rand(2600, 3800);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = rand(4200, 6800);
+      bp.Q.value = 1.1;
+      const g = ctx.createGain();
+      const dur = 0.004 + Math.random() * 0.003;
+      g.gain.setValueAtTime(0.0001, ct);
+      g.gain.exponentialRampToValueAtTime(clickPeak, ct + 0.0008);
+      g.gain.exponentialRampToValueAtTime(0.001, ct + dur);
+      const offset = Math.random() * 3;
+      src.connect(hp).connect(bp).connect(g).connect(out);
+      src.start(ct, offset, dur + 0.01);
+      src.stop(ct + dur + 0.02);
+      ct += rand(0.014, 0.032);
+    }
 
-    // and the flap: a click felt under the breath, not a tone competing with
-    // it. Held long enough to read as a body and no longer, or the low sine
-    // becomes the loudest thing in the whole sound.
-    const o = ctx.createOscillator();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(215, now);
-    o.frequency.exponentialRampToValueAtTime(112, now + 0.03);
-    const og = ctx.createGain();
-    og.gain.setValueAtTime(amp * 0.1, now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    o.connect(og).connect(out);
-    o.start(now);
-    o.stop(now + 0.06);
+    // the whistle body: an FM sine sweep, up then down, with vibrato
+    const wStart = now + 0.015;
+    const wDur = rand(0.34, 0.52);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const baseFreq = rand(1500, 2100);
+    const peakFreq = baseFreq * rand(1.9, 2.5);
+    const endFreq = Math.max(baseFreq * rand(0.65, 0.85), 60);
+    osc.frequency.setValueAtTime(baseFreq, wStart);
+    osc.frequency.exponentialRampToValueAtTime(peakFreq, wStart + wDur * 0.38);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, wStart + wDur);
+    const vibrato = ctx.createOscillator();
+    vibrato.type = 'sine';
+    vibrato.frequency.value = rand(16, 26);
+    const vibratoGain = ctx.createGain();
+    vibratoGain.gain.value = rand(25, 55);
+    vibrato.connect(vibratoGain).connect(osc.frequency);
+    const wPeak = floor(0.12 * amp);
+    const wGain = ctx.createGain();
+    wGain.gain.setValueAtTime(0.0001, wStart);
+    wGain.gain.exponentialRampToValueAtTime(wPeak, wStart + 0.025);
+    wGain.gain.exponentialRampToValueAtTime(floor(wPeak * 0.55), wStart + wDur * 0.55);
+    wGain.gain.exponentialRampToValueAtTime(0.001, wStart + wDur);
+    osc.connect(wGain).connect(out);
+    osc.start(wStart);
+    osc.stop(wStart + wDur + 0.02);
+    vibrato.start(wStart);
+    vibrato.stop(wStart + wDur + 0.02);
+
+    // the tail, settling back onto the water after the call
+    const tStart = wStart + wDur * 0.55;
+    const tDur = rand(0.22, 0.36);
+    const tSrc = ctx.createBufferSource();
+    tSrc.buffer = noiseBuf;
+    tSrc.playbackRate.value = rand(1.4, 1.8);
+    const tHP = ctx.createBiquadFilter();
+    tHP.type = 'highpass';
+    tHP.frequency.value = 700;
+    const tLP = ctx.createBiquadFilter();
+    tLP.type = 'lowpass';
+    tLP.frequency.setValueAtTime(3800, tStart);
+    tLP.frequency.exponentialRampToValueAtTime(850, tStart + tDur);
+    const tPeak = floor(0.05 * amp);
+    const tGain = ctx.createGain();
+    tGain.gain.setValueAtTime(0.0001, tStart);
+    tGain.gain.exponentialRampToValueAtTime(tPeak, tStart + 0.02);
+    tGain.gain.exponentialRampToValueAtTime(0.001, tStart + tDur);
+    const tOffset = Math.random() * 3;
+    tSrc.connect(tHP).connect(tLP).connect(tGain).connect(out);
+    tSrc.start(tStart, tOffset, tDur + 0.01);
+    tSrc.stop(tStart + tDur + 0.02);
   }
 
   // how far under the player's head is (0 air → 1 submerged, pre-smoothed)
@@ -992,25 +1142,183 @@ export class OceanAudio {
     this.uwK = k;
   }
 
-  // a body hitting the water: a burst of filtered noise sweeping down
+  // A body hitting the water, built from a recording of one. A single swept
+  // noise burst never had the shape; a real splash has four parts:
+  //  1. the impact: a broadband burst that pushes in over ~12 ms rather than
+  //     clicking, humped at 1 kHz and falling about 5 dB an octave either
+  //     side, down to a whisper by 90 ms and closing toward 950 Hz as the
+  //     water folds over the hole (the recording's centroid drops to ~600 Hz
+  //     seventy milliseconds in, where the thump is most of what is left);
+  //  2. the thump under it: the body's own low band, 50 to 180 Hz, peaking a
+  //     good 60 ms after the burst and outlasting it by as much again;
+  //  3. the spray: a spatter humped near 1.5 kHz that fades over half a
+  //     second, pricked with a scatter of droplet ticks, four or five to the
+  //     hundred milliseconds, each well above the bed it lands on — past half
+  //     a second the ticks are all that is left of the splash;
+  //  4. the bubbles: the cavity itself ringing near 900 Hz as it closes, then
+  //     a chorus of soft sine chirps between 400 Hz and 1.1 kHz, each rising
+  //     a quarter to a half in pitch over 25 to 70 ms as it necks off, in the
+  //     window 50 to 550 ms after impact. These are what make it read as
+  //     water at all.
+  // The recording rolls off about 5 dB an octave above 1 kHz in every window,
+  // impact and spray alike, so one shelf over the whole event carries most of
+  // that rather than each layer's filter fighting for it.
+  // `intensity` is the size of the body: a toe in the shallows is short, high
+  // and thin; a dive is long, low and heavy. Not positional: every caller is
+  // the player's own body or something at the player's ear.
   splash(intensity = 0.6) {
     if (!this.master || this.muted) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.playbackRate.value = 1.2 + Math.random() * 0.5;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1400, now);
-    bp.frequency.exponentialRampToValueAtTime(320, now + 0.28);
-    bp.Q.value = 0.7;
-    const g = ctx.createGain();
-    const amp = 0.16 + 0.5 * intensity;
-    g.gain.setValueAtTime(amp, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.30 + intensity * 0.25);
-    src.connect(bp).connect(g).connect(this.fx);
-    src.start(now, Math.random() * 3, 0.6);
+    const k = Math.max(0, Math.min(1, intensity));
+    const hit = 0.28 + 0.55 * k; // the impact's gain; every other layer hangs off it
+    const white = this.whiteBuf;
+    const R = (a, b) => a + Math.random() * (b - a);
+    // the shared voicing: the recording's tilt, then an air lowpass (white
+    // noise has a top octave a recording of water does not)
+    const out = ctx.createBiquadFilter();
+    out.type = 'highshelf';
+    out.frequency.value = 1500;
+    out.gain.value = -7;
+    const air = ctx.createBiquadFilter();
+    air.type = 'lowpass';
+    air.frequency.value = 10000;
+    air.Q.value = 0.5;
+    out.connect(air).connect(this.fx);
+    // a noise voice: white through one bandpass (and an optional lowpass on
+    // its upper skirt) into one gain, running from t0 to t1
+    const voice = (freq, q, t0, t1, lp = 0) => {
+      const s = ctx.createBufferSource();
+      s.buffer = white;
+      s.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      let tail = s.connect(f);
+      if (lp) {
+        const l = ctx.createBiquadFilter();
+        l.type = 'lowpass';
+        l.frequency.value = lp;
+        l.Q.value = 0.6;
+        tail = tail.connect(l);
+      }
+      tail.connect(g).connect(out);
+      s.start(t0, Math.random() * white.duration);
+      s.stop(t1);
+      return { f, g };
+    };
+    // a bubble: a sine whose pitch climbs as the bubble necks off and closes
+    const chirp = (at, f0, rise, d, a) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f0, at);
+      o.frequency.exponentialRampToValueAtTime(f0 * rise, at + d);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(a, at + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + d + 0.02);
+      o.connect(g).connect(out);
+      o.start(at);
+      o.stop(at + d + 0.03);
+    };
+
+    // 1. the impact, its band closing down as the water folds over
+    {
+      const v = voice(1150 - 100 * k, 1.0, now, now + 0.45);
+      v.f.frequency.setValueAtTime(1150 - 100 * k, now + 0.05);
+      v.f.frequency.exponentialRampToValueAtTime(950, now + 0.085);
+      v.g.gain.setValueAtTime(0, now);
+      v.g.gain.linearRampToValueAtTime(hit, now + 0.012);
+      v.g.gain.setValueAtTime(hit, now + 0.046);
+      v.g.gain.exponentialRampToValueAtTime(hit * 0.5, now + 0.064);
+      v.g.gain.exponentialRampToValueAtTime(hit * 0.15, now + 0.098);
+      v.g.gain.exponentialRampToValueAtTime(hit * 0.03, now + 0.20);
+      v.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.40);
+      // the cavity ringing as it closes
+      chirp(now + 0.004, R(780, 950) * (1.1 - 0.25 * k), 1.12, 0.035, hit * 0.04);
+    }
+
+    // 2. the thump: a narrow low band needs a big gain to carry any energy,
+    // and a lowpass on its skirt so that gain does not leak into the mids
+    {
+      const v = voice(90 + 30 * (1 - k), 0.9, now, now + 0.21, 180);
+      const a = hit * (0.45 + 0.9 * k);
+      v.g.gain.setValueAtTime(0, now + 0.012);
+      v.g.gain.linearRampToValueAtTime(a * 0.6, now + 0.035);
+      v.g.gain.linearRampToValueAtTime(a, now + 0.07);
+      v.g.gain.setValueAtTime(a, now + 0.085);
+      v.g.gain.exponentialRampToValueAtTime(a * 0.16, now + 0.12);
+      v.g.gain.exponentialRampToValueAtTime(a * 0.1, now + 0.14);
+      v.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.20);
+    }
+
+    // 3. the spray
+    const len = 0.35 + 0.35 * k; // how long the droplets keep landing
+    {
+      const t0 = now + 0.03, t1 = now + len + 0.3;
+      const v = voice(1800, 0.6, t0, t1 + 0.05);
+      v.f.frequency.setValueAtTime(1800, t0);
+      v.f.frequency.exponentialRampToValueAtTime(1200, t1);
+      const a = hit * 0.2;
+      v.g.gain.setValueAtTime(0, t0);
+      v.g.gain.linearRampToValueAtTime(a, now + 0.09);
+      v.g.gain.setValueAtTime(a, now + 0.17);
+      v.g.gain.exponentialRampToValueAtTime(a * 0.3, now + 0.3);
+      v.g.gain.exponentialRampToValueAtTime(a * 0.1, now + len);
+      v.g.gain.exponentialRampToValueAtTime(0.0001, t1);
+      // a little near-DC noise on the spray's gain so it never sits still
+      const wob = ctx.createBufferSource();
+      wob.buffer = this.noiseBuf;
+      wob.loop = true;
+      wob.playbackRate.value = 0.5;
+      const wf = ctx.createBiquadFilter();
+      wf.type = 'bandpass';
+      wf.frequency.value = 25;
+      wf.Q.value = 0.5;
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0, t0);
+      wg.gain.linearRampToValueAtTime(a * 1.5, now + 0.15);
+      wg.gain.exponentialRampToValueAtTime(a * 0.2, now + len);
+      wg.gain.linearRampToValueAtTime(0, t1);
+      wob.connect(wf).connect(wg).connect(v.g.gain);
+      wob.start(t0, Math.random() * 3);
+      wob.stop(t1);
+      // the droplets: three tick voices, one per brightness, each with a
+      // time-sorted schedule so one gain param carries every tick in it
+      const voices = [2400, 3400, 5000].map((fc) => voice(fc * R(0.9, 1.1), 2.5, t0, t1));
+      const last = [t0, t0, t0];
+      const times = [];
+      const n = Math.round(12 + 18 * k);
+      for (let i = 0; i < n; i++) times.push(0.03 + Math.random() * (len + 0.1));
+      times.sort((p, q) => p - q);
+      for (const tt of times) {
+        const vi = Math.floor(Math.random() * 3);
+        const at = Math.max(now + tt, last[vi] + 0.003);
+        const fall = Math.exp(-tt / (0.2 + 0.2 * k)); // the spatter thins
+        const ta = a * R(1.5, 4.5) * fall;
+        const d = R(0.004, 0.012);
+        const g = voices[vi].g.gain;
+        g.setValueAtTime(0.0001, at);
+        g.linearRampToValueAtTime(ta, at + 0.0015);
+        g.exponentialRampToValueAtTime(0.0001, at + d);
+        last[vi] = at + d;
+      }
+    }
+
+    // 4. the bubbles: many and soft; the big ones ring lower, longer and
+    // a little softer still
+    {
+      const n = 10 + Math.round(10 * k + Math.random());
+      for (let i = 0; i < n; i++) {
+        const f0 = R(450, 1100) * (1.1 - 0.2 * k);
+        const d = R(0.025, 0.05) * Math.pow(700 / f0, 0.7);
+        const a = hit * R(0.018, 0.033) * Math.sqrt(f0 / 700);
+        chirp(now + 0.05 + Math.random() * (0.2 + 0.3 * k), f0, R(1.15, 1.5), d, a);
+      }
+    }
   }
 
   // one exhaled bubble: a tiny sine blip curling upward in pitch

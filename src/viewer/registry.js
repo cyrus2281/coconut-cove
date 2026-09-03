@@ -31,11 +31,15 @@ import { buildEel } from '../creatures/eel.js';
 import { buildLobster } from '../creatures/lobster.js';
 import { buildLionfishMesh } from '../creatures/lionfish.js';
 import { buildSeaCucumber, cucumberAssets, CUCUMBER_VARIANTS } from '../creatures/seacucumber.js';
+import {
+  gardenEelAssets, eelColonyMesh, stepEmergence, eelTarget, EEL_FAR,
+} from '../creatures/gardeneel.js';
 import { buildShark } from '../creatures/shark.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
+import { buildFlyingFoxKit, FOX_HANG_PITCH, FOX_FOOT } from '../creatures/flyingfox.js';
 import { buildOlmMesh } from '../creatures/olm.js';
 import { buildOctopusMesh, buildInkCloud } from '../creatures/octopus.js';
 import { buildSquidMesh, squidAssets } from '../creatures/squid.js';
@@ -530,6 +534,107 @@ export const CREATURES = [
             kit.mesh.setMatrixAt(0, _m);
             kit.mesh.instanceMatrix.needsUpdate = true;
           }
+        },
+      };
+    },
+  },
+  {
+    id: 'flyingfox', label: 'great flying fox', section: 'interior', env: 'beach',
+    build(rand) {
+      // three on one twig: enough to show the camp's spacing and a squabble
+      // rippling along the branch, few enough to study one
+      const N = 3;
+      const kit = buildFlyingFoxKit(N, rand);
+      const inst = new THREE.InstancedMesh(kit.geo, kit.mat, N);
+      inst.frustumCulled = false;
+      inst.receiveShadow = true;
+      const g = new THREE.Group();
+      g.add(inst);
+      const PERCH = 2.35; // the twig the claws close on
+      const branch = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.026, 0.034, 2.6, 8),
+        new THREE.MeshStandardMaterial({ color: 0x5e4a38, roughness: 0.95 }));
+      branch.rotation.z = Math.PI / 2;
+      branch.position.y = PERCH + 0.03;
+      branch.castShadow = true;
+      g.add(branch);
+      // framing: the whole stage, so the flight circuit stays in shot
+      const focus = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.9, 3.2));
+      focus.visible = false;
+      focus.position.y = 1.35;
+      g.add(focus);
+      const foxes = [];
+      for (let i = 0; i < N; i++) {
+        const tint = 0.84 + rand() * 0.24;
+        inst.setColorAt(i, new THREE.Color(tint, tint * (0.95 + rand() * 0.07), tint * 0.93));
+        foxes.push({
+          slot: (i - (N - 1) / 2) * 0.6, ph: rand() * Math.PI * 2,
+          hangYaw: rand() * Math.PI * 2, beat: rand() * Math.PI * 2,
+          fold: 1, flap: 0, beatW: 0, x: 0, z: 0, yaw: 0,
+        });
+      }
+      const state = { anim: 'roost' };
+      // a hanging fox pivots on its claws: swing the instance about FOX_FOOT
+      // so the grip stays on the twig and the body sways. YXZ, so the facing
+      // turns about the world's up and the head-down pitch follows it.
+      const hq = new THREE.Euler(0, 0, 0, 'YXZ');
+      const foot = new THREE.Vector3();
+      const hangAt = (b, t, jit) => {
+        const sway = Math.sin(t * 0.7 + b.ph) * 0.05;
+        hq.set(FOX_HANG_PITCH + sway * 0.5, b.hangYaw + jit, sway * 0.8);
+        _q.setFromEuler(hq);
+        foot.copy(FOX_FOOT).applyQuaternion(_q);
+        _v.set(b.slot - foot.x, PERCH - foot.y, -foot.z);
+        return _v;
+      };
+      return {
+        object: g, focus,
+        anims: [
+          { id: 'roost', label: 'roosting shrouded' },
+          { id: 'fan', label: 'fanning' },
+          { id: 'squabble', label: 'squabble' },
+          { id: 'fly', label: 'on the wing' },
+        ],
+        state,
+        tick(t, dt) {
+          const flying = state.anim === 'fly';
+          for (let i = 0; i < N; i++) {
+            const b = foxes[i];
+            let fold = 1, flap = 0, beatW = 0, jit = 0;
+            if (flying) { fold = 0; flap = 1; beatW = 19.5; }
+            else if (state.anim === 'fan' && i === 1) { fold = 0.52; flap = 0.5; beatW = 9; }
+            else if (state.anim === 'squabble' && Math.sin(t * 0.9 + b.ph) > -0.3) {
+              fold = 0.3; flap = 0.9; beatW = 21; jit = Math.sin(t * 25 + b.ph) * 0.22;
+            }
+            b.fold += (fold - b.fold) * Math.min(dt * 3.5, 1);
+            b.flap += (flap - b.flap) * Math.min(dt * 4, 1);
+            b.beatW += (beatW - b.beatW) * Math.min(dt * 4, 1);
+            b.beat += b.beatW * dt;
+            kit.folds[i] = b.fold; kit.flaps[i] = b.flap; kit.beats[i] = b.beat;
+            if (!flying) {
+              _m.compose(hangAt(b, t, jit), _q, _s.setScalar(1));
+              inst.setMatrixAt(i, _m);
+              b.x = b.slot; b.z = 0;
+              continue;
+            }
+            // a slow, heavy circuit of the stage, three abreast on the beat
+            const ang = b.ph + t * 0.5;
+            const x = Math.sin(ang) * 1.7, z = Math.cos(ang) * 1.7;
+            const y = 1.75 + Math.sin(b.beat) * 0.03 + Math.sin(t * 0.4 + b.ph) * 0.12;
+            const dx = x - b.x, dz = z - b.z;
+            if (dx * dx + dz * dz > 1e-8) b.yaw = Math.atan2(dx, dz);
+            b.x = x; b.z = z;
+            hq.set(FOX_HANG_PITCH * b.fold + 0.04 * (1 - b.fold), b.yaw, -0.22 * (1 - b.fold));
+            _q.setFromEuler(hq);
+            _v.set(x, y, z);
+            _s.setScalar(1);
+            _m.compose(_v, _q, _s);
+            inst.setMatrixAt(i, _m);
+          }
+          kit.foldAttr.needsUpdate = true;
+          kit.flapAttr.needsUpdate = true;
+          kit.beatAttr.needsUpdate = true;
+          inst.instanceMatrix.needsUpdate = true;
         },
       };
     },
@@ -1454,6 +1559,59 @@ export const CREATURES = [
           rig.pose(state.contract, Math.sin(t * 0.11) * 0.013);
           // a slow heading sway walks the light across the warts
           root.rotation.y = Math.sin(t * 0.2) * 0.55;
+        },
+      };
+    },
+  },
+  {
+    id: 'gardenEel', label: 'spotted garden eel', section: 'reef', env: 'water',
+    build(rand) {
+      // a corner of a colony: nine eels on a patch of the bench, all facing
+      // the same way the island's do (heads into the swell — here, toward
+      // the camera), so the arcs, the blotches and the bow read together
+      const assets = gardenEelAssets();
+      const fx = 0.48, fz = 0.88; // where the heads point
+      const yaw0 = Math.atan2(-fz, fx);
+      const eels = [];
+      for (let i = 0; i < 400 && eels.length < 9; i++) {
+        const a = rand() * Math.PI * 2, f = Math.sqrt(rand());
+        const x = Math.cos(a) * 0.62 * f, z = Math.sin(a) * 0.42 * f;
+        if (eels.some((e) => Math.hypot(e.x - x, e.z - z) < 0.3)) continue;
+        eels.push({
+          x, y: 0, z, yaw: yaw0 + (rand() - 0.5) * 0.3, lean: 0.04 + rand() * 0.16,
+          size: 0.82 + rand() * 0.36, u0: 0.2 + rand() * 0.25, phi: 0.85 + rand() * 0.7,
+          phase: rand() * Math.PI * 2, ampK: 0.7 + rand() * 0.6, up: 0.78 + rand() * 0.22,
+          jit: (rand() - 0.5) * 0.1, rate: 0.85 + rand() * 0.3,
+        });
+      }
+      const col = eelColonyMesh(eels, assets, { name: 'viewer' });
+      const state = { anim: 'swaying', last: null, wave: 0 };
+      return {
+        object: col.mesh,
+        anims: [
+          { id: 'swaying', label: 'swaying' },
+          { id: 'retreating', label: 'retreating' },
+          { id: 'gone', label: 'gone' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== state.last) { state.last = state.anim; state.wave = 0; }
+          state.wave += dt;
+          // the retreat as the island plays it: a diver coming in along the
+          // eels' own line of sight, from 7.5 m out to 4.6 m in about four
+          // seconds and hanging there, so the eels facing the approach go
+          // first, down to the heads, and the back row settles a little higher
+          const dd = Math.max(7.5 - state.wave * 0.75, 4.6);
+          for (let i = 0; i < col.n; i++) {
+            const E = eels[i];
+            let target = E.up;
+            if (state.anim === 'gone') target = 0;
+            else if (state.anim === 'retreating') {
+              target = Math.min(eelTarget(dd - (E.x * fx + E.z * fz), EEL_FAR, 0, E.jit), E.up);
+            }
+            col.emerge[i] = stepEmergence(col.emerge[i], target, dt, E.rate);
+          }
+          col.attr.needsUpdate = true;
         },
       };
     },
