@@ -332,6 +332,89 @@ export class OceanAudio {
     }
   }
 
+  // the reef heron flushing: one to three hoarse guttural "kraak"s, low and
+  // torn, with none of the tern's ring. A sawtooth pair a few cents apart
+  // tears up and slurs down through two throaty formants, a hard slow square
+  // tremolo on the gain gravels it, and a puff of breath fronts each attack.
+  // Positional like the tern, so the croak comes off the bird as it lifts.
+  heronCroak(x, z) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 110) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.30 / (1 + dist * 0.045);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const n = 1 + (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0);
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const dur = 0.30 + Math.random() * 0.12;
+      const f0 = 330 + Math.random() * 90;   // hoarse and low
+      const t0 = now + at, t1 = t0 + dur;
+      const og = ctx.createGain();
+      og.gain.value = 0;
+      og.connect(out);
+      // the throat: a chest band and a nasal edge off one feed
+      const feed = ctx.createGain();
+      feed.gain.value = 0.35;
+      for (const [fc, q, lv] of [[900 + Math.random() * 250, 1.1, 1.0], [1900 + Math.random() * 300, 3, 0.6]]) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = fc;
+        bp.Q.value = q;
+        const bg = ctx.createGain();
+        bg.gain.value = lv;
+        feed.connect(bp).connect(bg).connect(og);
+      }
+      for (const det of [0, 9 + Math.random() * 10]) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.detune.value = det;
+        o.frequency.setValueAtTime(f0 * 0.85, t0);
+        o.frequency.exponentialRampToValueAtTime(f0 * 1.05, t0 + 0.06);
+        o.frequency.exponentialRampToValueAtTime(f0 * 0.72, t1);
+        o.connect(feed);
+        o.start(t0);
+        o.stop(t1 + 0.05);
+      }
+      og.gain.setValueAtTime(0, t0);
+      og.gain.linearRampToValueAtTime(amp, t0 + 0.025);
+      og.gain.setValueAtTime(amp * 0.85, t0 + dur * 0.6);
+      og.gain.linearRampToValueAtTime(0, t1);
+      // the gravel: a hard low tremolo on the gain, slower than the tern's
+      // rasp and slowing as the syllable runs down
+      const rasp = ctx.createOscillator();
+      rasp.type = 'square';
+      rasp.frequency.setValueAtTime(58 + Math.random() * 18, t0);
+      rasp.frequency.linearRampToValueAtTime(42 + Math.random() * 10, t1);
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0, t0);
+      rg.gain.linearRampToValueAtTime(amp * 0.55, t0 + 0.04);
+      rg.gain.linearRampToValueAtTime(0, t1);
+      rasp.connect(rg).connect(og.gain);
+      rasp.start(t0);
+      rasp.stop(t1 + 0.05);
+      // the breath on the attack
+      const nb = ctx.createBufferSource();
+      nb.buffer = this.noiseBuf;
+      nb.playbackRate.value = 1.6;
+      const nf = ctx.createBiquadFilter();
+      nf.type = 'bandpass';
+      nf.frequency.value = 2200;
+      nf.Q.value = 0.8;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0, t0);
+      ng.gain.linearRampToValueAtTime(amp * 0.35, t0 + 0.02);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+      nb.connect(nf).connect(ng).connect(out);
+      nb.start(t0);
+      nb.stop(t0 + 0.2);
+      at += dur + 0.10 + Math.random() * 0.12;
+    }
+  }
+
   // a bat's social chitter: a fast run of tiny down-slurred squeaks, right
   // at the top of the mix and very quiet — half-heard once, at dusk
   chitter(x, z) {

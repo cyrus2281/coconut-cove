@@ -35,6 +35,7 @@ import { buildPalms } from './world/palms.js';
 import { buildScatter } from './world/scatter.js';
 import { buildPandanus } from './world/pandanus.js';
 import { buildBirds } from './world/birds.js';
+import { buildHeron } from './world/heron.js';
 import { buildFootprints } from './world/footprints.js';
 import { buildSandcastles } from './world/sandcastle.js';
 import { buildCrabs } from './world/crabs.js';
@@ -297,6 +298,10 @@ function worldPhases(w) {
     { label: 'waking the birds', weight: 0.03, run() {
       w.birds = buildBirds(player, audio);
       scene.add(w.birds.group);
+      // the reef heron works the wet sand off its own stream; it wades toward
+      // the silverside schools, so it wants to know where they are
+      w.heron = buildHeron(player, audio, w.fish);
+      scene.add(w.heron.group);
       // the nests the turtles leave behind, and the boils they become. Built
       // before the turtles: each one hands her finished pit straight to it.
       w.hatchlings = buildHatchlings(footprints, w.birds, sky);
@@ -475,7 +480,7 @@ function disposeWorld() {
     world.crabs.group,
     world.coconutCrab.group, world.parrots.group, world.gecko.group, world.monitor.group,
     world.frogs.group, world.hermits.group, world.fish.group, world.flyingfish.group,
-    world.birds.group, world.turtles.group, world.hatchlings.group,
+    world.birds.group, world.heron.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
     world.dolphins.group, world.whaleshark.group,
@@ -575,6 +580,7 @@ function rebuildShadowTrackers() {
   // the frogs
   const roots = (g) => { if (g) for (const c of g.children) _shadowRoots.push(c); };
   roots(world.birds.group);
+  roots(world.heron.group);
   roots(world.crabs.group);
   roots(world.hermits.group);
   roots(world.turtles.group);
@@ -1007,6 +1013,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.whaleshark.update(t, dt); // after the sky too: its calendar reads the day clock
   world.fish.update(t, dt);
+  world.heron.update(t, dt); // after the fish: it reads where the schools are
   world.flyingfish.update(t, dt);
   world.turtles.update(t, dt);
   world.hatchlings.update(t, dt); // after the turtles: a pit closed this tick counts
@@ -1109,6 +1116,7 @@ window.__beach = {
     state: () => volcano.state(),
   },
   get birds() { return world.birds; },
+  get heron() { return world.heron; },
   get turtles() { return world.turtles; },
   get hatchlings() { return world.hatchlings; },
   get horizon() { return world.horizon; },
@@ -1366,6 +1374,20 @@ window.__beach = {
     const x = p.x + Math.sin(bearing) * dist, z = p.z + Math.cos(bearing) * dist;
     this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), -0.28);
     return { species: f.species, state: f.state, at: [+p.x.toFixed(1), +p.z.toFixed(1)] };
+  },
+  // stand off the reef heron on the beach side, looking out at it against
+  // the water. It flushes at 5.5 m, so the default keeps you just outside.
+  heronview(n = 0, dist = 8) {
+    const he = world.heron;
+    if (!he.list.length) return 'no heron on this island';
+    const h = he.list[n % he.list.length];
+    const az = Math.atan2(h.pos.z, h.pos.x);
+    const x = h.pos.x - Math.cos(az) * dist, z = h.pos.z - Math.sin(az) * dist;
+    this.teleport(x, z, yawToward(x, z, h.pos.x, h.pos.z), -0.12);
+    return {
+      heron: n, at: [+h.pos.x.toFixed(1), +h.pos.z.toFixed(1)], state: h.state,
+      tide: +uniforms.uTide.value.toFixed(2),
+    };
   },
   // sit on the fig's rope swing from wherever you are (W/S pump, space flies)
   swing() {

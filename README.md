@@ -186,7 +186,12 @@ Everything is generated at startup from seeded noise — geometry, textures
   clearing again by the middle of the night. The island seed keeps the
   calendar, so a given seed always rumbles on the same nights.
 - **Life & air** — greater crested terns that soar, glide down, land, hop
-  about and flush (grating off indignantly) when you walk up; ghost crabs that scuttle
+  about and flush (grating off indignantly) when you walk up; a Pacific reef
+  heron, slate-grey and hunched on short greenish legs, that works the wet
+  sand and the flats when the tide is out with a slow high-stepping wade,
+  freezes, and strikes where the silversides are, resting on one leg through
+  the high water and croaking off to the next beach if you close to a few
+  metres; ghost crabs that scuttle
   sideways, dodge surges and stitch tiny wave-washed tracks; fish schools
   patrolling the shallows that scatter when you wade in; a green sea turtle
   that hauls out on random nights to dig a nest and slip away before dawn;

@@ -73,7 +73,10 @@ export const GROUPS = [
 // and inverted below. A tag is matched whole, so `bird` finds the tern and
 // the parrot without `blackbird` having to exist.
 const ALIASES = {
-  bird: ['tern', 'parrot'],
+  bird: ['tern', 'parrot', 'heron'],
+  egret: ['heron'],
+  wader: ['heron'],
+  shorebird: ['heron'],
   seabird: ['tern'],
   eclectus: ['parrot'],
   cave: ['bat', 'olm', 'cricket', 'dripstone', 'glowworms', 'cavepool'],

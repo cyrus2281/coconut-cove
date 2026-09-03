@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { buildTern } from '../creatures/tern.js';
+import { buildHeron } from '../creatures/heron.js';
 import { buildCrab } from '../creatures/crab.js';
 import { buildCoconutCrab } from '../creatures/coconutcrab.js';
 import { buildEclectusFlock } from '../creatures/eclectus.js';
@@ -131,6 +132,31 @@ export const CREATURES = [
             : state.anim === 'glide' ? Math.sin(t * 0.6) * 0.14 : 0;
           const pitch = down ? 0 : state.anim === 'glide' ? -0.04 : 0.02;
           g.rotation.z += (bank - g.rotation.z) * Math.min(dt * 2.5, 1);
+          g.rotation.x += (pitch - g.rotation.x) * Math.min(dt * 2.5, 1);
+        },
+      };
+    },
+  },
+  {
+    id: 'heron', label: 'reef heron', section: 'shore', env: 'beach',
+    build(rand) {
+      const heron = buildHeron(undefined, rand);
+      const state = { anim: 'stalk' };
+      heron.group.position.y = heron.standY;
+      return {
+        object: heron.group,
+        anims: heron.anims,
+        state,
+        tick(t, dt) {
+          heron.play(state.anim);
+          heron.update(dt, { speed: 0.18 });
+          // on the studio sand for the four standing clips, up in clear air
+          // for the two flying ones
+          const up = state.anim === 'fly' || state.anim === 'glide';
+          const g = heron.group;
+          const y = up ? 1.1 : heron.standY;
+          g.position.y += (y - g.position.y) * Math.min(dt * 3, 1);
+          const pitch = up ? (state.anim === 'glide' ? -0.03 : 0.02) : 0;
           g.rotation.x += (pitch - g.rotation.x) * Math.min(dt * 2.5, 1);
         },
       };
