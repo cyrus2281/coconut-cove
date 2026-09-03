@@ -147,6 +147,20 @@ export const AUDIO_TRACKS = [
     },
   }),
   oneShot({
+    id: 'aud-heron', label: 'heron croak', layer: 'fx',
+    blurb: 'the reef heron flushing: one to three hoarse guttural kraaks, low and torn, a puff of breath on each attack. Croaked from wherever the bird lifts off, so it pans and thins with distance.',
+    spec: 'one to three syllables · sawtooth pair 330 to 420 Hz tearing up then slurring to 0.72x · bandpass 900 and 1900 Hz · square tremolo 58 to 42 Hz on the gain · noise breath at 2.2 kHz',
+    anims: [
+      { id: 'near', label: 'flushed at your feet' },
+      { id: 'far', label: 'down the beach' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 1); },
+    shot(audio, s) {
+      const q = s.ahead(s.pose === 'far' ? 55 : 5);
+      audio.heronCroak(q.x, q.z);
+    },
+  }),
+  oneShot({
     id: 'aud-chitter', label: 'bat chitter', layer: 'fx',
     blurb: 'one bat in the dusk crowd talking on the wing: a fast run of tiny down-slurred squeaks, very quiet and gone in a blink.',
     spec: 'four to six triangle squeaks · 5.4 to 7.3 kHz sliding down · 26 ms each',

@@ -17,8 +17,6 @@ adding more.
   turtle hatchlings, so a frigatebird could join the boil scene.
 - **Terns and noddies** working the fusilier bait ball offshore — dipping to
   the surface where the school boils.
-- **Pacific reef heron** (*Egretta sacra*) — a solitary stalker of the swash
-  line and reef flats at low tide, in either its slate-grey or white morph.
 - **Collared kingfisher** (*Todiramphus chloris*) — the ubiquitous
   Indo-Pacific shore bird: a flash of turquoise and a loud call from a
   driftwood or mangrove-height perch.

@@ -325,6 +325,23 @@ export function makeAudit(deps) {
       if (hc.h > 4) { fails.push('hermit up in the dunes'); break; }
       if (hc.size > 0.2) { fails.push('hermit in an impossible shell'); break; }
     }
+    // the reef heron keeps to sandy shores: on the wet sand or wading, never
+    // out in deep water or up a cliff (between beaches it is in the air)
+    const he = world.heron;
+    if (he) {
+      notes.herons = he.list.length;
+      if (!he.list.length) fails.push('no reef heron');
+      for (const h of he.list) {
+        const haz = Math.atan2(h.pos.z, h.pos.x);
+        if (!isSandyShore(haz)) { fails.push('heron on a cliff shore'); break; }
+        if (![h.pos.x, h.pos.y, h.pos.z].every(Number.isFinite)) { fails.push('heron NaN'); break; }
+        if (h.state !== 'flush') {
+          const rel = islandHeight(h.pos.x, h.pos.z) - uniforms.uTide.value;
+          if (rel < -0.6) { fails.push('heron swimming'); break; }
+          if (rel > 3.5) { fails.push('heron up in the dunes'); break; }
+        }
+      }
+    } else fails.push('no reef heron');
     const fb = world.fig.base;
     if (fb) {
       const bio = biomeAt(fb.x, fb.z);
