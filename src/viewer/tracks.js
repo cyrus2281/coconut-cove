@@ -219,8 +219,8 @@ export const AUDIO_TRACKS = [
   }),
   oneShot({
     id: 'aud-splash', label: 'splash', layer: 'fx',
-    blurb: 'a body meeting the water: a burst of noise sweeping down as it closes over.',
-    spec: 'noise burst · bandpass sweep 1400 to 320 Hz · 300 to 550 ms decay',
+    blurb: 'a body meeting the water, built from a recording of one: the impact pushing in and closing over, the thump of the body under it, a spatter of droplets landing back for half a second, and a chorus of bubbles rising in pitch as they neck off. A step in is short, high and thin; a dive is long, low and heavy.',
+    spec: 'impact: white noise, bandpass 1.1 kHz closing to 950 Hz, 12 ms attack, gone by 90 ms · thump: bandpass 90 to 120 Hz peaking 70 ms in · spray: bandpass 1.8 kHz sliding to 1.2 kHz over 0.65 to 1 s, 12 to 30 droplet ticks at 2.4 / 3.4 / 5 kHz · 10 to 21 sine bubbles 400 to 1100 Hz rising 1.15 to 1.5x over 25 to 70 ms · a 7 dB shelf down from 1.5 kHz and a 10 kHz lowpass over all of it',
     anims: [
       { id: 'step', label: 'a step in' },
       { id: 'dive', label: 'a dive' },

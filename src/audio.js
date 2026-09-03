@@ -142,6 +142,13 @@ export class OceanAudio {
     this.uwBed = mkLayer({ id: 'uw', kind: 'uw', freq: 210, q: 0.7, rate: 0.62 });
     this.uwK = 0;
     this.noiseBuf = buf;
+    // and one second of white noise for the splash: the pink bed above is too
+    // dark for droplets and spray, whose whole character is the top end
+    const wlen = ctx.sampleRate;
+    const wbuf = ctx.createBuffer(1, wlen, ctx.sampleRate);
+    const wd = wbuf.getChannelData(0);
+    for (let i = 0; i < wlen; i++) wd[i] = Math.random() * 2 - 1;
+    this.whiteBuf = wbuf;
     this._nextPop = 0;
 
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, ctx.currentTime, 1.2);
@@ -909,25 +916,183 @@ export class OceanAudio {
     this.uwK = k;
   }
 
-  // a body hitting the water: a burst of filtered noise sweeping down
+  // A body hitting the water, built from a recording of one. A single swept
+  // noise burst never had the shape; a real splash has four parts:
+  //  1. the impact: a broadband burst that pushes in over ~12 ms rather than
+  //     clicking, humped at 1 kHz and falling about 5 dB an octave either
+  //     side, down to a whisper by 90 ms and closing toward 950 Hz as the
+  //     water folds over the hole (the recording's centroid drops to ~600 Hz
+  //     seventy milliseconds in, where the thump is most of what is left);
+  //  2. the thump under it: the body's own low band, 50 to 180 Hz, peaking a
+  //     good 60 ms after the burst and outlasting it by as much again;
+  //  3. the spray: a spatter humped near 1.5 kHz that fades over half a
+  //     second, pricked with a scatter of droplet ticks, four or five to the
+  //     hundred milliseconds, each well above the bed it lands on — past half
+  //     a second the ticks are all that is left of the splash;
+  //  4. the bubbles: the cavity itself ringing near 900 Hz as it closes, then
+  //     a chorus of soft sine chirps between 400 Hz and 1.1 kHz, each rising
+  //     a quarter to a half in pitch over 25 to 70 ms as it necks off, in the
+  //     window 50 to 550 ms after impact. These are what make it read as
+  //     water at all.
+  // The recording rolls off about 5 dB an octave above 1 kHz in every window,
+  // impact and spray alike, so one shelf over the whole event carries most of
+  // that rather than each layer's filter fighting for it.
+  // `intensity` is the size of the body: a toe in the shallows is short, high
+  // and thin; a dive is long, low and heavy. Not positional: every caller is
+  // the player's own body or something at the player's ear.
   splash(intensity = 0.6) {
     if (!this.master || this.muted) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.playbackRate.value = 1.2 + Math.random() * 0.5;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1400, now);
-    bp.frequency.exponentialRampToValueAtTime(320, now + 0.28);
-    bp.Q.value = 0.7;
-    const g = ctx.createGain();
-    const amp = 0.16 + 0.5 * intensity;
-    g.gain.setValueAtTime(amp, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.30 + intensity * 0.25);
-    src.connect(bp).connect(g).connect(this.fx);
-    src.start(now, Math.random() * 3, 0.6);
+    const k = Math.max(0, Math.min(1, intensity));
+    const hit = 0.28 + 0.55 * k; // the impact's gain; every other layer hangs off it
+    const white = this.whiteBuf;
+    const R = (a, b) => a + Math.random() * (b - a);
+    // the shared voicing: the recording's tilt, then an air lowpass (white
+    // noise has a top octave a recording of water does not)
+    const out = ctx.createBiquadFilter();
+    out.type = 'highshelf';
+    out.frequency.value = 1500;
+    out.gain.value = -7;
+    const air = ctx.createBiquadFilter();
+    air.type = 'lowpass';
+    air.frequency.value = 10000;
+    air.Q.value = 0.5;
+    out.connect(air).connect(this.fx);
+    // a noise voice: white through one bandpass (and an optional lowpass on
+    // its upper skirt) into one gain, running from t0 to t1
+    const voice = (freq, q, t0, t1, lp = 0) => {
+      const s = ctx.createBufferSource();
+      s.buffer = white;
+      s.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      let tail = s.connect(f);
+      if (lp) {
+        const l = ctx.createBiquadFilter();
+        l.type = 'lowpass';
+        l.frequency.value = lp;
+        l.Q.value = 0.6;
+        tail = tail.connect(l);
+      }
+      tail.connect(g).connect(out);
+      s.start(t0, Math.random() * white.duration);
+      s.stop(t1);
+      return { f, g };
+    };
+    // a bubble: a sine whose pitch climbs as the bubble necks off and closes
+    const chirp = (at, f0, rise, d, a) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f0, at);
+      o.frequency.exponentialRampToValueAtTime(f0 * rise, at + d);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(a, at + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + d + 0.02);
+      o.connect(g).connect(out);
+      o.start(at);
+      o.stop(at + d + 0.03);
+    };
+
+    // 1. the impact, its band closing down as the water folds over
+    {
+      const v = voice(1150 - 100 * k, 1.0, now, now + 0.45);
+      v.f.frequency.setValueAtTime(1150 - 100 * k, now + 0.05);
+      v.f.frequency.exponentialRampToValueAtTime(950, now + 0.085);
+      v.g.gain.setValueAtTime(0, now);
+      v.g.gain.linearRampToValueAtTime(hit, now + 0.012);
+      v.g.gain.setValueAtTime(hit, now + 0.046);
+      v.g.gain.exponentialRampToValueAtTime(hit * 0.5, now + 0.064);
+      v.g.gain.exponentialRampToValueAtTime(hit * 0.15, now + 0.098);
+      v.g.gain.exponentialRampToValueAtTime(hit * 0.03, now + 0.20);
+      v.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.40);
+      // the cavity ringing as it closes
+      chirp(now + 0.004, R(780, 950) * (1.1 - 0.25 * k), 1.12, 0.035, hit * 0.04);
+    }
+
+    // 2. the thump: a narrow low band needs a big gain to carry any energy,
+    // and a lowpass on its skirt so that gain does not leak into the mids
+    {
+      const v = voice(90 + 30 * (1 - k), 0.9, now, now + 0.21, 180);
+      const a = hit * (0.45 + 0.9 * k);
+      v.g.gain.setValueAtTime(0, now + 0.012);
+      v.g.gain.linearRampToValueAtTime(a * 0.6, now + 0.035);
+      v.g.gain.linearRampToValueAtTime(a, now + 0.07);
+      v.g.gain.setValueAtTime(a, now + 0.085);
+      v.g.gain.exponentialRampToValueAtTime(a * 0.16, now + 0.12);
+      v.g.gain.exponentialRampToValueAtTime(a * 0.1, now + 0.14);
+      v.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.20);
+    }
+
+    // 3. the spray
+    const len = 0.35 + 0.35 * k; // how long the droplets keep landing
+    {
+      const t0 = now + 0.03, t1 = now + len + 0.3;
+      const v = voice(1800, 0.6, t0, t1 + 0.05);
+      v.f.frequency.setValueAtTime(1800, t0);
+      v.f.frequency.exponentialRampToValueAtTime(1200, t1);
+      const a = hit * 0.2;
+      v.g.gain.setValueAtTime(0, t0);
+      v.g.gain.linearRampToValueAtTime(a, now + 0.09);
+      v.g.gain.setValueAtTime(a, now + 0.17);
+      v.g.gain.exponentialRampToValueAtTime(a * 0.3, now + 0.3);
+      v.g.gain.exponentialRampToValueAtTime(a * 0.1, now + len);
+      v.g.gain.exponentialRampToValueAtTime(0.0001, t1);
+      // a little near-DC noise on the spray's gain so it never sits still
+      const wob = ctx.createBufferSource();
+      wob.buffer = this.noiseBuf;
+      wob.loop = true;
+      wob.playbackRate.value = 0.5;
+      const wf = ctx.createBiquadFilter();
+      wf.type = 'bandpass';
+      wf.frequency.value = 25;
+      wf.Q.value = 0.5;
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0, t0);
+      wg.gain.linearRampToValueAtTime(a * 1.5, now + 0.15);
+      wg.gain.exponentialRampToValueAtTime(a * 0.2, now + len);
+      wg.gain.linearRampToValueAtTime(0, t1);
+      wob.connect(wf).connect(wg).connect(v.g.gain);
+      wob.start(t0, Math.random() * 3);
+      wob.stop(t1);
+      // the droplets: three tick voices, one per brightness, each with a
+      // time-sorted schedule so one gain param carries every tick in it
+      const voices = [2400, 3400, 5000].map((fc) => voice(fc * R(0.9, 1.1), 2.5, t0, t1));
+      const last = [t0, t0, t0];
+      const times = [];
+      const n = Math.round(12 + 18 * k);
+      for (let i = 0; i < n; i++) times.push(0.03 + Math.random() * (len + 0.1));
+      times.sort((p, q) => p - q);
+      for (const tt of times) {
+        const vi = Math.floor(Math.random() * 3);
+        const at = Math.max(now + tt, last[vi] + 0.003);
+        const fall = Math.exp(-tt / (0.2 + 0.2 * k)); // the spatter thins
+        const ta = a * R(1.5, 4.5) * fall;
+        const d = R(0.004, 0.012);
+        const g = voices[vi].g.gain;
+        g.setValueAtTime(0.0001, at);
+        g.linearRampToValueAtTime(ta, at + 0.0015);
+        g.exponentialRampToValueAtTime(0.0001, at + d);
+        last[vi] = at + d;
+      }
+    }
+
+    // 4. the bubbles: many and soft; the big ones ring lower, longer and
+    // a little softer still
+    {
+      const n = 10 + Math.round(10 * k + Math.random());
+      for (let i = 0; i < n; i++) {
+        const f0 = R(450, 1100) * (1.1 - 0.2 * k);
+        const d = R(0.025, 0.05) * Math.pow(700 / f0, 0.7);
+        const a = hit * R(0.018, 0.033) * Math.sqrt(f0 / 700);
+        chirp(now + 0.05 + Math.random() * (0.2 + 0.3 * k), f0, R(1.15, 1.5), d, a);
+      }
+    }
   }
 
   // one exhaled bubble: a tiny sine blip curling upward in pitch
