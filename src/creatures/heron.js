@@ -82,8 +82,8 @@ const PAL = {
   slate: new THREE.Color(0x565d66), slateDk: new THREE.Color(0x474d55),
   slateBn: new THREE.Color(0x565755), under: new THREE.Color(0x6e767d),
   shaft: new THREE.Color(0x7d848a), coal: new THREE.Color(0x373c42),
-  billTop: new THREE.Color(0x4f493d), billSide: new THREE.Color(0x9c8748),
-  billLow: new THREE.Color(0xbfa84e), billTip: new THREE.Color(0x35332c),
+  billTop: new THREE.Color(0x3e3a33), billSide: new THREE.Color(0x7d6d47),
+  billLow: new THREE.Color(0xa8944c), billTip: new THREE.Color(0x2e2c27),
   skin: new THREE.Color(0x8b9152), foot: new THREE.Color(0xb9b648),
   claw: new THREE.Color(0x3a3a34),
 };
@@ -286,7 +286,7 @@ function bodyTexture() {
 // its base in small scallops, the head in tiny close feathers under a darker
 // crown, with the narrow white chin streak of the dark morph and the bare
 // greenish-yellow lores between eye and bill.
-const NECK_LEN = 0.170;               // neck base to skull
+const NECK_LEN = 0.150;               // neck base to skull
 const HEAD_LEN = 0.065;               // skull to bill base
 const NECK_TOTAL = NECK_LEN + HEAD_LEN;
 const NECK_T = NECK_LEN / NECK_TOTAL;
@@ -404,7 +404,7 @@ const bodyW = curve([[0, 0.0001], [0.02, 0.018], [0.05, 0.028], [0.10, 0.035], [
   [0.45, 0.042], [0.60, 0.039], [0.75, 0.032], [0.88, 0.021], [0.96, 0.009], [1, 0.0001]]);
 const bodyH = curve([[0, 0.0001], [0.02, 0.028], [0.05, 0.042], [0.10, 0.049], [0.18, 0.052], [0.30, 0.054],
   [0.45, 0.054], [0.60, 0.049], [0.75, 0.040], [0.88, 0.026], [0.96, 0.011], [1, 0.0001]]);
-const bodyLo = curve([[0, 0.0001], [0.02, 0.022], [0.05, 0.040], [0.10, 0.054], [0.18, 0.062], [0.30, 0.066],
+const bodyLo = curve([[0, 0.0001], [0.02, 0.030], [0.05, 0.048], [0.10, 0.058], [0.18, 0.064], [0.30, 0.066],
   [0.45, 0.063], [0.60, 0.053], [0.75, 0.039], [0.88, 0.023], [0.96, 0.009], [1, 0.0001]]);
 const bodyNT = curve([[0, 2.2], [0.3, 2.3], [1, 2.3]]);
 const bodyNB = curve([[0, 2.2], [0.3, 2.4], [1, 2.3]]);
@@ -446,19 +446,19 @@ function clearZ(x0, y0, dx, dy, len, clear) {
 // hunched S is buried in the breast feathers. t0 = neck base, NECK_T = the
 // back of the skull, t1 = the bill base.
 const NECK_DEG = 60;
-const NECK_BASE = new THREE.Vector3(0.108, 0.004, 0);
+const NECK_BASE = new THREE.Vector3(0.098, -0.018, 0);
 const NECK_DIR = new THREE.Vector3(Math.cos(NECK_DEG * D), Math.sin(NECK_DEG * D), 0);
 const N_BONES = 5;                    // neck bones; the head bone follows
 const NECK_SEG = NECK_LEN / N_BONES;
 const NS_NECK = 72, NR_NECK = 22;
 // a thick bib at the base thinning to a slim neck just behind the skull,
 // which swells round again, deep at the eye, and closes onto the bill
-const neckW = curve([[0, 0.027], [0.15, 0.0235], [0.35, 0.020], [0.55, 0.0175], [0.72, 0.0160],
-  [0.79, 0.022], [0.84, 0.030], [0.90, 0.028], [0.95, 0.019], [1, 0.0105]]);
-const neckUp = curve([[0, 0.028], [0.15, 0.025], [0.35, 0.021], [0.55, 0.0185], [0.72, 0.017],
-  [0.79, 0.026], [0.84, 0.033], [0.90, 0.029], [0.95, 0.018], [1, 0.010]]);
-const neckLo = curve([[0, 0.032], [0.15, 0.028], [0.35, 0.023], [0.55, 0.020], [0.72, 0.018],
-  [0.79, 0.021], [0.84, 0.023], [0.90, 0.020], [0.95, 0.013], [1, 0.0095]]);
+const neckW = curve([[0, 0.031], [0.20, 0.030], [0.40, 0.027], [0.55, 0.023], [0.66, 0.0185],
+  [0.73, 0.022], [0.79, 0.030], [0.87, 0.029], [0.94, 0.020], [1, 0.0105]]);
+const neckUp = curve([[0, 0.031], [0.20, 0.030], [0.40, 0.027], [0.55, 0.023], [0.66, 0.019],
+  [0.73, 0.026], [0.79, 0.033], [0.87, 0.030], [0.94, 0.019], [1, 0.010]]);
+const neckLo = curve([[0, 0.034], [0.20, 0.032], [0.40, 0.029], [0.55, 0.025], [0.66, 0.020],
+  [0.73, 0.021], [0.79, 0.023], [0.87, 0.021], [0.94, 0.013], [1, 0.0095]]);
 
 // ---------------------------------------------------------------- vanes
 const rawFoil = (c) => 0.2969 * Math.sqrt(c) - 0.1260 * c - 0.3516 * c * c
@@ -708,7 +708,7 @@ function emitHand(acc, shutMode, inv) {
       droop: 0.040 + 0.012 * i, bend: 0.03, camber: 0.085,
       stops: PRIM_ST, pale: 0.35, seg: 10 },
     shutMode ? shut(inv, 0.000 - 0.0030 * i, 0.036 - 0.0012 * i, P_LEN[i],
-      -(0.6 + 0.22 * i), -5 - 0.4 * i, -76 - 0.4 * i, 0.008 + 0.0005 * i)
+      -(0.6 + 0.22 * i), -11 - 0.5 * i, -76 - 0.4 * i, 0.008 + 0.0005 * i)
       : spread(P_X[i], 0.0012 + 0.0013 * i, 0.010 - 0.0040 * (i / 9), P_SW[i], -(3 + 0.9 * i)));
   }
   for (let j = 0; j < 9; j++) {               // primary coverts
@@ -781,7 +781,7 @@ function footDrop(hipA, ankA) {
 const STAND_Y = -LEG.hip.y + footDrop(LEG.stand.hip, LEG.stand.ankle);
 // the horizontal reach of the bill tip at the bottom of a strike, ahead of
 // the body's origin - what the brain stands off a fish by
-const STRIKE_REACH = 0.30;
+const STRIKE_REACH = 0.27;
 
 // positions + normals + index of several small geometries into one
 function weld(list) {
@@ -954,14 +954,14 @@ export function heronAssets() {
   {
     const CREST = [
       // [arc length past the skull base, lift, yaw deg, pitch deg, length]
-      [0.004, 0.0025, 0, 6, 0.028],
-      [0.010, 0.0022, 10, 2, 0.034],
-      [0.010, 0.0022, -10, 2, 0.034],
-      [0.017, 0.0016, 4, -6, 0.040],
-      [0.017, 0.0016, -4, -6, 0.040],
-      [0.024, 0.0010, 13, -12, 0.038],
-      [0.024, 0.0010, -13, -12, 0.038],
-      [0.031, 0.0006, 0, -18, 0.036],
+      [0.004, 0.0020, 0, 4, 0.022],
+      [0.010, 0.0018, 10, 0, 0.027],
+      [0.010, 0.0018, -10, 0, 0.027],
+      [0.017, 0.0013, 4, -8, 0.032],
+      [0.017, 0.0013, -4, -8, 0.032],
+      [0.024, 0.0008, 13, -14, 0.030],
+      [0.024, 0.0008, -13, -14, 0.030],
+      [0.031, 0.0005, 0, -20, 0.028],
     ];
     const hq = new THREE.Quaternion();
     for (const [ds, lift, yawD, pitD, len] of CREST) {
@@ -1052,13 +1052,15 @@ function setBone(gr, flap, sweep, twist, ms) {
 
 // the neck's key shapes, as degrees of bend at each of the five neck bones
 // (positive folds the chain back toward vertical) and a pitch for the head.
-// SUNK is the hunched S with the head sat on the shoulders; FWD the neck
-// reaching straight ahead; UP the periscope of a bird that has seen you;
+// SUNK is the tight S a heron carries whenever it is not striking: out of the
+// breast front and up, folding back over itself so the folded neck hangs as a
+// thick bib under a head sat back on the shoulders, bill level. FWD is the
+// neck reaching straight ahead; UP the periscope of a bird that has seen you;
 // DOWN the strike, driving down at the water.
-const NK_SUNK = [-25, 35, 18, -33, -50], NK_SUNK_H = 0;
+const NK_SUNK = [-35, 45, 45, -5, -55], NK_SUNK_H = -8;
 const NK_FWD = [-10, -5, -10, -15, -12], NK_FWD_H = 0;
 const NK_UP = [0, 20, 5, -15, -25], NK_UP_H = -8;
-const NK_DOWN = [-45, -20, -15, -10, -5], NK_DOWN_H = -38;
+const NK_DOWN = [-35, -15, -15, -10, -5], NK_DOWN_H = -25;
 
 const ANIMS = [
   { id: 'stalk', label: 'stalk' },
@@ -1070,6 +1072,9 @@ const ANIMS = [
 ];
 const ANIM_IDS = new Set(ANIMS.map((a) => a.id));
 const STRIKE_S = 0.85;   // seconds, windup to recoil
+// a standing heron carries its body tail-up, breast-down, well off level; the
+// head stays level over it, which is the neck's job
+const BODY_TILT = 0.38;
 
 // One heron on the shared kit: groups, bones and the animation state. The
 // model noses along +x, so a rotation puts it nose-first down +z, which is
@@ -1193,7 +1198,7 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
   const st = {
     clip: 'stalk', amb: rand() * 40, beat: rand(), beatAmp: 0,
     fold: 1, gear: 1, fan: 0.12, stride: rand(), strideAmt: 0,
-    ext: 0.32, aim: -0.2, lean: 0.06, crouch: 0.05, oneLeg: 0,
+    ext: 0.10, aim: -0.25, lean: 0.06, crouch: 0.05, oneLeg: 0,
     look: 0, lookTo: 0, lookT: 2 + rand() * 3,
     strikeK: -1, strikeRest: 0,
   };
@@ -1251,8 +1256,8 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
     wF = lerp(wF, FOLD_WR.flap, fold);
     wS = lerp(wS, FOLD_WR.sweep, fold);
     wT = lerp(wT, FOLD_WR.twist, fold);
-    pitch = lerp(pitch, 0.03, fold);
-    tailP = lerp(tailP, 0.02, fold);
+    pitch = lerp(pitch, -BODY_TILT, fold);
+    tailP = lerp(tailP, 0.16, fold);
     bob = lerp(bob, 0, fold);
 
     for (const w of wings) {
@@ -1307,7 +1312,7 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
       sum += rots[i];
     }
     // the head bone's bind axis runs up the neck; level it, then pitch it
-    head.rotation.z = (-(NECK_DEG + sum) + hp) * D + st.lean;
+    head.rotation.z = (-(NECK_DEG + sum) + hp) * D + st.lean + BODY_TILT * fold;
     // a glance turns the upper neck as well as the head
     necks[N_BONES - 1].rotation.y = 0.35 * st.look;
     head.rotation.y = 0.65 * st.look;
@@ -1317,10 +1322,10 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
   // water, the recoil with the head up. Targets are set here; the eased
   // parameters chase them, fast in the lunge and slower either side of it.
   function strikeTargets(k, T) {
-    if (k < 0.28) { T.ext = 0.22; T.aim = -0.35; T.lean = -0.06; T.crouch = 0.25; T.rate = 6; }
-    else if (k < 0.46) { T.ext = 1.0; T.aim = -1.0; T.lean = 0.36; T.crouch = 0.8; T.rate = 30; }
-    else if (k < 0.62) { T.ext = 1.0; T.aim = -1.0; T.lean = 0.36; T.crouch = 0.8; T.rate = 10; }
-    else { T.ext = 0.55; T.aim = 0.35; T.lean = -0.02; T.crouch = 0.05; T.rate = 7; }
+    if (k < 0.28) { T.ext = 0.12; T.aim = -0.35; T.lean = -0.06; T.crouch = 0.25; T.rate = 6; }
+    else if (k < 0.46) { T.ext = 1.0; T.aim = -1.0; T.lean = 0.15; T.crouch = 0.8; T.rate = 30; }
+    else if (k < 0.62) { T.ext = 1.0; T.aim = -1.0; T.lean = 0.15; T.crouch = 0.8; T.rate = 10; }
+    else { T.ext = 0.30; T.aim = 0.35; T.lean = -0.02; T.crouch = 0.05; T.rate = 7; }
   }
   const T = { ext: 0, aim: 0, lean: 0, crouch: 0, rate: 4 };
 
@@ -1333,11 +1338,11 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
     let hz = 2.3 * (opts.rate ?? 1);
     switch (st.clip) {
       case 'freeze':
-        T.ext = 0.62; T.aim = 0.35; T.lean = 0; T.crouch = 0;
+        T.ext = 0.14; T.aim = 0.30; T.lean = 0; T.crouch = 0;
         idle(dt);
         break;
       case 'strike':
-        T.ext = 0.45; T.aim = -0.3; T.lean = 0.02; T.crouch = 0.1;
+        T.ext = 0.25; T.aim = -0.3; T.lean = 0.02; T.crouch = 0.1;
         // held on the button, the strike replays itself every couple of seconds
         if (st.strikeK < 0) {
           st.strikeRest += dt;
@@ -1345,20 +1350,20 @@ export function buildHeron(kit = heronAssets(), rand = Math.random) {
         }
         break;
       case 'rest':
-        T.ext = 0.02; T.aim = 0.15; T.lean = -0.02; T.crouch = 0.1; oneLegT = 1; fanT = 0.08;
+        T.ext = 0.0; T.aim = 0.1; T.lean = -0.02; T.crouch = 0.1; oneLegT = 1; fanT = 0.08;
         idle(dt, 0.9);
         break;
       case 'fly':
         foldT = 0; gearT = 0; fanT = 0.55; beatT = 1;
-        T.ext = 0.08; T.aim = 0.05; T.lean = 0; T.crouch = 0;
+        T.ext = 0.04; T.aim = 0.05; T.lean = 0; T.crouch = 0;
         break;
       case 'glide':
         foldT = 0; gearT = 0; fanT = 0.70;
-        T.ext = 0.08; T.aim = 0.05; T.lean = 0; T.crouch = 0;
+        T.ext = 0.04; T.aim = 0.05; T.lean = 0; T.crouch = 0;
         break;
       default:  // stalk: the slow high-stepping wade, neck folded, eyes on the water
         strideT = 1; fanT = 0.12;
-        T.ext = 0.32; T.aim = -0.2; T.lean = 0.06; T.crouch = 0.05;
+        T.ext = 0.10; T.aim = -0.25; T.lean = 0.06; T.crouch = 0.05;
         walking(dt, opts.speed ?? 0.18);
     }
     if (st.strikeK >= 0) {
