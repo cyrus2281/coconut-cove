@@ -142,11 +142,13 @@ const nBotC = curve([[0, 2.2], [0.1, 2.3], [0.3, 2.4], [0.6, 2.35], [1, 2.2]]);
 const SKIN_W = 640, SKIN_H = 1280;
 // Where the face's features sit: t along the body, a round the girth (0 the
 // dorsal midline, 0.5 the belly). The nostrils are the ones worth getting
-// right — they are NOT on the tip of the snout: they sit high on its upper
-// surface, set back level with the eyes, which is why a surfacing dugong
-// shows only a slice of face. The ears are pinholes, no pinnae.
+// right, and they want a station, not a region: not out on the tip of the
+// snout (a manatee's look), and not back on the flat crown of the head
+// either. They belong on the SLOPING front face of the bend, a third of the
+// way down it, level with the eyes and looking forward-up — which is why a
+// surfacing dugong shows only a slice of snout and nothing else.
 const EYE_T = 0.105, EYE_A = 0.20, EAR_T = 0.155, EAR_A = 0.17;
-export const NOSTRIL_T = 0.088;
+export const NOSTRIL_T = 0.055;
 const NOSTRIL_A = 0.030;
 
 function dugongSkin() {
