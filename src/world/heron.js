@@ -21,7 +21,7 @@ import { mulberry32 } from '../core/rng.js';
 import { subSeed } from '../core/seed.js';
 import { uniforms } from '../core/env.js';
 import {
-  islandHeight, standHeight, terrainHeight, shoreRadius, isSandyShore, beachAz,
+  islandHeight, standHeight, terrainHeight, shoreRadius, isSandyShore, beachAz, primaryGap,
 } from './island.js';
 import { TIDE } from './swash.js';
 import { buildHeron as buildHeronRig, heronAssets } from '../creatures/heron.js';
@@ -64,7 +64,7 @@ function shorePoint(az, spread, rnd, lo, hi) {
     if (!isSandyShore(a)) continue;
     const ca = Math.cos(a), sa = Math.sin(a);
     const r0 = shoreRadius(a) - tide * TIDE_RUN;
-    for (let r = r0 + 10; r > r0 - 16; r -= 0.4) {
+    for (let r = r0 + 10; r > r0 - 34; r -= 0.4) {
       const x = ca * r, z = sa * r;
       // measured on the ground the feet will stand on, not the smooth field:
       // the two differ by centimetres, enough to put a target past the band
@@ -107,6 +107,7 @@ export function buildHeron(player, audio, fish) {
       dur: 1, k: 0,
       relocT: 90 + rand() * 150,  // a wanderer: it moves beaches on its own, too
       flushT: 0,
+      tideT: 0,
       legT: 0,
       prevPhase: -1,
     };
@@ -208,19 +209,22 @@ export function buildHeron(player, audio, fish) {
   // hundred metres round, or the one a school is working. A low curved
   // flight, the control point pushed out over the water, so it rounds
   // whatever stands between rather than climbing it.
-  function takeOff(h, why) {
+  function takeOff(h, why, dest = null) {
     const az0 = Math.atan2(h.pos.z, h.pos.x);
-    let dest = null;
-    if (schools.length && rnd() < 0.5) {
+    // on a rising tide the water can climb twenty centimetres during the
+    // flight, so land on the dry side of where it is going, not on its edge
+    const rising = Math.sin(uniforms.uTideAng.value) < 0;
+    const lo = rising ? 0.22 : -0.05, hi = rising ? 0.55 : 0.3;
+    if (!dest && schools.length && rnd() < 0.5) {
       const s = schools[Math.floor(rnd() * schools.length)];
       const d = Math.abs(wrap(s.azC - az0));
       if (d > 0.12 && d < 0.8 && isSandyShore(s.azC)) {
-        dest = shorePoint(s.azC, 0.08, rnd, -0.05, 0.3);
+        dest = shorePoint(s.azC, 0.08, rnd, lo, hi);
       }
     }
     for (let tries = 0; !dest && tries < 10; tries++) {
       const a = az0 + (rnd() < 0.5 ? 1 : -1) * (0.25 + rnd() * 0.45);
-      dest = shorePoint(a, 0.12, rnd, -0.05, 0.3);
+      dest = shorePoint(a, 0.12, rnd, lo, hi);
     }
     if (!dest) return false;
     h.state = 'flush';
@@ -250,23 +254,48 @@ export function buildHeron(player, audio, fish) {
     return true;
   }
 
+  // Where to go when the water has come up its legs: the new waterline on
+  // its own bearing if the beach still has one, else along the coast, else
+  // any dry sand above the water, and as a last resort the main beach. A
+  // spring high tide can put the sea against the dune face, where the narrow
+  // wet-sand band this bird likes simply does not exist.
+  function escapeSpot(h) {
+    const az = Math.atan2(h.pos.z, h.pos.x);
+    let p = shorePoint(az, 0.04, rnd, 0.0, 0.4) || shorePoint(az, 0.10, rnd, 0.0, 1.5);
+    for (let tries = 0; !p && tries < 12; tries++) {
+      p = shorePoint(az + (rnd() < 0.5 ? 1 : -1) * (0.15 + rnd() * 1.0), 0.12, rnd, 0.0, 1.5);
+    }
+    if (!p) p = shorePoint(primaryGap().center, 0.2, rnd, 0.0, 2.0);
+    return p;
+  }
+
   function update(t, dt) {
     const tide = uniforms.uTide.value;
     for (const h of list) {
       const P = h.parts;
       h.stateT -= dt;
       h.flushT -= dt;
+      h.tideT -= dt;
 
       if (h.state !== 'flush') {
         const pd = Math.hypot(player.pos.x - h.pos.x, player.pos.z - h.pos.z);
         const rel = footing(h.pos.x, h.pos.z, h.pos.y - P.standY) - tide;
         if (pd < SHY && h.flushT <= 0) {
           if (!takeOff(h, 'flush')) h.flushT = 3; // nowhere to fly to: try again shortly
-        } else if (rel < -WADE_DEPTH - 0.04 && h.state !== 'stalk') {
-          // the tide has come up its legs: walk up the beach, fly if there is none
-          const az = Math.atan2(h.pos.z, h.pos.x);
-          const p = shorePoint(az, 0.04, rnd, 0.0, 0.3);
-          if (p) { h.target.set(p.x, p.z); h.wantRest = false; h.state = 'stalk'; h.legT = 0; } else takeOff(h, 'tide');
+        } else if (rel < -WADE_DEPTH - 0.10 && h.state !== 'strike' && h.tideT <= 0) {
+          // the tide has beaten it: on a spring flood the water climbs the
+          // beach twice as fast as a heron can walk up it, so it flies to dry
+          // ground rather than wading on with the sea at its belly
+          if (!takeOff(h, 'tide', escapeSpot(h))) h.tideT = 4;
+        } else if (rel < -WADE_DEPTH - 0.04 && h.state !== 'stalk' && h.tideT <= 0) {
+          // the tide has come up its legs: walk up the beach if the dry sand is
+          // a few steps away, fly to it if it is not
+          const p = escapeSpot(h);
+          if (p && Math.hypot(p.x - h.pos.x, p.z - h.pos.z) < 8) {
+            h.target.set(p.x, p.z); h.wantRest = false; h.state = 'stalk'; h.legT = 0;
+          } else if (!takeOff(h, 'tide', p)) {
+            h.tideT = 4;
+          }
         } else if (h.state !== 'strike') {
           h.relocT -= dt;
           if (h.relocT <= 0 && !takeOff(h, 'wander')) h.relocT = 30;
