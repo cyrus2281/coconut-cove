@@ -98,26 +98,27 @@ const fbm = (x, y) => 0.58 * nz(x, y) + 0.28 * nz(x * 2, y * 2) + 0.14 * nz(x * 
 // Both profiles also FLARE at the very front: the muzzle waists in behind the
 // disc and swells back out to it, so the pad is a broad flared face rather
 // than the end of a pipe.)
-const halfW = curve([[0, 0.072], [0.012, 0.065], [0.03, 0.068], [0.05, 0.077], [0.09, 0.089],
-  [0.15, 0.100], [0.25, 0.113], [0.35, 0.121], [0.45, 0.123], [0.55, 0.118],
-  [0.65, 0.106], [0.74, 0.086], [0.82, 0.060], [0.88, 0.040], [0.92, 0.026],
+const halfW = curve([[0, 0.072], [0.012, 0.065], [0.03, 0.068], [0.05, 0.078], [0.09, 0.092],
+  [0.15, 0.105], [0.25, 0.121], [0.35, 0.130], [0.45, 0.132], [0.55, 0.127],
+  [0.65, 0.113], [0.74, 0.090], [0.82, 0.062], [0.88, 0.041], [0.92, 0.026],
   [0.96, 0.013], [1, 0.003]]);
-const halfH = curve([[0, 0.058], [0.012, 0.050], [0.03, 0.055], [0.05, 0.064], [0.09, 0.075],
-  [0.15, 0.088], [0.25, 0.103], [0.35, 0.110], [0.45, 0.112], [0.55, 0.108],
-  [0.65, 0.097], [0.74, 0.079], [0.82, 0.058], [0.88, 0.042], [0.92, 0.030],
+const halfH = curve([[0, 0.058], [0.012, 0.050], [0.03, 0.055], [0.05, 0.065], [0.09, 0.078],
+  [0.15, 0.093], [0.25, 0.110], [0.35, 0.119], [0.45, 0.121], [0.55, 0.116],
+  [0.65, 0.103], [0.74, 0.083], [0.82, 0.060], [0.88, 0.043], [0.92, 0.030],
   [0.96, 0.015], [1, 0.004]]);
 // The rest spine, and the whole reason the face reads as a dugong's rather
 // than a manatee's: level through the body, then a SHORT, sharply hooked
-// snout. The bend is spent inside the first tenth of the length — about 30 cm
-// on a 2.8 m animal — and turns through 80 degrees, so the muzzle pad at
+// snout. The bend is spent inside the first tenth of the length, and hangs
+// only about 29 cm below the axis on a 2.8 m animal — the muzzle is a stub,
+// not a trunk — turning through 80 degrees, so the muzzle pad at
 // t = 0 faces all but straight DOWN at the sea floor, the way the sharply
 // down-turned premaxilla carries it. A gentler bend spread over a longer
 // snout is exactly what a manatee has, and reads as one however the rest of
 // the animal is built. Steep as it is, the turn's radius stays around 0.8 m,
 // well clear of the body's own half-height, so the inside of the bend (the
 // throat) never folds through itself.
-const ycC = curve([[0, -0.128], [0.007, -0.088], [0.018, -0.055], [0.035, -0.028],
-  [0.062, -0.009], [0.11, -0.001], [0.18, 0.002], [0.5, 0.004], [0.75, 0.002],
+const ycC = curve([[0, -0.104], [0.006, -0.070], [0.016, -0.044], [0.032, -0.022],
+  [0.058, -0.007], [0.105, -0.001], [0.18, 0.002], [0.5, 0.004], [0.75, 0.002],
   [0.9, 0], [1, 0]]);
 // The extra droop when it roots (scaled by `nod`). The rest pose already has
 // the pad on the sand, so this is a small nose-down pitch of the whole head
@@ -147,8 +148,16 @@ const SKIN_W = 640, SKIN_H = 1280;
 // either. They belong on the SLOPING front face of the bend, a third of the
 // way down it, level with the eyes and looking forward-up — which is why a
 // surfacing dugong shows only a slice of snout and nothing else.
-const EYE_T = 0.105, EYE_A = 0.20, EAR_T = 0.155, EAR_A = 0.17;
-export const NOSTRIL_T = 0.055;
+// The eye is a painted socket AND a bead of geometry, so it is given a
+// lattice point rather than a pair of fractions: the paint reads (t, a)
+// straight off the same station and girth index the bead is hung on, and the
+// rig looks the bead's offsets up in the section table instead of guessing
+// them off halfH/halfW. Two hand-written fractions for one feature is how
+// the bead ends up outside its own socket.
+const EYE_I = 13, EYE_J = 8;              // spine station, girth index
+const EYE_T = EYE_I / NS, EYE_A = EYE_J / NR;
+const EAR_T = 0.155, EAR_A = 0.17;
+export const NOSTRIL_T = 0.043;
 const NOSTRIL_A = 0.030;
 
 function dugongSkin() {
@@ -854,18 +863,24 @@ export function buildDugongMesh() {
     }
   }
 
-  // the eyes: tiny dark beads set on the sides of the head above the mouth
+  // The eyes: tiny dark beads, set into the painted sockets on the sides of
+  // the head. Their offsets come from the section table at the socket's own
+  // lattice point, so the bead sits exactly where the paint puts the socket
+  // whatever the profiles do; it is then sunk half a radius along the
+  // outward direction so it reads as an eye IN a socket rather than a pearl
+  // stuck on the cheek.
   const eyeObjs = [];
   {
-    const ei = Math.round(EYE_T * NS);
-    const ballGeo = new THREE.SphereGeometry(0.0052 * L, 14, 10);
+    const R = 0.0052 * L, k = EYE_I * RW + EYE_J;
+    const sy = secY[k], sz = secZ[k], m = Math.hypot(sy, sz) || 1;
+    const ballGeo = new THREE.SphereGeometry(R, 14, 10);
     for (const sd of [1, -1]) {
       const ball = new THREE.Mesh(sd > 0 ? ballGeo : ballGeo.clone(), mats.eye);
       group.add(ball);
       eyeObjs.push({
-        g: ball, i: ei,
-        ay: 0.22 * halfH(EYE_T) * L,
-        az: sd * 0.95 * halfW(EYE_T) * L,
+        g: ball, i: EYE_I,
+        ay: sy - (sy / m) * R * 0.5,
+        az: sd * (sz - (sz / m) * R * 0.5),
       });
     }
   }
