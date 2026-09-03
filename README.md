@@ -373,7 +373,13 @@ Everything is generated at startup from seeded noise — geometry, textures
   crabs — cream shells stamped with the species' eleven oxblood spots —
   scuttle the gardens' sandy aprons and the deep garden's lanes, waving
   their claws as they go; swim in close and they throw both up and bolt
-  sideways.
+  sideways. On the open sand lanes between the gardens stand one to three
+  colonies of spotted garden eels, thirty to eighty pencil-thin bodies each,
+  white peppered with black under three big black blotches, every one
+  leaning into the swell and bowing as it passes over; swim toward a colony
+  and it sinks into the sand in a wave, nearest eels first, down to just the
+  heads and then gone, and if you hold still it comes back up, far rows
+  first (`__beach.eelgarden()` hangs you off one).
 - **A reef octopus** — denned in the coral-garden boulders (arm tips and gold
   eyes by day, probing the rocks arm by arm at night), it freezes and matches
   whatever it sits on when you swim up looking; crowd it and it jets away on
@@ -497,7 +503,8 @@ where they live rather than by when they were written:
   **The reef**: all nine reef fish, the giant moray in its den, the red
   lionfish (hover / display / cruise), a trio of bigfin reef squid (hover /
   flicker / jet), the painted
-  spiny lobster and a sea cucumber (feeding, resting, or packing itself up). **Open water**:
+  spiny lobster, a sea cucumber (feeding, resting, or packing itself up) and a
+  corner of a spotted garden eel colony (swaying / retreating / gone). **Open water**:
   the shark, the whale shark (cruise / filter feed / dive away), the dolphin,
   the green turtle and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
@@ -646,6 +653,7 @@ __beach.postcard()              // compose the view into a postcard and download
 __beach.postcard({save:false})  // ...leave it on window.__card instead, no file
 __beach.snorkel()               // float at the surface over a coral garden
 __beach.dive(2)                 // hang mid-water inside the 3rd coral garden
+__beach.eelgarden()             // hang off a garden eel colony, upstream where the eels face
 __beach.sculptures()            // hang off the drowned stones, looking down the slope at them
 __beach.flyingfish()            // put a school of flying fish up right now
 __beach.flyingfish('boat')      // ...off the sloop's bow instead

@@ -87,7 +87,7 @@ const ALIASES = {
   fish: [
     'shorefish', 'sergeant', 'fusilier', 'blueTang', 'yellowTang',
     'butterflyfish', 'angelfish', 'parrotfish', 'clownfish', 'moorishIdol',
-    'eel', 'shark', 'ray', 'flyingfish', 'lionfish',
+    'eel', 'shark', 'ray', 'flyingfish', 'lionfish', 'gardenEel',
   ],
   zanclus: ['moorishIdol'],
   pennant: ['moorishIdol'],
