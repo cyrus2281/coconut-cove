@@ -539,16 +539,14 @@ export function buildKrait(size = 1) {
     }
     buildFrames(P, F, U, S);
     writeBody(posArr, nrmArr, P, F, U, S, sY, sZ, nLoc);
-    // the caps: the snout's a few millimetres ahead of its ring so the nose
-    // is blunt and rounded rather than flat, the tail's a hair past the tip
+    // the caps: flat discs in the plane of the end rings (a cap pushed ahead
+    // of its ring fans into a cone and reads as a beak)
     {
       const o = CAP_S * 3, f = F[0];
-      const push = halfH(0) * L * 1.1;
-      posArr[o] = P[0].x - f.x * push; posArr[o + 1] = P[0].y - f.y * push; posArr[o + 2] = P[0].z - f.z * push;
+      posArr[o] = P[0].x; posArr[o + 1] = P[0].y; posArr[o + 2] = P[0].z;
       nrmArr[o] = -f.x; nrmArr[o + 1] = -f.y; nrmArr[o + 2] = -f.z;
       const q = CAP_T * 3, g = F[NS];
-      const nudge = halfH(1) * L * 0.6;
-      posArr[q] = P[NS].x + g.x * nudge; posArr[q + 1] = P[NS].y + g.y * nudge; posArr[q + 2] = P[NS].z + g.z * nudge;
+      posArr[q] = P[NS].x; posArr[q + 1] = P[NS].y; posArr[q + 2] = P[NS].z;
       nrmArr[q] = g.x; nrmArr[q + 1] = g.y; nrmArr[q + 2] = g.z;
     }
     bodyGeo.attributes.position.needsUpdate = true;
