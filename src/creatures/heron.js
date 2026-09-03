@@ -131,17 +131,112 @@ function featherTexture() {
   return t;
 }
 
-// the torso: slate over the back running a shade browner where the folded
-// wing lies, a shade paler down the breast and belly, with the soft
-// scalloping of contour feathers. u wraps the girth (0 = spine), v runs
-// chest (0) to tail (1).
+// ------------------------------------------------------------- plumage
+// Rows of overlapping contour feathers, painted onto both the colour canvas
+// and a height canvas: each tip is an arc, a hair paler along its edge with
+// the shadow it throws on the feather beneath, so the skin reads as feathers
+// under a light instead of as a dyed sock. u wraps the girth (0 = spine), v
+// runs front to back, and every tip points aft (+v).
+function scallops(ctx, bctx, W, H, o) {
+  const cols = o.cols, uMin = o.uMin ?? 0, uMax = o.uMax ?? 1;
+  const fw = (uMax - uMin) / cols;
+  const edge = o.edge ?? 0.16, shade = o.shade ?? 0.22, jitter = o.jitter ?? 0.6;
+  // soft edges: a feather's tip is a fringe of barbs, not a drawn line
+  if ('filter' in ctx) ctx.filter = 'blur(' + (o.blur ?? 0.7) + 'px)';
+  if (bctx && 'filter' in bctx) bctx.filter = 'blur(' + ((o.blur ?? 0.7) + 0.5) + 'px)';
+  let row = 0;
+  for (let v = o.v0; v < o.v1; v += o.rowH * (0.85 + 0.3 * nz(row * 5.3, 2)), row++) {
+    const off = (row % 2) * 0.5 + (nz(row * 2.1, 7) - 0.5) * 0.4;
+    for (let k = -1; k <= cols; k++) {
+      const u = uMin + (k + off) * fw + (nz(k * 7.1 + 3, row * 3.3 + 11) - 0.5) * fw * jitter;
+      if (u < uMin - fw || u > uMax + fw) continue;
+      const r = fw * W * (0.48 + 0.24 * nz(k * 1.7 + row, row * 0.9 + 5));
+      const cx = u * W, cy = (v + o.rowH * 0.15) * H - 0.35 * r;
+      const e = edge * (0.7 + 0.6 * nz(k * 2.3, row * 1.7 + 3));
+      ctx.strokeStyle = 'rgba(190,198,206,' + e + ')';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0.22 * Math.PI, 0.78 * Math.PI); ctx.stroke();
+      ctx.strokeStyle = 'rgba(12,16,22,' + shade * (0.7 + 0.6 * nz(k * 1.3, row * 2.9)) + ')';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(cx, cy + 2.4, r, 0.24 * Math.PI, 0.76 * Math.PI); ctx.stroke();
+      if (bctx) {
+        bctx.strokeStyle = 'rgb(190,190,190)';
+        bctx.lineWidth = 2.2;
+        bctx.beginPath(); bctx.arc(cx, cy, r, 0.22 * Math.PI, 0.78 * Math.PI); bctx.stroke();
+        bctx.strokeStyle = 'rgb(78,78,78)';
+        bctx.lineWidth = 1.8;
+        bctx.beginPath(); bctx.arc(cx, cy + 2.8, r, 0.24 * Math.PI, 0.76 * Math.PI); bctx.stroke();
+      }
+    }
+  }
+  if ('filter' in ctx) ctx.filter = 'none';
+  if (bctx && 'filter' in bctx) bctx.filter = 'none';
+}
+
+// the fine streaking of lanceolate feathers, running along v: thin wavering
+// lines, pale and dark by turns, the way a heron's neck and breast are drawn
+function streaks(ctx, bctx, W, H, o) {
+  const n = o.n, uMin = o.uMin ?? 0, uMax = o.uMax ?? 1, alpha = o.alpha ?? 0.10;
+  const wave = o.wave ?? 0.006, seg = o.seg ?? 16;
+  if ('filter' in ctx) ctx.filter = 'blur(0.6px)';
+  if (bctx && 'filter' in bctx) bctx.filter = 'blur(1px)';
+  for (let k = 0; k < n; k++) {
+    const u0 = uMin + ((k + 0.5 + (nz(k * 4.3, 9) - 0.5) * 0.7) / n) * (uMax - uMin);
+    const pale = k % 2 === 0;
+    const path = (c) => {
+      c.beginPath();
+      for (let i = 0; i <= seg; i++) {
+        const v = o.v0 + (o.v1 - o.v0) * (i / seg);
+        const u = u0 + (nz(k * 3.7 + 1, v * 40 + k) - 0.5) * wave * 2;
+        if (i === 0) c.moveTo(u * W, v * H); else c.lineTo(u * W, v * H);
+      }
+      c.stroke();
+    };
+    ctx.strokeStyle = pale ? 'rgba(182,190,198,' + alpha + ')' : 'rgba(14,18,24,' + alpha * 1.4 + ')';
+    ctx.lineWidth = pale ? 1.0 : 1.5;
+    path(ctx);
+    if (bctx && pale) { bctx.strokeStyle = 'rgb(160,160,160)'; bctx.lineWidth = 1.2; path(bctx); }
+  }
+  if ('filter' in ctx) ctx.filter = 'none';
+  if (bctx && 'filter' in bctx) bctx.filter = 'none';
+}
+
+function skinTexture(cv, repeatU) {
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false;
+  t.wrapS = repeatU ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+function bumpTexture(cv) {
+  const t = new THREE.CanvasTexture(cv);
+  t.flipY = false;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+// the torso: slate over the back and mantle in broad scalloped contour
+// feathers, a shade browner where the folded wing lies, the breast and belly
+// paler and softer - streaked plumes on the breast, small close feathers on
+// the belly - and the rump closing in small feathers under the tail. u wraps
+// the girth (0 = spine), v runs chest (0) to tail (1). Returns the colour
+// map and a height map painted from the same feathers.
 function bodyTexture() {
-  const W = 384, H = 448;
+  const W = 512, H = 640;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
+  const bcv = document.createElement('canvas');
+  bcv.width = W; bcv.height = H;
+  const bctx = bcv.getContext('2d');
+  bctx.fillStyle = 'rgb(128,128,128)';
+  bctx.fillRect(0, 0, W, H);
   const img = ctx.createImageData(W, H), d = img.data;
-  const back = [86, 93, 101], flank = [88, 90, 90], belly = [110, 116, 122];
+  const back = [82, 89, 97], flank = [84, 86, 86], breast = [104, 110, 116], belly = [112, 118, 124];
   let o = 0;
   let n = 0, nf = 0;
   for (let y = 0; y < H; y++) {
@@ -149,14 +244,18 @@ function bodyTexture() {
     for (let x = 0; x < W; x++) {
       const u = x / W, a = u <= 0.5 ? u : 1 - u;   // 0 spine .. 0.5 keel
       if ((x & 1) === 0) { n = fbm(u * 256, v * 512); nf = nz(u * 512, v * 768); }
-      const k = (1 + (n - 0.5) * 0.07) * (1 + (nf - 0.5) * 0.05);
-      // brown wash over the wing panel on the upper flank, paler below the
-      // waterline of the body, both fading out toward the rump
-      const wing = sstep(a, 0.08, 0.20) * (1 - sstep(a, 0.26, 0.36)) * (1 - sstep(v, 0.72, 0.95));
-      const low = sstep(a, 0.30, 0.44);
+      // grain at three scales: the barbs, the feathers, and the soft blotching
+      // of a plumage that is never one flat tone
+      const k = (1 + (n - 0.5) * 0.08) * (1 + (nf - 0.5) * 0.05) * (1 + (nz(u * 7 + 2, v * 12) - 0.5) * 0.10);
+      const wing = sstep(a, 0.10, 0.20) * (1 - sstep(a, 0.27, 0.36)) * (1 - sstep(v, 0.72, 0.95));
+      const low = sstep(a, 0.30, 0.42);
+      const front = 1 - sstep(v, 0.25, 0.45);
       let r = back[0], g = back[1], b = back[2];
       r += (flank[0] - r) * wing; g += (flank[1] - g) * wing; b += (flank[2] - b) * wing;
-      r += (belly[0] - r) * low; g += (belly[1] - g) * low; b += (belly[2] - b) * low;
+      const pr = breast[0] + (belly[0] - breast[0]) * (1 - front);
+      const pg = breast[1] + (belly[1] - breast[1]) * (1 - front);
+      const pb = breast[2] + (belly[2] - breast[2]) * (1 - front);
+      r += (pr - r) * low; g += (pg - g) * low; b += (pb - b) * low;
       d[o++] = clamp(r * k, 0, 255);
       d[o++] = clamp(g * k, 0, 255);
       d[o++] = clamp(b * k, 0, 255);
@@ -164,40 +263,45 @@ function bodyTexture() {
     }
   }
   ctx.putImageData(img, 0, 0);
-  // contour-feather scalloping: soft on a heron, but there
-  ctx.lineWidth = 1.3;
-  for (let row = 0; row < 44; row++) {
-    const v = 0.05 + row * 0.021, off = (row % 2) * 0.5;
-    ctx.strokeStyle = 'rgba(22,26,32,' + (0.030 + 0.025 * sstep(v, 0.05, 0.5)) + ')';
-    for (let k = 0; k < 22; k++) {
-      const u = (k + off) / 22;
-      ctx.beginPath();
-      ctx.arc(u * W, v * H - 0.012 * H, 0.022 * W, 0.28 * Math.PI, 0.72 * Math.PI);
-      ctx.stroke();
-    }
+  // the mantle and back: broad feathers either side of the spine seam
+  for (const [uMin, uMax] of [[-0.06, 0.20], [0.80, 1.06]]) {
+    scallops(ctx, bctx, W, H, { v0: 0.04, v1: 0.72, cols: 7, rowH: 0.038, uMin, uMax, edge: 0.12, shade: 0.17 });
   }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.flipY = false;
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.ClampToEdgeWrapping;
-  t.anisotropy = 8;
-  return t;
+  // the flank under the wing panel, larger and flatter
+  for (const [uMin, uMax] of [[0.18, 0.36], [0.64, 0.82]]) {
+    scallops(ctx, bctx, W, H, { v0: 0.06, v1: 0.78, cols: 4, rowH: 0.05, uMin, uMax, edge: 0.08, shade: 0.12 });
+  }
+  // the breast: soft streaked plumes
+  streaks(ctx, bctx, W, H, { v0: 0.02, v1: 0.42, n: 26, uMin: 0.33, uMax: 0.67, alpha: 0.07, wave: 0.010 });
+  // the belly: small close feathers
+  scallops(ctx, bctx, W, H, { v0: 0.38, v1: 0.90, cols: 9, rowH: 0.03, uMin: 0.34, uMax: 0.66, edge: 0.07, shade: 0.10, blur: 1.0 });
+  // the rump and vent close in small feathers all round
+  scallops(ctx, bctx, W, H, { v0: 0.72, v1: 0.99, cols: 26, rowH: 0.025, edge: 0.09, shade: 0.12 });
+  return { map: skinTexture(cv, true), bump: bumpTexture(bcv) };
 }
 
-// the neck and head: slate, a shade paler down the front of the neck, a
-// darker crown, the narrow white chin streak the dark morph carries under
-// the bill, and the bare greenish-yellow lores between eye and bill. u wraps
-// the girth (0 = nape / crown), v runs neck base (0) to bill base (1).
-// NECK_T is where the skull starts along v.
-const NECK_T = 0.78;
+// the neck and head skin. u wraps the girth (0 = nape / crown), v runs neck
+// base (0) to bill base (1); NECK_T is where the skull starts along v. The
+// neck is drawn in the fine streaks of its long loose feathers, the bib at
+// its base in small scallops, the head in tiny close feathers under a darker
+// crown, with the narrow white chin streak of the dark morph and the bare
+// greenish-yellow lores between eye and bill.
+const NECK_LEN = 0.170;               // neck base to skull
+const HEAD_LEN = 0.065;               // skull to bill base
+const NECK_TOTAL = NECK_LEN + HEAD_LEN;
+const NECK_T = NECK_LEN / NECK_TOTAL;
 function neckTexture() {
-  const W = 256, H = 448;
+  const W = 320, H = 560;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
+  const bcv = document.createElement('canvas');
+  bcv.width = W; bcv.height = H;
+  const bctx = bcv.getContext('2d');
+  bctx.fillStyle = 'rgb(128,128,128)';
+  bctx.fillRect(0, 0, W, H);
   const img = ctx.createImageData(W, H), d = img.data;
-  const nape = [84, 91, 99], front = [104, 110, 116], crown = [70, 76, 83];
+  const nape = [80, 87, 95], front = [102, 108, 114], crown = [66, 72, 79];
   const chin = [222, 224, 218], lore = [118, 130, 76];
   let o = 0;
   let n = 0, nf = 0;
@@ -207,19 +311,15 @@ function neckTexture() {
     for (let x = 0; x < W; x++) {
       const u = x / W, a = u <= 0.5 ? u : 1 - u;   // 0 nape .. 0.5 throat
       if ((x & 1) === 0) { n = fbm(u * 192, v * 512); nf = nz(u * 384, v * 768); }
-      const k = (1 + (n - 0.5) * 0.06) * (1 + (nf - 0.5) * 0.04);
+      const k = (1 + (n - 0.5) * 0.07) * (1 + (nf - 0.5) * 0.05) * (1 + (nz(u * 5 + 4, v * 9) - 0.5) * 0.08);
       const fr = sstep(a, 0.22, 0.44) * (1 - head * 0.6);
       let r = nape[0] + (front[0] - nape[0]) * fr;
       let g = nape[1] + (front[1] - nape[1]) * fr;
       let b = nape[2] + (front[2] - nape[2]) * fr;
-      // the crown darkens over the top of the skull
       const cr = head * (1 - sstep(a, 0.10, 0.24));
       r += (crown[0] - r) * cr; g += (crown[1] - g) * cr; b += (crown[2] - b) * cr;
-      // the chin streak: a thin white line down the throat from the bill
       const ch = sstep(v, 0.86, 0.90) * sstep(a, 0.452 + 0.01 * nf, 0.484) * (1 - sstep(v, 0.995, 1));
       r += (chin[0] - r) * ch; g += (chin[1] - g) * ch; b += (chin[2] - b) * ch;
-      // the lores: bare skin from the eye forward to the bill base, on the
-      // side of the face just below the eye line
       const lo = sstep(v, 0.905, 0.94) * sstep(a, 0.17, 0.22) * (1 - sstep(a, 0.30, 0.36));
       r += (lore[0] - r) * lo; g += (lore[1] - g) * lo; b += (lore[2] - b) * lo;
       const kk = lo > 0.5 ? 1 : k;
@@ -230,33 +330,19 @@ function neckTexture() {
     }
   }
   ctx.putImageData(img, 0, 0);
-  // the neck's feathering is finer than the body's
-  ctx.lineWidth = 1;
-  for (let row = 0; row < 46; row++) {
-    const v = 0.02 + row * 0.0165, off = (row % 2) * 0.5;
-    if (v > NECK_T + 0.05) break;
-    ctx.strokeStyle = 'rgba(22,26,32,0.045)';
-    for (let k = 0; k < 20; k++) {
-      const u = (k + off) / 20;
-      ctx.beginPath();
-      ctx.arc(u * W, v * H - 0.008 * H, 0.020 * W, 0.28 * Math.PI, 0.72 * Math.PI);
-      ctx.stroke();
-    }
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.flipY = false;
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.ClampToEdgeWrapping;
-  t.anisotropy = 8;
-  return t;
+  // the bib where the neck grows out of the breast
+  scallops(ctx, bctx, W, H, { v0: 0.0, v1: 0.16, cols: 14, rowH: 0.032, edge: 0.09, shade: 0.13 });
+  // the neck: long loose feathers, streaked
+  streaks(ctx, bctx, W, H, { v0: 0.10, v1: NECK_T + 0.02, n: 30, alpha: 0.075, wave: 0.009, seg: 22 });
+  // the head: tiny close feathers, the crown a touch rougher
+  scallops(ctx, bctx, W, H, { v0: NECK_T + 0.01, v1: 0.90, cols: 30, rowH: 0.018, edge: 0.05, shade: 0.07, jitter: 0.7, blur: 1.0 });
+  return { map: skinTexture(cv, true), bump: bumpTexture(bcv) };
 }
 
 // -------------------------------------------------------------- body loft
 // sweep a superelliptical rib along a plane spine curve. nT/nB are the
 // squareness exponents above and below the spine, so the back can be rounder
-// than the keel. o.frameUp, if given, is used as the up hint in place of +y
-// (the neck runs steeply and wants its own).
+// than the keel.
 function sweptBody(o) {
   const NS = o.NS, NR = o.NR, RW = NR + 1;
   const pos = [], uvs = [], cols = [], idx = [], frames = [], P = [];
@@ -304,22 +390,24 @@ function sweptBody(o) {
   return { geom: g, frames };
 }
 
-// the torso: t0 = the chest front, t1 = the tail root. Deep-chested and
-// short - most of a heron's length is neck, bill and legs - with the rump
-// lifting a little toward the tail.
+// the torso: t0 = the breast front, t1 = the tail root. A heron's body is
+// deeper than it is wide - a broad high breast the neck grows out of, a deep
+// keel under the wings, the back rising to the shoulders and easing down to
+// a rump that lifts toward the tail. Both ends run to (almost) a point: an
+// open loft end is a hole with the sky showing through it.
 const NS_BODY = 90, NR_BODY = 28;
 const bodyX = curve([[0, 0.135], [0.06, 0.128], [0.15, 0.105], [0.28, 0.070], [0.42, 0.030],
   [0.56, -0.012], [0.70, -0.055], [0.84, -0.100], [1, -0.150]]);
-const bodyY = curve([[0, 0.020], [0.06, 0.018], [0.15, 0.012], [0.28, 0.004], [0.42, 0.000],
-  [0.56, 0.002], [0.70, 0.008], [0.84, 0.016], [1, 0.024]]);
-// both ends run to (almost) a point: an open loft end is a hole with the sky
-// showing through it, and nothing covers the chest tip
-const bodyW = curve([[0, 0.0001], [0.02, 0.012], [0.05, 0.022], [0.10, 0.033], [0.18, 0.041], [0.30, 0.046],
-  [0.45, 0.047], [0.60, 0.043], [0.75, 0.035], [0.88, 0.024], [0.96, 0.011], [1, 0.0001]]);
-const bodyH = curve([[0, 0.0001], [0.02, 0.013], [0.05, 0.024], [0.10, 0.038], [0.18, 0.050], [0.30, 0.058],
-  [0.45, 0.058], [0.60, 0.052], [0.75, 0.041], [0.88, 0.028], [0.96, 0.012], [1, 0.0001]]);
-const bodyNT = curve([[0, 2.1], [0.3, 2.2], [1, 2.3]]);
-const bodyNB = curve([[0, 2.0], [0.3, 2.1], [1, 2.2]]);
+const bodyY = curve([[0, 0.030], [0.06, 0.028], [0.15, 0.020], [0.28, 0.011], [0.42, 0.004],
+  [0.56, 0.006], [0.70, 0.012], [0.84, 0.022], [1, 0.036]]);
+const bodyW = curve([[0, 0.0001], [0.02, 0.018], [0.05, 0.028], [0.10, 0.035], [0.18, 0.039], [0.30, 0.042],
+  [0.45, 0.042], [0.60, 0.039], [0.75, 0.032], [0.88, 0.021], [0.96, 0.009], [1, 0.0001]]);
+const bodyH = curve([[0, 0.0001], [0.02, 0.028], [0.05, 0.042], [0.10, 0.049], [0.18, 0.052], [0.30, 0.054],
+  [0.45, 0.054], [0.60, 0.049], [0.75, 0.040], [0.88, 0.026], [0.96, 0.011], [1, 0.0001]]);
+const bodyLo = curve([[0, 0.0001], [0.02, 0.022], [0.05, 0.040], [0.10, 0.054], [0.18, 0.062], [0.30, 0.066],
+  [0.45, 0.063], [0.60, 0.053], [0.75, 0.039], [0.88, 0.023], [0.96, 0.009], [1, 0.0001]]);
+const bodyNT = curve([[0, 2.2], [0.3, 2.3], [1, 2.3]]);
+const bodyNB = curve([[0, 2.2], [0.3, 2.4], [1, 2.3]]);
 
 // where along the spine a given nose-tail station sits (bodyX is monotone)
 function tAtX(x) {
@@ -335,7 +423,8 @@ function tAtX(x) {
 function flankZ(x, y) {
   if (x > bodyX(0) || x < bodyX(1)) return 0;
   const t = tAtX(x);
-  const py = bodyY(t), hw = bodyW(t), h = bodyH(t);
+  const py = bodyY(t), hw = bodyW(t);
+  const h = y >= py ? bodyH(t) : bodyLo(t);
   const n = y >= py ? bodyNT(t) : bodyNB(t);
   const c = Math.min(Math.abs(y - py) / Math.max(h, 1e-5), 1);
   return hw * Math.pow(Math.max(0, 1 - Math.pow(c, n)), 1 / n);
@@ -351,25 +440,25 @@ function clearZ(x0, y0, dx, dy, len, clear) {
 }
 
 // the neck and head: one loft on a STRAIGHT spine in the bind pose, rising
-// forward out of the chest at NECK_DEG; every curve the living neck makes is
-// bone rotation. The base sits inside the chest so the fold of the hunched
-// S can sink into the breast the way a heron's does. t0 = neck base, NECK_T =
-// the back of the skull, t1 = the bill base.
+// forward out of the breast at NECK_DEG; every curve the living neck makes is
+// bone rotation. The base sits inside the upper breast, so the neck grows out
+// of the front of the chest the way a heron's does and the lowest bend of the
+// hunched S is buried in the breast feathers. t0 = neck base, NECK_T = the
+// back of the skull, t1 = the bill base.
 const NECK_DEG = 60;
-const NECK_BASE = new THREE.Vector3(0.070, 0.010, 0);
-const NECK_LEN = 0.215;               // neck base to skull
-const HEAD_LEN = 0.065;               // skull to bill base
-const NECK_TOTAL = NECK_LEN + HEAD_LEN;
+const NECK_BASE = new THREE.Vector3(0.108, 0.004, 0);
 const NECK_DIR = new THREE.Vector3(Math.cos(NECK_DEG * D), Math.sin(NECK_DEG * D), 0);
 const N_BONES = 5;                    // neck bones; the head bone follows
 const NECK_SEG = NECK_LEN / N_BONES;
 const NS_NECK = 72, NR_NECK = 22;
-const neckW = curve([[0, 0.029], [0.2, 0.024], [0.4, 0.0205], [0.6, 0.0185], [0.74, 0.018],
-  [0.79, 0.023], [0.84, 0.0295], [0.90, 0.027], [0.95, 0.019], [1, 0.0105]]);
-const neckUp = curve([[0, 0.032], [0.2, 0.027], [0.4, 0.0225], [0.6, 0.020], [0.74, 0.0195],
-  [0.79, 0.027], [0.84, 0.032], [0.90, 0.028], [0.95, 0.018], [1, 0.010]]);
-const neckLo = curve([[0, 0.032], [0.2, 0.028], [0.4, 0.0235], [0.6, 0.021], [0.74, 0.020],
-  [0.79, 0.022], [0.84, 0.023], [0.90, 0.019], [0.95, 0.013], [1, 0.0095]]);
+// a thick bib at the base thinning to a slim neck just behind the skull,
+// which swells round again, deep at the eye, and closes onto the bill
+const neckW = curve([[0, 0.027], [0.15, 0.0235], [0.35, 0.020], [0.55, 0.0175], [0.72, 0.0160],
+  [0.79, 0.022], [0.84, 0.030], [0.90, 0.028], [0.95, 0.019], [1, 0.0105]]);
+const neckUp = curve([[0, 0.028], [0.15, 0.025], [0.35, 0.021], [0.55, 0.0185], [0.72, 0.017],
+  [0.79, 0.026], [0.84, 0.033], [0.90, 0.029], [0.95, 0.018], [1, 0.010]]);
+const neckLo = curve([[0, 0.032], [0.15, 0.028], [0.35, 0.023], [0.55, 0.020], [0.72, 0.018],
+  [0.79, 0.021], [0.84, 0.023], [0.90, 0.020], [0.95, 0.013], [1, 0.0095]]);
 
 // ---------------------------------------------------------------- vanes
 const rawFoil = (c) => 0.2969 * Math.sqrt(c) - 0.1260 * c - 0.3516 * c * c
@@ -664,7 +753,7 @@ function emitScapulars(acc) {
       const len = 0.115 - 0.009 * k;
       _e.set(sd * (12 + 4 * k) * D, (Math.PI - (16 + 7 * k) * D) * (sd > 0 ? 1 : -1), 0, 'YXZ');
       _q.setFromEuler(_e);
-      _p.set(0.080 - 0.016 * k, 0.052 - 0.004 * k, sd * (0.028 + 0.003 * k));
+      _p.set(0.080 - 0.016 * k, 0.056 - 0.004 * k, sd * (0.027 + 0.003 * k));
       emitFeather(acc, { len, wl: W_SEC_L, wt: W_SEC_T, droop: -0.05, bend: 0.03,
         camber: 0.11, stops: SCAP_ST, pale: 0.3, seg: 6 }, _m.compose(_p, _q, ONE));
     }
@@ -692,7 +781,7 @@ function footDrop(hipA, ankA) {
 const STAND_Y = -LEG.hip.y + footDrop(LEG.stand.hip, LEG.stand.ankle);
 // the horizontal reach of the bill tip at the bottom of a strike, ahead of
 // the body's origin - what the brain stands off a fish by
-const STRIKE_REACH = 0.32;
+const STRIKE_REACH = 0.30;
 
 // positions + normals + index of several small geometries into one
 function weld(list) {
@@ -764,7 +853,7 @@ const T_TORSO = 0.45, T_TAIL = 0.90;   // the torso and tail bones' stations
 export function heronAssets() {
   // ---- torso, skinned to the torso bone with the rump on the tail bone
   const B = sweptBody({ NS: NS_BODY, NR: NR_BODY, px: bodyX, py: bodyY,
-    hw: bodyW, hUp: bodyH, nT: bodyNT, nB: bodyNB, uv: true });
+    hw: bodyW, hUp: bodyH, hLo: bodyLo, nT: bodyNT, nB: bodyNB, uv: true });
   {
     const RW = NR_BODY + 1, si = [], sw = [];
     for (let i = 0; i <= NS_BODY; i++) {
@@ -916,22 +1005,25 @@ export function heronAssets() {
   // ---- materials
   const featherMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: featherTexture(),
     side: THREE.DoubleSide, roughness: 0.80, metalness: 0 });
-  const bodyMat = new THREE.MeshStandardMaterial({ map: bodyTexture(), roughness: 0.86, metalness: 0 });
-  const neckMat = new THREE.MeshStandardMaterial({ map: neckTexture(), roughness: 0.86, metalness: 0 });
+  const bodySkin = bodyTexture(), neckSkin = neckTexture();
+  const bodyMat = new THREE.MeshStandardMaterial({ map: bodySkin.map, bumpMap: bodySkin.bump,
+    bumpScale: 0.0007, roughness: 0.82, metalness: 0 });
+  const neckMat = new THREE.MeshStandardMaterial({ map: neckSkin.map, bumpMap: neckSkin.bump,
+    bumpScale: 0.0005, roughness: 0.82, metalness: 0 });
   const billMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.02 });
   const irisMat = new THREE.MeshPhysicalMaterial({ color: 0xe8d052, roughness: 0.22,
     clearcoat: 1, clearcoatRoughness: 0.05 });
   const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0e, roughness: 0.05, clearcoat: 1 });
   const ringMat = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.45 });
-  const thighMat = new THREE.MeshStandardMaterial({ color: 0x565d66, roughness: 0.92 });
+  const thighMat = new THREE.MeshStandardMaterial({ color: 0x626a72, roughness: 0.95 });
   const legMat = new THREE.MeshStandardMaterial({ color: 0x8b9152, roughness: 0.62 });
   const footMat = new THREE.MeshStandardMaterial({ color: 0xb9b648, roughness: 0.58 });
 
   // the feathered upper tibia, the bare lower tibia, the tarsus, the ankle knob
-  const thighGeo = new THREE.CylinderGeometry(0.0125, 0.0092, 0.046, 8);
-  thighGeo.translate(0, -0.023, 0);
-  const shinGeo = new THREE.CylinderGeometry(0.0070, 0.0058, LEG.tibia - 0.044, 7);
-  shinGeo.translate(0, -0.044 - (LEG.tibia - 0.044) / 2, 0);
+  const thighGeo = new THREE.CylinderGeometry(0.0135, 0.0085, 0.034, 8);
+  thighGeo.translate(0, -0.017, 0);
+  const shinGeo = new THREE.CylinderGeometry(0.0070, 0.0058, LEG.tibia - 0.032, 7);
+  shinGeo.translate(0, -0.032 - (LEG.tibia - 0.032) / 2, 0);
   const ankleGeo = new THREE.SphereGeometry(0.0068, 9, 7);
   ankleGeo.scale(1.1, 1, 0.9);
   const tarsusGeo = new THREE.CylinderGeometry(0.0050, 0.0057, LEG.tarsus, 7);
@@ -963,10 +1055,10 @@ function setBone(gr, flap, sweep, twist, ms) {
 // SUNK is the hunched S with the head sat on the shoulders; FWD the neck
 // reaching straight ahead; UP the periscope of a bird that has seen you;
 // DOWN the strike, driving down at the water.
-const NK_SUNK = [30, -10, -55, -45, -10], NK_SUNK_H = 0;
-const NK_FWD = [-5, -15, -15, -13, -7], NK_FWD_H = 0;
-const NK_UP = [15, 5, -10, -15, -15], NK_UP_H = -5;
-const NK_DOWN = [-40, -25, -15, -10, -5], NK_DOWN_H = -38;
+const NK_SUNK = [-25, 35, 18, -33, -50], NK_SUNK_H = 0;
+const NK_FWD = [-10, -5, -10, -15, -12], NK_FWD_H = 0;
+const NK_UP = [0, 20, 5, -15, -25], NK_UP_H = -8;
+const NK_DOWN = [-45, -20, -15, -10, -5], NK_DOWN_H = -38;
 
 const ANIMS = [
   { id: 'stalk', label: 'stalk' },
