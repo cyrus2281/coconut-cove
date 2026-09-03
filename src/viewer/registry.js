@@ -34,6 +34,7 @@ import {
   gardenEelAssets, eelColonyMesh, stepEmergence, eelTarget, EEL_FAR,
 } from '../creatures/gardeneel.js';
 import { buildShark } from '../creatures/shark.js';
+import { buildKrait, Trail } from '../creatures/krait.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
@@ -1196,6 +1197,106 @@ export const CREATURES = [
         anims: [{ id: 'lurk', label: 'lurk' }],
         state,
         tick(t) { eel.update(t); },
+      };
+    },
+  },
+  {
+    id: 'krait', label: 'banded sea krait', section: 'reef', env: 'water',
+    // the hide and the three materials are session-shared; the hull, the
+    // eyes and the tongue rebuild per view, so the viewer may drop them
+    shared: true,
+    build(rand) {
+      const size = 0.95 + rand() * 0.15;
+      const rig = buildKrait(size);
+      const root = new THREE.Group();
+      root.add(rig.group);
+      const L = rig.len, R = rig.extent.halfW;
+      const trail = new Trail(320);
+      // a stone for the coiled pose to lie on, the way it lies on a shore
+      // boulder; only shown ashore
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x5a554c, roughness: 0.95 });
+      const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 2), rockMat);
+      rock.scale.set(1.15, 0.42, 1.0);
+      rock.position.y = -0.1;
+      rock.visible = false;
+      root.add(rock);
+      const wave = { amp: 1, waves: 1.1, phase: 0, lift: 0, tongue: 0 };
+      const state = { anim: 'swim', was: null, u: 0, hold: 0, tongueT: 2 };
+      // the swim: the head threads a slow figure of eight so the body bends
+      // through real turns; breathe: it rises to the "surface" and hangs;
+      // coil: the brain's spiral, laid all at once, then a resting head
+      const head = new THREE.Vector3();
+      const swimAt = (u, out) => out.set(0.55 * Math.sin(u), 0.9 + 0.05 * Math.sin(u * 2.3), 0.38 * Math.sin(2 * u));
+      const spiral = () => {
+        const s = 1, R0 = 0.17 * size, RMIN = 0.055 * size, k = (0.05 * size) / (Math.PI * 2);
+        const cx = 0, cz = 0, y = rock.position.y + 0.42 * 0.42 * 0.96 + R;
+        let th = 0, r = R0;
+        const pts = [];
+        // lead in from off the stone so the tail lies down its flank
+        for (let i = 40; i >= 0; i--) pts.push({ x: cx + R0 + i * 0.01, y: y - Math.min(i * 0.01 * 0.55, 0.12), z: cz - (i * 0.01) * 0.2 });
+        for (let g = 0; r > RMIN && g < 4000; g++) {
+          th += (0.01 / r) * s;
+          r = R0 - k * Math.abs(th);
+          pts.push({ x: cx + Math.cos(th) * r, y, z: cz + Math.sin(th) * r });
+        }
+        return pts;
+      };
+      const enter = (anim) => {
+        state.was = anim;
+        rock.visible = anim === 'coil';
+        if (anim === 'coil') {
+          trail.reset(1.2, R, -0.2, -1, 0, 0, L);
+          trail.lay(spiral());
+          wave.amp = 0; wave.waves = 1.6;
+        } else {
+          state.u = 0;
+          swimAt(0, head);
+          if (anim === 'breathe') head.y = 0.55;
+          trail.reset(head.x, head.y, head.z, 1, 0, 0, L);
+          wave.amp = 1; wave.waves = 1.1; wave.lift = 0;
+        }
+      };
+      return {
+        object: root,
+        anims: [
+          { id: 'swim', label: 'swim' },
+          { id: 'breathe', label: 'breathe' },
+          { id: 'coil', label: 'coiled ashore' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== state.was) enter(state.anim);
+          const a = state.anim;
+          if (a === 'swim') {
+            state.u += dt * 0.55;
+            swimAt(state.u, head);
+            wave.phase += dt * 3.6;
+            wave.amp += (1 - wave.amp) * Math.min(dt * 2, 1);
+          } else if (a === 'breathe') {
+            // up at a lean to the air line, then hang there, head just out
+            const top = 1.35;
+            state.u += dt;
+            const rise = Math.min(state.u * 0.25, 1);
+            head.x += dt * 0.28 * (1 - rise * 0.9);
+            head.y += (top - head.y) * Math.min(dt * 0.9, 1);
+            head.z = 0.05 * Math.sin(state.u * 0.4);
+            wave.phase += dt * (1.2 + 2.4 * (1 - rise));
+            wave.amp += ((rise > 0.98 ? 0.35 : 1) - wave.amp) * Math.min(dt * 1.5, 1);
+          } else {
+            // resting: head up on the coil, a tongue flick now and then
+            state.u += dt;
+            wave.lift = 0.022 * size + 0.004 * Math.sin(state.u * 0.3);
+            wave.phase += dt * 0.3;
+          }
+          if (a !== 'coil') trail.push(head.x, head.y, head.z);
+          state.tongueT -= dt;
+          if (state.tongueT <= 0) { state.hold = 0.42 * (a === 'coil' ? 2 : 1); state.tongueT = 2.5 + Math.random() * 5; }
+          if (state.hold > 0) {
+            state.hold -= dt;
+            wave.tongue = Math.abs(Math.sin(state.hold / 0.42 * Math.PI));
+          } else wave.tongue = 0;
+          rig.update(trail, wave);
+        },
       };
     },
   },

@@ -60,6 +60,7 @@ import { buildLionfish } from './world/lionfish.js';
 import { buildOctopus } from './world/octopus.js';
 import { buildSquid } from './world/squid.js';
 import { buildLobsters } from './world/lobster.js';
+import { buildKraits } from './world/kraits.js';
 import { buildSeaCucumbers } from './world/seacucumber.js';
 import { buildSeaCrabs } from './world/seacrabs.js';
 import { buildGardenEels } from './world/gardeneels.js';
@@ -285,6 +286,18 @@ function worldPhases(w) {
       ]);
       scene.add(w.lionfish.group);
       w.octopus.addObstacles(w.lionfish.dens, 1.6);
+      // the banded sea kraits crevice in the gardens too, off their own
+      // stream and clear of every den above; their stones are more furniture
+      // for the octopus's jets, and they read the shore boulders, the cay
+      // and the beaches for their haul-outs
+      w.kraits = buildKraits(player, w.reef, footprints, sky, [
+        ...(w.reef.eelDens || []).map((d) => ({ x: d.x, z: d.z, r: 3.5 })),
+        ...w.lobsters.dens.map((d) => ({ x: d.x, z: d.z, r: 2.5 })),
+        ...w.octopus.list.map((oc) => ({ x: oc.den.x, z: oc.den.z, r: 2.5 })),
+        ...w.lionfish.dens.map((d) => ({ x: d.x, z: d.z, r: 1.6 })),
+      ]);
+      scene.add(w.kraits.group);
+      w.octopus.addObstacles(w.kraits.dens, 1.1);
       // the sea cucumbers graze the meadows and the sand between the gardens
       w.cucumbers = buildSeaCucumbers(player, w.reef);
       scene.add(w.cucumbers.group);
@@ -487,7 +500,7 @@ function disposeWorld() {
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
-    world.gardeneels.group,
+    world.gardeneels.group, world.kraits.group,
     world.dolphins.group, world.whaleshark.group,
     world.squid.group,
   ]) {
@@ -593,6 +606,10 @@ function rebuildShadowTrackers() {
   roots(world.gecko.group);
   roots(world.monitor.group);
   roots(world.frogs.group);
+  // the sea kraits' roots are parked at their heads every frame: they cast
+  // whenever they lie out on sunlit rock or sand (their crevice stones ride
+  // along in the sum, but stones never move)
+  roots(world.kraits.group);
   // parrots animate their instance matrices in place up in the roost; the
   // version counter only ticks on frames their update really writes
   const pr = world.parrots;
@@ -993,6 +1010,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.octopus.update(t, dt);
   world.lobsters.update(t, dt);
   world.lionfish.update(t, dt);
+  world.kraits.update(t, dt); // after the sky: the haul-out appetite reads the hour
   world.cucumbers.update(t, dt);
   world.seacrabs.update(t, dt);
   world.gardeneels.update(t, dt);
@@ -1142,6 +1160,7 @@ window.__beach = {
   get octopus() { return world.octopus; },
   get lobsters() { return world.lobsters; },
   get lionfish() { return world.lionfish; },
+  get kraits() { return world.kraits; },
   get seacucumbers() { return world.cucumbers; },
   get seacrabs() { return world.seacrabs; },
   get gardeneels() { return world.gardeneels; },
@@ -1640,6 +1659,36 @@ window.__beach = {
       ? { ...p, hint: 'denned under its ledge · __beach.lobsters.rouse(' + which + ') sends it out' }
       : p;
   },
+  // find the nth banded sea krait, wherever it is: in the water you hang a
+  // couple of metres off its head, ashore you stand back from its coil. It
+  // will not flee either way. __beach.kraits.force(n, 'haul' | 'breathe' |
+  // 'poke' | 'leave' | 'home') pushes it along; .pos(n) reads it.
+  kraitview(n = 0, dist = 2.4) {
+    const kr = world.kraits;
+    if (!kr.list.length) return 'no sea krait on this island';
+    const which = n % kr.list.length;
+    const k = kr.list[which];
+    const p = k.pos();
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const az = Math.atan2(p.z, p.x); // stood shoreward of it, looking out
+    const x = p.x - Math.cos(az) * dist, z = p.z - Math.sin(az) * dist;
+    if (k.ashore()) {
+      // aim the eye at the coil, wherever its rock or its beach puts it
+      const eyeY = Math.max(standHeight(x, z, -1e4), -1) + 1.66;
+      this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), Math.atan2(p.y - eyeY, dist));
+    } else {
+      const eye = Math.max(
+        Math.min(p.y + 0.5, uniforms.uTide.value - 0.35),
+        islandHeight(x, z) + 0.4);
+      player.pos.set(x, eye, z);
+      player.vel.set(0, 0, 0);
+      player.swimming = true;
+      player.yaw = Math.atan2(-(p.x - x), -(p.z - z));
+      player.pitch = Math.atan2(p.y - eye, dist) * 0.9;
+    }
+    return { ...p, hint: 'placid: it keeps a couple of metres and carries on · kraits.force(' + which + ", 'haul') sends it ashore" };
+  },
   // hang in the water over the nth sea cucumber, looking down at it. The
   // default keeps you just outside the 0.85 m that makes it pack itself;
   // swim in (or __beach.seacucumbers.poke(n)) to watch the contraction.
@@ -1750,16 +1799,19 @@ window.__beach = {
     scene,
   }),
   // lay a test track of prints marching down the beach into the surge zone
-  stampLine(az = 1.55) {
+  // (kind 1 crab, 2 turtle, 3 the sea krait's groove; size scales the quad,
+  // and the krait's cells are laid end to end so the groove joins up)
+  stampLine(az = 1.55, kind = 0, size = 1) {
     const ox = Math.cos(az), oz = Math.sin(az);
     let side = 0, n = 0;
-    for (let r = shoreRadius(az) - 7; r < shoreRadius(az) + 2 && n < 18; r += 0.48) {
+    const pitch = kind === 3 ? 0.3 * size : 0.48;
+    for (let r = shoreRadius(az) - 7; r < shoreRadius(az) + 2 && n < 18; r += pitch) {
       const x = ox * r, z = oz * r;
       const h = islandHeight(x, z);
       if (h < -0.06) break;
       side = 1 - side;
-      const lat = (side ? 1 : -1) * 0.11;
-      footprints.stamp(x - oz * lat, z + ox * lat, h, ox, oz, side);
+      const lat = kind === 3 ? 0 : (side ? 1 : -1) * 0.11;
+      footprints.stamp(x - oz * lat, z + ox * lat, h, ox, oz, side, kind, size);
       n++;
     }
     return n + ' prints stamped';

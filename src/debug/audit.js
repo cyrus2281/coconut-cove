@@ -438,6 +438,26 @@ export function makeAudit(deps) {
         }
       }
     }
+    // the sea kraits: each crevice on its own garden's skirt in reef depth,
+    // the animal itself either in the water or out on a real haul-out, and
+    // the island offering it somewhere dry to lie
+    {
+      const kr = world.kraits;
+      if (kr) {
+        notes.kraits = { n: kr.list.length, rockSites: kr.sites().length };
+        if (!kr.list.length && world.reef.clusters.length) fails.push('no sea krait');
+        for (const k of kr.list) {
+          const d = k.den;
+          if (Math.hypot(d.x - d.cluster.x, d.z - d.cluster.z) > d.cluster.r * 1.05) { fails.push('krait crevice off its garden'); break; }
+          if (d.y > -1.2 || d.y < -6.5) { fails.push('krait crevice out of its depth'); break; }
+          const p = k.pos();
+          if (![p.x, p.y, p.z].every(Number.isFinite)) { fails.push('krait NaN'); break; }
+          const g = islandHeight(p.x, p.z);
+          if (p.y < g - 0.05) { fails.push('krait under the sand'); break; }
+          if (!k.ashore() && p.y > uniforms.uTide.value + 0.25) { fails.push('krait flying'); break; }
+        }
+      }
+    }
     if (shoreRange().max + SWIM_MAX > 760) fails.push('boat lap too tight');
 
     return { seed: deps.getSeed(), pass: fails.length === 0, fails, notes };
