@@ -840,20 +840,21 @@ export class OceanAudio {
     o.stop(now + 0.13);
   }
 
-  // The blowhole. Two parts, the way it carries over water: the low pop of
-  // the flap opening, then the exhale itself — a burst of breath that dulls
-  // as the lungs empty.
+  // A dolphin vocalizing at the top of its leap: an echolocation click
+  // train, a rising-then-falling FM whistle, and the soft slap of the tail
+  // settling back in. Replaces the old blowhole chuff, which read as a
+  // breath rather than an animal calling out.
   //
-  // The shared noise bed is heavily pink (b0 = 0.997 * b0), so it has almost
-  // nothing left above a kilohertz; a bandpass up there passes silence and
-  // leaves you hearing the pop alone. So the breath is built the way the fire
-  // pops are: run the buffer fast to drag the spectrum up, high-pass the
-  // rumble out from under it, and shape it with a lowpass falling from bright
-  // to dull. A peaking filter parks a formant in the throat so it reads as an
-  // animal breathing rather than tape hiss. The falloff is gentle on purpose:
-  // a chuff crosses a hundred metres of flat water easily, which is exactly
+  // The click train runs the shared pink bed at 2.1-2.6x through a highpass
+  // and a narrow bandpass, the way the old chuff dragged the same bed up to
+  // build its own breath — pink noise has almost nothing above a kilohertz
+  // at rest, so it has to be resampled fast to leave anything for the filter
+  // to pass. The whistle is one FM sine (vibrato riding its own frequency)
+  // swept up then down, and the tail is a short lowpass-swept noise burst,
+  // quieter and darker than the clicks. Positional, and falls off the way
+  // chuff did: a call carries a long way over flat water, which is exactly
   // the range the pod is heard from.
-  chuff(x, z, k = 1) {
+  dolphinCall(x, z, k = 1) {
     if (!this.master || this.muted) return;
     const { pan, dist } = this._spatial(x, z);
     if (dist > 180) return;
@@ -863,52 +864,88 @@ export class OceanAudio {
     const out = ctx.createStereoPanner();
     out.pan.value = pan;
     out.connect(this.fx);
+    const noiseBuf = this.noiseBuf;
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const floor = (v) => Math.max(v, 0.0002);
 
-    // the exhale
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const rate = 2.4 + Math.random() * 0.7;   // drag the pink spectrum up
-    src.playbackRate.value = rate;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 650;                 // clear the mud out from under it
-    hp.Q.value = 0.6;
-    const throat = ctx.createBiquadFilter();
-    throat.type = 'peaking';
-    throat.frequency.value = 1000 + Math.random() * 260;
-    throat.Q.value = 1.2;
-    throat.gain.value = 7;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(8600 + Math.random() * 1600, now);
-    lp.frequency.exponentialRampToValueAtTime(2600, now + 0.30);
-    lp.Q.value = 0.6;
-    const g = ctx.createGain();
-    // explosive attack, then the breath running out
-    const tail = 0.34 + Math.random() * 0.1;
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(amp, now + 0.010);
-    g.gain.exponentialRampToValueAtTime(amp * 0.45, now + 0.070);
-    g.gain.exponentialRampToValueAtTime(0.0008, now + tail);
-    src.connect(hp).connect(throat).connect(lp).connect(g).connect(out);
-    // start()'s duration is measured in BUFFER seconds, so a source running at
-    // 2.7x needs 2.7x of it to cover the same stretch of wall clock. Passing
-    // the envelope length raw cut the exhale off a third of the way through.
-    src.start(now, Math.random() * 3, (tail + 0.12) * rate);
+    // the click train (echolocation transient)
+    const clickCount = 3 + Math.floor(Math.random() * 3);
+    const clickPeak = floor(0.08 * amp);
+    let ct = now;
+    for (let i = 0; i < clickCount; i++) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      src.playbackRate.value = rand(2.1, 2.6);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = rand(2600, 3800);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = rand(4200, 6800);
+      bp.Q.value = 1.1;
+      const g = ctx.createGain();
+      const dur = 0.004 + Math.random() * 0.003;
+      g.gain.setValueAtTime(0.0001, ct);
+      g.gain.exponentialRampToValueAtTime(clickPeak, ct + 0.0008);
+      g.gain.exponentialRampToValueAtTime(0.001, ct + dur);
+      const offset = Math.random() * 3;
+      src.connect(hp).connect(bp).connect(g).connect(out);
+      src.start(ct, offset, dur + 0.01);
+      src.stop(ct + dur + 0.02);
+      ct += rand(0.014, 0.032);
+    }
 
-    // and the flap: a click felt under the breath, not a tone competing with
-    // it. Held long enough to read as a body and no longer, or the low sine
-    // becomes the loudest thing in the whole sound.
-    const o = ctx.createOscillator();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(215, now);
-    o.frequency.exponentialRampToValueAtTime(112, now + 0.03);
-    const og = ctx.createGain();
-    og.gain.setValueAtTime(amp * 0.1, now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    o.connect(og).connect(out);
-    o.start(now);
-    o.stop(now + 0.06);
+    // the whistle body: an FM sine sweep, up then down, with vibrato
+    const wStart = now + 0.015;
+    const wDur = rand(0.34, 0.52);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const baseFreq = rand(1500, 2100);
+    const peakFreq = baseFreq * rand(1.9, 2.5);
+    const endFreq = Math.max(baseFreq * rand(0.65, 0.85), 60);
+    osc.frequency.setValueAtTime(baseFreq, wStart);
+    osc.frequency.exponentialRampToValueAtTime(peakFreq, wStart + wDur * 0.38);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, wStart + wDur);
+    const vibrato = ctx.createOscillator();
+    vibrato.type = 'sine';
+    vibrato.frequency.value = rand(16, 26);
+    const vibratoGain = ctx.createGain();
+    vibratoGain.gain.value = rand(25, 55);
+    vibrato.connect(vibratoGain).connect(osc.frequency);
+    const wPeak = floor(0.12 * amp);
+    const wGain = ctx.createGain();
+    wGain.gain.setValueAtTime(0.0001, wStart);
+    wGain.gain.exponentialRampToValueAtTime(wPeak, wStart + 0.025);
+    wGain.gain.exponentialRampToValueAtTime(floor(wPeak * 0.55), wStart + wDur * 0.55);
+    wGain.gain.exponentialRampToValueAtTime(0.001, wStart + wDur);
+    osc.connect(wGain).connect(out);
+    osc.start(wStart);
+    osc.stop(wStart + wDur + 0.02);
+    vibrato.start(wStart);
+    vibrato.stop(wStart + wDur + 0.02);
+
+    // the tail, settling back onto the water after the call
+    const tStart = wStart + wDur * 0.55;
+    const tDur = rand(0.22, 0.36);
+    const tSrc = ctx.createBufferSource();
+    tSrc.buffer = noiseBuf;
+    tSrc.playbackRate.value = rand(1.4, 1.8);
+    const tHP = ctx.createBiquadFilter();
+    tHP.type = 'highpass';
+    tHP.frequency.value = 700;
+    const tLP = ctx.createBiquadFilter();
+    tLP.type = 'lowpass';
+    tLP.frequency.setValueAtTime(3800, tStart);
+    tLP.frequency.exponentialRampToValueAtTime(850, tStart + tDur);
+    const tPeak = floor(0.05 * amp);
+    const tGain = ctx.createGain();
+    tGain.gain.setValueAtTime(0.0001, tStart);
+    tGain.gain.exponentialRampToValueAtTime(tPeak, tStart + 0.02);
+    tGain.gain.exponentialRampToValueAtTime(0.001, tStart + tDur);
+    const tOffset = Math.random() * 3;
+    tSrc.connect(tHP).connect(tLP).connect(tGain).connect(out);
+    tSrc.start(tStart, tOffset, tDur + 0.01);
+    tSrc.stop(tStart + tDur + 0.02);
   }
 
   // how far under the player's head is (0 air → 1 submerged, pre-smoothed)

@@ -245,9 +245,9 @@ export const AUDIO_TRACKS = [
     },
   }),
   oneShot({
-    id: 'aud-chuff', label: 'dolphin chuff', layer: 'fx',
-    blurb: 'the blowhole of a dolphin clearing the surface: the low pop of the flap, then the exhale falling away. It carries a long way over flat water, so the pod is audible from the beach they are porpoising off.',
-    spec: 'sine click 215 to 112 Hz · noise at 2.4x through highpass 650 Hz · lowpass sweep 9 kHz to 2.6 kHz · 340 to 440 ms',
+    id: 'aud-dolphin-call', label: 'dolphin call', layer: 'fx',
+    blurb: 'a dolphin vocalizing at the top of its leap: an echolocation click train, a rising-then-falling FM whistle, and the soft slap of the tail settling back in. It carries a long way over flat water, so the pod is audible from the beach they are porpoising off.',
+    spec: '3 to 5 clicks, noise at 2.1 to 2.6x through highpass 2.6 to 3.8 kHz + bandpass 4.2 to 6.8 kHz · FM sine whistle 1.5 to 2.1 kHz up to 1.9 to 2.5x then down, 340 to 520 ms, with 16 to 26 Hz vibrato · tail: noise at 1.4 to 1.8x, lowpass sweep 3.8 kHz to 850 Hz',
     anims: [
       { id: 'close', label: 'just off the bar' },
       { id: 'lane', label: 'out on the lane' },
@@ -255,7 +255,7 @@ export const AUDIO_TRACKS = [
     apply(s) { s.stand(ZONES[0].az, 0); },
     shot(audio, s) {
       const q = s.ahead(s.pose === 'lane' ? 95 : 22);
-      audio.chuff(q.x, q.z, 1);
+      audio.dolphinCall(q.x, q.z, 1);
     },
   }),
   oneShot({

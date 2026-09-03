@@ -49,8 +49,8 @@ const ESCORT_CHANCE = 0.35;  // per visit
 const ESCORT_SECONDS = LAP_SECONDS / 2; // half a lap on the bow
 const VISIT_MAX = 900;       // a visit never outstays this, escort or not
 const BOW_LEAD = 5;          // where the pod's centre rides off her stem
-const CHUFF_AT = 0.10;       // point in the leap the blowhole clears
-const CHUFF_RANGE = 170;     // a breath carries a long way over flat water
+const CALL_AT = 0.10;        // point in the leap the blowhole clears
+const CALL_RANGE = 170;      // a call carries a long way over flat water
 
 // The leap: AIR is the fraction of one cycle spent above the water, and the
 // dive depth follows from the leap height rather than being chosen, because
@@ -206,7 +206,7 @@ export function buildDolphins(player, sky, audio) {
     _up = new THREE.Vector3(0, 1, 0), _zAxis = new THREE.Vector3(0, 0, 1),
     _xAxis = new THREE.Vector3(1, 0, 0);
   const A = { h: 0, dh: 0 };
-  let chuffCool = 0;
+  let callCool = 0;
 
   // Open a visit: pick the lane and the sun-relative bearing to hold, and put
   // the pod on the far end of the sweep and a little further out, so it swims
@@ -353,7 +353,7 @@ export function buildDolphins(player, sky, audio) {
     const rx = -fz, rz = fx;
 
     // ---- and each animal on its own loop through the surface ----
-    chuffCool -= dt;
+    callCool -= dt;
     for (let i = 0; i < N; i++) {
       const d = pods[i];
       d.period = period * d.jitter;
@@ -389,12 +389,12 @@ export function buildDolphins(player, sky, audio) {
       if (d.p < d.prevP) spray(x, surf, z, fx * speed, fz * speed, 4, 1);
       else if (d.prevP < AIR && d.p >= AIR) spray(x, surf, z, fx * speed, fz * speed, 6, 1.35);
 
-      // the blowhole, a moment after the back clears
-      if (d.prevP < CHUFF_AT && d.p >= CHUFF_AT && chuffCool <= 0 && audio && audio.chuff) {
+      // the call, a moment after the back clears
+      if (d.prevP < CALL_AT && d.p >= CALL_AT && callCool <= 0 && audio && audio.dolphinCall) {
         const pd = Math.hypot(x - player.pos.x, z - player.pos.z);
-        if (pd < CHUFF_RANGE) {
-          chuffCool = 0.22;
-          audio.chuff(x, z, d.size);
+        if (pd < CALL_RANGE) {
+          callCool = 0.22;
+          audio.dolphinCall(x, z, d.size);
         }
       }
 
