@@ -109,16 +109,18 @@ const halfH = curve([[0, 0.058], [0.012, 0.050], [0.03, 0.055], [0.05, 0.065], [
 // The rest spine, and the whole reason the face reads as a dugong's rather
 // than a manatee's: level through the body, then a SHORT, sharply hooked
 // snout. The bend is spent inside the first tenth of the length, and hangs
-// only about 29 cm below the axis on a 2.8 m animal — the muzzle is a stub,
-// not a trunk — turning through 80 degrees, so the muzzle pad at
+// only about 26 cm below the axis on a 2.8 m animal — the muzzle is a stub,
+// not a trunk; the stretch below the lowest painted snout crease (v = 0.018,
+// so t = 0.018) is barely 13 cm of it — turning through 80 degrees, so the
+// muzzle pad at
 // t = 0 faces all but straight DOWN at the sea floor, the way the sharply
 // down-turned premaxilla carries it. A gentler bend spread over a longer
 // snout is exactly what a manatee has, and reads as one however the rest of
 // the animal is built. Steep as it is, the turn's radius stays around 0.8 m,
 // well clear of the body's own half-height, so the inside of the bend (the
 // throat) never folds through itself.
-const ycC = curve([[0, -0.104], [0.006, -0.070], [0.016, -0.044], [0.032, -0.022],
-  [0.058, -0.007], [0.105, -0.001], [0.18, 0.002], [0.5, 0.004], [0.75, 0.002],
+const ycC = curve([[0, -0.093], [0.005, -0.065], [0.014, -0.042], [0.030, -0.021],
+  [0.056, -0.007], [0.105, -0.001], [0.18, 0.002], [0.5, 0.004], [0.75, 0.002],
   [0.9, 0], [1, 0]]);
 // The extra droop when it roots (scaled by `nod`). The rest pose already has
 // the pad on the sand, so this is a small nose-down pitch of the whole head
