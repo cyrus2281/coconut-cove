@@ -887,8 +887,11 @@ export function buildFlyingFoxKit(count, rand) {
         a.clone().addScaledVector(ex, fw * 0.8).add(new THREE.Vector3(0, 0, -fl)),
         a.clone().addScaledVector(ex, fw),
       ];
+      // c runs from the free end (c = 0) to the ankle (c = 1); the foot cell
+      // paints the ankle at v = 1 and the hooked toes at v = 0, so v = c: the
+      // toes sit at the far end, where the claws close on the twig
       parts.push(patch([corners[1], corners[2], corners[3], corners[0]], 1, 1, UV.foot, null,
-        (s, c) => [s, 1 - c]));
+        (s, c) => [s, c]));
     }
   }
 
