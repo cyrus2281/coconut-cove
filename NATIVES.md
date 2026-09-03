@@ -44,8 +44,6 @@ adding more.
 - **Hawksbill turtle** (*Eretmochelys imbricata*) — a second turtle that
   works the sponges over the gardens, distinct from the green's seagrass
   habit and nesting arc.
-- **Banded sea krait** (*Laticauda colubrina*) — iconic and unmistakable;
-  amphibious, so it could cross the beach at night.
 - **Cheap sessile wins** — a blue *Linckia* sea star (the Pacific postcard
   star), feather stars (crinoids) perched on the sea fans, Christmas tree
   worms studding the brain corals that zip shut when approached, and a
@@ -66,7 +64,7 @@ adding more.
 For the record, the cast that already fits these waters: the nine reef
 fish (the Moorish idol among them), silversides, blacktip reef shark, whale shark, bluespotted ribbontail
 ray, green turtle, moon jellies, reef octopus, bigfin reef squid, red lionfish,
-spiny lobster, sea cucumbers, spotted garden eels,
+spiny lobster, sea cucumbers, spotted garden eels, banded sea kraits,
 giant clams, ghost/hermit/coconut crabs, the three frogs, dusk bats, the
 great flying fox camp, cave crickets, butterflies, fireflies, bottlenose dolphins and flying fish — plus
 a coconut-palm, pandanus, fig, tropical-almond, banana, tree-fern and taro

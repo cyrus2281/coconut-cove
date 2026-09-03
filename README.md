@@ -397,6 +397,21 @@ Everything is generated at startup from seeded noise — geometry, textures
   eyes by day, probing the rocks arm by arm at night), it freezes and matches
   whatever it sits on when you swim up looking; crowd it and it jets away on
   its siphon, or inks and slips into a crevice.
+- **Banded sea kraits** — one or two yellow-lipped sea snakes, each with a
+  home crevice between two stones on a coral garden's skirt: bluish-grey,
+  black-banded nose to tail, a cream belly, a black head with a yellow snout,
+  yellow upper lip and a yellow bar over each eye, and a flattened paddle of
+  a tail that drives a slow, graceful lateral undulation. It threads the
+  garden low over the sand, pushes its head into the cracks under boulders
+  and coral bases (the moray's rock included), rises now and then to hang at
+  the surface and breathe, then slides back down. Toward evening and after
+  dark it swims to a shore boulder, the cay or a beach, hauls out, crawls up
+  (slower and clumsier, a sinuous groove in the wet sand behind it), winds
+  itself into a flat coil and lies there a good while before slipping back
+  in. It is famously unbothered by divers and does not flee or threaten:
+  it carries on, bending its course a little to keep a couple of metres of
+  water between you, and ashore it just lifts its head to look
+  (`__beach.kraitview()` finds one).
 - **Painted spiny lobsters** — one or two den under boulder ledges by the
   coral gardens, crouched against the crevice dark with their long white
   antennae reaching out, sweeping the water and swinging onto your bearing as you
@@ -637,6 +652,7 @@ __beach.bats()                  // force the bat colony's roost-burst right now
 __beach.foxes()                 // stream the flying fox camp out to feed right now
 __beach.foxview()               // stand under the flying fox camp, looking up into the crown
 __beach.squidline()             // hang off the squid line (squid.force('jet' | 'flicker') drives it)
+__beach.kraitview()             // find a sea krait, in the water or coiled ashore (kraits.force(0, 'haul') sends it up)
 __beach.batColony.panic()       // how far up the colony's fright is (0..1)
 __beach.cave()                  // the cave's shape: spine, chambers, aven, pool, roost
 __beach.caveRoom(x, z)          // the void over a spot: floor, ceiling, headroom, depth

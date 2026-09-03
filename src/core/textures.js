@@ -1869,7 +1869,7 @@ export function pandanusFruitTexture() {
 // slightly raised rim of displaced sand. Marks are painted toward canvas
 // bottom = the direction of travel after the decal quad's rotateX.
 export function footprintTextures() {
-  const CW = 128, CH = 192, CELLS = 3;
+  const CW = 128, CH = 192, CELLS = 4;
   const W = CW * CELLS, H = CH;
 
   const painters = [
@@ -1901,6 +1901,15 @@ export function footprintTextures() {
       ctx.globalAlpha = 0.45;
       ell(64, 96, 22, 86);
       ctx.globalAlpha = 1;
+    },
+    (ctx, ell) => { // sea krait: half a wave of sinuous groove, top to bottom.
+      // Stamped end to end with alternate stamps mirrored, consecutive cells
+      // join into one continuous sine two cells long (see world/kraits.js).
+      for (let i = 0; i <= 40; i++) {
+        const t = i / 40;
+        const x = 64 - 30 * Math.cos(Math.PI * t), y = 192 * t;
+        ell(x, y, 8.5 + 1.5 * Math.sin(Math.PI * t), 9);
+      }
     },
   ];
 

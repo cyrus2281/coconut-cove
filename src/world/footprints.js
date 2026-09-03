@@ -20,7 +20,7 @@ const VERT = /* glsl */ `
 attribute float aStamp;
 attribute float aH;
 attribute float aSide;
-attribute float aKind; // atlas cell: 0 foot, 1 crab, 2 turtle
+attribute float aKind; // atlas cell: 0 foot, 1 crab, 2 turtle, 3 sea krait
 
 uniform float uTime;
 uniform float uTide;
@@ -39,7 +39,7 @@ varying float vKind;
 varying vec4 vRotF; // instance right.xz, forward.xz (for normal mapping)
 
 void main() {
-  vUv = vec2((mix(uv.x, 1.0 - uv.x, aSide) + aKind) / 3.0, uv.y);
+  vUv = vec2((mix(uv.x, 1.0 - uv.x, aSide) + aKind) / 4.0, uv.y);
   vKind = aKind;
 
   vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -106,8 +106,9 @@ void main() {
   vec3 col = base * (0.35 + 1.05 * ndl) * mix(vec3(1.0), uSunColor, 0.55) * max(uSunI, 0.12);
 
   // sole darkens fully; the rim mostly just catches the relit normal.
-  // Crab stitches press lighter, turtle gouges a touch deeper.
-  float kindScale = vKind < 0.5 ? 1.0 : (vKind < 1.5 ? 0.75 : 1.1);
+  // Crab stitches press lighter, turtle gouges a touch deeper, the krait's
+  // groove is a light drag.
+  float kindScale = vKind < 0.5 ? 1.0 : (vKind < 1.5 ? 0.75 : (vKind < 2.5 ? 1.1 : 0.8));
   float alpha = (sole * 0.72 + (presence - sole) * 0.38) * vFade * kindScale;
   gl_FragColor = vec4(col, alpha);
 }
