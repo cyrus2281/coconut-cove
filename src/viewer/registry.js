@@ -37,6 +37,7 @@ import {
 import { buildShark } from '../creatures/shark.js';
 import { buildKrait, Trail } from '../creatures/krait.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
+import { buildDugongMesh } from '../creatures/dugong.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
@@ -1785,6 +1786,60 @@ export const CREATURES = [
           swimmer.rotation.y = 0.12 * Math.sin(t * 0.06);
           swimmer.rotation.z = state.pitch + 0.02 * Math.sin(t * 0.17);
           swimmer.rotation.x = 0.03 * Math.sin(t * 0.09);
+        },
+      };
+    },
+  },
+  {
+    id: 'dugong', label: 'dugong', section: 'shallows', env: 'water',
+    // the hide, the muzzle pad, the fin sheet and the five materials are
+    // session-shared; the hull, pad, fins and eyes rebuild per view, so the
+    // viewer may drop them
+    shared: true,
+    build() {
+      const rig = buildDugongMesh();
+      const swimmer = new THREE.Group(); // the slow drift the meadow gives it
+      swimmer.add(rig.group);
+      const state = {
+        anim: 'graze', beat: 0, stroke: 0, chew: 0,
+        amp: 0.12, nod: 1, walk: 1, pitch: -0.07, y: 0.66,
+      };
+      return {
+        object: swimmer,
+        anims: [
+          { id: 'graze', label: 'graze' },
+          { id: 'breathe', label: 'breathe' },
+          { id: 'cruise', label: 'cruise' },
+        ],
+        state,
+        tick(t, dt) {
+          // the gaits world/dugong.js derives from its state: over the grass
+          // the flukes barely move and the head drops onto the pad while the
+          // flippers walk; up for air the nose lifts; travelling, a slow full
+          // stroke with the flippers held out
+          const a = state.anim;
+          const ampT = a === 'cruise' ? 1 : a === 'breathe' ? 0.25 : 0.12;
+          const nodT = a === 'graze' ? 1 : 0;
+          const walkT = a === 'graze' ? 1 : 0;
+          const pitchT = a === 'graze' ? -0.07 : a === 'breathe' ? 0.16 : 0;
+          const yT = a === 'graze' ? 0.66 : a === 'breathe' ? 1.7 : 1.3;
+          const k = Math.min(dt * 1.2, 1);
+          state.amp += (ampT - state.amp) * k;
+          state.nod += (nodT - state.nod) * k * 0.8;
+          state.walk += (walkT - state.walk) * k;
+          state.pitch += (pitchT - state.pitch) * k;
+          state.y += (yT - state.y) * k * 0.6;
+          state.beat += dt * (a === 'cruise' ? 0.75 : 0.35);
+          if (state.walk > 0.05) state.stroke += dt * 0.45;
+          state.chew += dt * 1.3;
+          rig.update({
+            beat: state.beat, amp: state.amp, nod: state.nod, walk: state.walk,
+            stroke: state.stroke, chew: state.nod > 0.5 ? state.chew : 0,
+          });
+          swimmer.position.y = state.y + 0.03 * Math.sin(t * 0.3);
+          swimmer.rotation.y = 0.1 * Math.sin(t * 0.07);
+          swimmer.rotation.z = state.pitch + 0.015 * Math.sin(t * 0.21);
+          swimmer.rotation.x = 0.02 * Math.sin(t * 0.13);
         },
       };
     },

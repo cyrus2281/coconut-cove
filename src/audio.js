@@ -1137,6 +1137,94 @@ export class OceanAudio {
     tSrc.stop(tStart + tDur + 0.02);
   }
 
+  // A dugong's breath at the surface: the nostril valves open and it blows
+  // in one short, hollow snort — two nostril tubes' worth of air, "pfah",
+  // with a lick of water thrown off the snout — then draws the next breath
+  // in a quieter half-second hiss before the valves shut again. The blow is
+  // the shared pink bed resampled up (it has nothing above a kilohertz at
+  // rest) through a lowpass that falls from 2.4 kHz to 450 Hz in a quarter
+  // second, the way a burst out of a tube darkens as the pressure drops,
+  // with a peaking boost near 700 Hz for the tube; the spatter is a short
+  // brighter burst riding its front; the inhale is highpassed noise under a
+  // lowpass that opens as the chest fills. Positional like the dolphin's
+  // call but shorter-legged: a snort carries across the lagoon, not the bay.
+  dugongSnort(x, z, k = 1) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 90) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = (0.30 + 0.22 * k) / (1 + dist * 0.045);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const noiseBuf = this.noiseBuf;
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const floor = (v) => Math.max(v, 0.0002);
+
+    // the blow
+    const bDur = rand(0.22, 0.32);
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.playbackRate.value = rand(1.6, 2.2);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.8;
+    lp.frequency.setValueAtTime(rand(2200, 2700), now);
+    lp.frequency.exponentialRampToValueAtTime(rand(380, 520), now + bDur);
+    const pk = ctx.createBiquadFilter();
+    pk.type = 'peaking';
+    pk.frequency.value = rand(620, 820);
+    pk.Q.value = 1.6;
+    pk.gain.value = 7;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(floor(amp), now + 0.012);
+    g.gain.exponentialRampToValueAtTime(floor(amp * 0.5), now + bDur * 0.45);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + bDur);
+    src.connect(lp).connect(pk).connect(g).connect(out);
+    src.start(now, Math.random() * 3, bDur + 0.02);
+    src.stop(now + bDur + 0.03);
+
+    // the water off the snout: a shorter, brighter spatter on the blow's front
+    const sDur = 0.09;
+    const s2 = ctx.createBufferSource();
+    s2.buffer = noiseBuf;
+    s2.playbackRate.value = rand(3, 4);
+    const hp2 = ctx.createBiquadFilter();
+    hp2.type = 'highpass';
+    hp2.frequency.value = 1800;
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, now + 0.005);
+    g2.gain.exponentialRampToValueAtTime(floor(amp * 0.28), now + 0.02);
+    g2.gain.exponentialRampToValueAtTime(0.0003, now + 0.005 + sDur);
+    s2.connect(hp2).connect(g2).connect(out);
+    s2.start(now + 0.005, Math.random() * 3, sDur + 0.02);
+    s2.stop(now + sDur + 0.04);
+
+    // the inhale: quieter and longer, the tube opening upward as the chest fills
+    const iStart = now + bDur + rand(0.05, 0.12), iDur = rand(0.35, 0.5);
+    const s3 = ctx.createBufferSource();
+    s3.buffer = noiseBuf;
+    s3.playbackRate.value = rand(1.4, 1.8);
+    const hp3 = ctx.createBiquadFilter();
+    hp3.type = 'highpass';
+    hp3.frequency.value = 500;
+    const lp3 = ctx.createBiquadFilter();
+    lp3.type = 'lowpass';
+    lp3.Q.value = 1.2;
+    lp3.frequency.setValueAtTime(900, iStart);
+    lp3.frequency.exponentialRampToValueAtTime(2400, iStart + iDur * 0.7);
+    lp3.frequency.exponentialRampToValueAtTime(700, iStart + iDur);
+    const g3 = ctx.createGain();
+    g3.gain.setValueAtTime(0.0001, iStart);
+    g3.gain.exponentialRampToValueAtTime(floor(amp * 0.22), iStart + iDur * 0.35);
+    g3.gain.exponentialRampToValueAtTime(0.0003, iStart + iDur);
+    s3.connect(hp3).connect(lp3).connect(g3).connect(out);
+    s3.start(iStart, Math.random() * 3, iDur + 0.02);
+    s3.stop(iStart + iDur + 0.03);
+  }
+
   // how far under the player's head is (0 air → 1 submerged, pre-smoothed)
   setUnderwater(k) {
     this.uwK = k;

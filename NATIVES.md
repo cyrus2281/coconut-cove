@@ -36,9 +36,6 @@ adding more.
   periodically detonates the existing silverside bait ball.
 - **Triggerfish** — a lagoon (Picasso) triggerfish in the shallows, or a
   titan triggerfish guarding a nest crater the player learns to respect.
-- **Dugong** (*Dugong dugon*) — the seagrass meadows are already grown, and
-  the dugong is their grazer; also the sharpest possible Pacific statement
-  (the Caribbean equivalent would be a manatee).
 - **Hawksbill turtle** (*Eretmochelys imbricata*) — a second turtle that
   works the sponges over the gardens, distinct from the green's seagrass
   habit and nesting arc.
@@ -60,7 +57,7 @@ adding more.
 ## Already here and correct
 
 For the record, the cast that already fits these waters: the nine reef
-fish (the Moorish idol among them), silversides, blacktip reef shark, whale shark, bluespotted ribbontail
+fish (the Moorish idol among them), silversides, blacktip reef shark, whale shark, the dugong, bluespotted ribbontail
 ray, green turtle, moon jellies, reef octopus, bigfin reef squid, red lionfish,
 spiny lobster, sea cucumbers, spotted garden eels, banded sea kraits,
 giant clams, ghost/hermit/coconut crabs, the three frogs, dusk bats, the

@@ -442,6 +442,18 @@ Everything is generated at startup from seeded noise — geometry, textures
   completely — every other animal in the cove reacts to you somehow, and
   holding course while you swim beside it is the whole point
   (`__beach.whaleshark()` summons one now).
+- **A dugong, most days** — around a seeded hour, one dugong comes in from
+  past the drop-off and settles over the biggest seagrass meadow: 2.5 to 3
+  metres of rotund grey-brown sea cow with a whale's notched flukes (not a
+  manatee's round paddle), no dorsal fin, short nail-less flippers it walks
+  on, tiny eyes, a scarred and creased hide, and a broad bristled muzzle
+  bent down onto the grass. It roots slowly along for several minutes,
+  flukes barely moving, a small cloud of sand and torn grass puffing off the
+  muzzle, and every minute or two it rises to the surface, snorts, and turns
+  back down. Crowd it and it does not bolt: it lifts off the meadow and
+  drifts away slowly to another patch, and only leaves if you keep pressing
+  it (`__beach.dugong()` summons one, `__beach.dugongview()` puts you in the
+  water over its meadow).
 - **Flying fish** — sprint (`Shift`, or the stick at the rim) along the surface over deep water and a
   handful of them erupt ahead of you: a leap out of the swell, wing-fins
   snapping open, a flat glide of 10-20 m about a metre over the water, the odd
@@ -673,6 +685,8 @@ __beach.dolphins.visit()        // summon the dolphin pod ('escort' sends it aft
 __beach.podview()               // stand on the beach the pod is working, looking out
 __beach.whaleshark()            // summon the rare whale shark up the drop-off (.state() reads its calendar)
 __beach.whalesharkview()        // hang in the water ahead of its track (summons one if the lane is empty)
+__beach.dugong()                // summon the dugong onto the biggest seagrass meadow (.state() reads its calendar)
+__beach.dugongview()            // float over the meadow it grazes (summons one if it is away)
 __beach.hermit.find()           // stand over a hermit crab on the drift line
 __beach.hermit.swap()           // wash a roomier shell up beside the nearest one
 __beach.hermit.list()           // where they are, what they are doing, shell size
