@@ -809,6 +809,22 @@ function loft(stations, ring) {
       idx.push(rows[i][k + 1], rows[i + 1][k], rows[i + 1][k + 1]);
     }
   }
+  // Cap both ends. An open loft shows you the inside of the tube through the
+  // end rings, and the two places you look straight at a fox are its nose
+  // and, hanging, its rump. Each cap is a fan to a point pushed a little
+  // past the ring, so the nose ends in a blunt leathery dome and the tail
+  // nub in a rounded stump rather than a hole.
+  const cap = (row, station, dz, u, flip) => {
+    const c = pos.length / 3;
+    pos.push(0, station[3], station[0] + dz);
+    uv.push(...uvIn(UV.fur, u, 0.5));
+    for (let k = 0; k < ring; k++) {
+      if (flip) idx.push(c, row[k + 1], row[k]);
+      else idx.push(c, row[k], row[k + 1]);
+    }
+  };
+  cap(rows[0], stations[0], -0.005, 0, true);
+  cap(rows[rows.length - 1], stations[stations.length - 1], 0.006, 1, false);
   const n = pos.length / 3;
   return finish(pos, uv, new Array(n * 2).fill(0), idx);
 }
