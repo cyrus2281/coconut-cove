@@ -161,6 +161,20 @@ export const AUDIO_TRACKS = [
     },
   }),
   oneShot({
+    id: 'aud-foxchatter', label: 'flying fox squabble', layer: 'fx',
+    blurb: 'the camp talking: a harsh nasal squabble of three to seven quick syllables, each tearing in, rasping and slurring down, the neighbours taking it up a beat later. Loud on the twig beside you; the same voice at a third the gain is the murmur a camp keeps up all day.',
+    spec: 'sawtooth syllables 1.5 to 2 kHz slurring down by half, 50 to 120 ms · rasp tremolo 60 to 110 Hz · formants near 820 Hz Q 1.4 and 2.3 kHz Q 4.5 over a chest band · breath hiss per syllable',
+    anims: [
+      { id: 'camp', label: 'under the camp' },
+      { id: 'murmur', label: 'the murmur, off in the trees' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 2); },
+    shot(audio, s) {
+      const q = s.ahead(s.pose === 'murmur' ? 40 : 6);
+      audio.foxChatter(q.x, q.z, s.pose === 'murmur' ? 0.35 : 1);
+    },
+  }),
+  oneShot({
     id: 'aud-eclectus', label: 'eclectus squawk', layer: 'fx',
     blurb: 'the harsh nasal screech that tears out of the kapok crowns, kraach, kraach, one to four times, slowing as it goes. Each cry rips upward for an instant, then slurs down through a gravelly, hornlike middle and frays away into breath. You hear these long before you see an eclectus, and usually instead of.',
     spec: 'paired sawtooths drifting 6 to 48 cents apart, rising then slurring down a third from 400 to 700 Hz roots · formants near 1050 Hz Q 5 and 2400 Hz Q 6 over a chest band · roughness 21 to 45 Hz sliding in rate and depth · breath hiss at onset and fray',

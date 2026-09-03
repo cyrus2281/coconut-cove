@@ -362,6 +362,112 @@ export class OceanAudio {
     }
   }
 
+  // The flying fox camp's voice: a harsh nasal squabble, three to seven quick
+  // syllables that each tear in, rasp and slur down, the neighbours joining
+  // in a beat later. k scales it: 1 is a full squabble on the twig beside
+  // you, 0.3 the murmur a camp keeps up all day. Positional, like the tern.
+  foxChatter(x, z, k = 1) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 95) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.13 * Math.min(k, 1) / (1 + dist * 0.045);
+    if (amp < 0.001) return;
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    // the throat: a chest band and a nasal formant pair over the raw buzz
+    const feed = ctx.createGain();
+    feed.gain.value = 0.32;
+    for (const [fc, q, lv] of [
+      [820, 1.4, 0.8],
+      [2300 + Math.random() * 300, 4.5, 1.4],
+      [3600 + Math.random() * 300, 5, 0.6],
+    ]) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = fc;
+      bp.Q.value = q;
+      const bg = ctx.createGain();
+      bg.gain.value = lv;
+      feed.connect(bp).connect(bg).connect(out);
+    }
+    const n = 3 + Math.floor(Math.random() * (k > 0.6 ? 5 : 3));
+    const f0 = 1450 + Math.random() * 500; // this animal's register
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const dur = 0.05 + Math.random() * 0.07;
+      const t0 = now + at, t1 = t0 + dur;
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      const fs = f0 * (0.9 + Math.random() * 0.25);
+      o.frequency.setValueAtTime(fs, t0);
+      o.frequency.exponentialRampToValueAtTime(fs * 0.55, t1);
+      // the rasp: a fast tremolo at 60-110 Hz, never the same speed twice
+      const trem = ctx.createGain();
+      trem.gain.value = 0.6;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 60 + Math.random() * 50;
+      const lg = ctx.createGain();
+      lg.gain.value = 0.4;
+      lfo.connect(lg).connect(trem.gain);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(amp, t0 + 0.008);
+      g.gain.setValueAtTime(amp, Math.max(t0 + 0.009, t1 - 0.015));
+      g.gain.linearRampToValueAtTime(0, t1);
+      o.connect(trem).connect(g).connect(feed);
+      // and a hiss of breath in every syllable
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 2800;
+      hp.Q.value = 1;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0, t0);
+      ng.gain.linearRampToValueAtTime(amp * 0.5, t0 + 0.01);
+      ng.gain.linearRampToValueAtTime(0, t1);
+      src.connect(hp).connect(ng).connect(out);
+      o.start(t0); o.stop(t1 + 0.01);
+      lfo.start(t0); lfo.stop(t1 + 0.01);
+      src.start(t0); src.stop(t1 + 0.01);
+      at += dur + 0.04 + Math.random() * 0.07;
+    }
+  }
+
+  // one beat of a metre-and-a-half wing going over: a soft leathery whup,
+  // low and close, gone in a tenth of a second
+  foxWing(x, z) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 18) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.06 / (1 + dist * 0.3);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    src.playbackRate.value = 0.7 + Math.random() * 0.3;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 380;
+    lp.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(amp, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    src.connect(lp).connect(g).connect(out);
+    out.connect(this.fx);
+    src.start(now);
+    src.stop(now + 0.15);
+  }
+
   // A whole roost going off at once: not a chitter but a ROAR of wings, dozens
   // of leathery beats an inch apart, dry and close and rushing. Built as
   // filtered noise gated by a fast tremolo at wingbeat rate (the beats are what

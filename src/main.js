@@ -21,6 +21,7 @@ import { buildCampfire } from './world/campfire.js';
 import { buildFireflies } from './world/fireflies.js';
 import { buildButterflies } from './world/butterflies.js';
 import { buildBats } from './world/bats.js';
+import { buildFlyingFoxes } from './world/flyingfoxes.js';
 import { buildCave } from './world/cave.js';
 import { buildCoconuts } from './world/coconuts.js';
 import { buildBottles, islandFacts, composeNote } from './world/bottles.js';
@@ -209,6 +210,9 @@ function worldPhases(w) {
       scene.add(w.coconutCrab.group);
       w.parrots = buildParrots(player, audio, w.forest);
       scene.add(w.parrots.group);
+      // the flying fox camp hangs in a big almond, clear of the parrots' kapoks
+      w.flyingfoxes = buildFlyingFoxes(player, audio, sky, w.forest, w.parrots.center);
+      scene.add(w.flyingfoxes.group);
       w.gecko = buildGeckos(player); // after scatter: it lives on a boulder
       scene.add(w.gecko.group);
       // the monitor dens where the trees meet a sandy shore, and it wants to
@@ -473,7 +477,7 @@ function disposeWorld() {
     world.cave.group,
     world.coconuts.group, world.bottles.group, world.hammock.group,
     world.crabs.group,
-    world.coconutCrab.group, world.parrots.group, world.gecko.group, world.monitor.group,
+    world.coconutCrab.group, world.parrots.group, world.flyingfoxes.group, world.gecko.group, world.monitor.group,
     world.frogs.group, world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
@@ -699,6 +703,7 @@ function surveyThisIsland() {
       geckoRock: world.gecko.rock,
       monitorDen: world.monitor.den,
       parrotRoost: world.parrots.center,
+      foxCamp: world.flyingfoxes.camp,
     },
   });
 }
@@ -991,6 +996,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.fireflies.update(t, dt);
   world.butterflies.update(t, dt);
   world.bats.update(t, dt);
+  world.flyingfoxes.update(t, dt); // after the sky: the camp reads the hour
   world.cave.update(t, dt, player, camera);
   world.coconuts.update(t, dt);
   world.bottles.update(t, dt);
@@ -1147,6 +1153,9 @@ window.__beach = {
   get batColony() { return world.bats; },
   // force the bat colony's roost-burst right now (whatever the hour)
   bats: () => world.bats.burst(),
+  get flyingfoxes() { return world.flyingfoxes; },
+  // stream the flying fox camp out to feed right now (whatever the hour)
+  foxes: () => world.flyingfoxes.burst(),
   get coconuts() { return world.coconuts; },
   get bottles() { return world.bottles; },
   get hammock() { return world.hammock; },
@@ -1366,6 +1375,20 @@ window.__beach = {
     const x = p.x + Math.sin(bearing) * dist, z = p.z + Math.cos(bearing) * dist;
     this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), -0.28);
     return { species: f.species, state: f.state, at: [+p.x.toFixed(1), +p.z.toFixed(1)] };
+  },
+  // stand back from the flying fox camp, looking up into the crown
+  foxview(bearing = 0.8, dist = 13) {
+    const c = world.flyingfoxes.camp;
+    if (!c) return 'no flying fox camp on this island';
+    const x = c.x + Math.cos(bearing) * dist, z = c.z + Math.sin(bearing) * dist;
+    const g = standHeight(x, z, -1e4);
+    const pitch = Math.atan2(c.y - (g + 1.66), dist);
+    this.teleport(x, z, yawToward(x, z, c.x, c.z), pitch);
+    return {
+      camp: [+c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1)],
+      count: world.flyingfoxes.count, trees: c.trees,
+      out: world.flyingfoxes.colony.filter((b) => b.state !== 'roost').length,
+    };
   },
   // sit on the fig's rope swing from wherever you are (W/S pump, space flies)
   swing() {
