@@ -287,6 +287,20 @@ export const AUDIO_TRACKS = [
     },
   }),
   oneShot({
+    id: 'aud-dugong-snort', label: 'dugong snort', layer: 'fx',
+    blurb: 'a dugong blowing at the surface over the meadow: one short hollow snort out of the two nostril valves with a lick of water off the snout, then the quieter half-second draw of the next breath before the valves shut. Shorter-legged than the dolphin call: it carries across the lagoon, not the bay.',
+    spec: 'blow: noise at 1.6 to 2.2x through a lowpass falling 2.4 kHz to 450 Hz over 220 to 320 ms, peaking boost near 700 Hz · spatter: noise at 3 to 4x, highpass 1.8 kHz, 90 ms · inhale: noise at 1.4 to 1.8x, highpass 500 Hz under a lowpass rising 900 Hz to 2.4 kHz, 350 to 500 ms',
+    anims: [
+      { id: 'close', label: 'beside you' },
+      { id: 'meadow', label: 'across the meadow' },
+    ],
+    apply(s) { s.stand(ZONES[0].az, 0); },
+    shot(audio, s) {
+      const q = s.ahead(s.pose === 'meadow' ? 30 : 6);
+      audio.dugongSnort(q.x, q.z, 1);
+    },
+  }),
+  oneShot({
     id: 'aud-bubble', label: 'bubble', layer: 'fx',
     blurb: 'one exhaled bubble wobbling up past your mask.',
     spec: 'sine blip curling up about an octave · 100 ms',

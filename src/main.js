@@ -51,6 +51,7 @@ import { buildFish } from './world/fish.js';
 import { buildFlyingFish } from './world/flyingfish.js';
 import { buildDolphins } from './world/dolphins.js';
 import { buildWhaleShark } from './world/whaleshark.js';
+import { buildDugong } from './world/dugong.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
 import { buildWeather } from './world/weather.js';
@@ -316,6 +317,11 @@ function worldPhases(w) {
       // twice a lunation, on its own seeded calendar and its own stream
       w.whaleshark = buildWhaleShark(player, sky);
       scene.add(w.whaleshark.group);
+      // and the dugong grazes the biggest seagrass meadow most days, on its
+      // own seeded calendar and stream, snorting at the surface between
+      // mouthfuls (it reads the meadows the reef already drew)
+      w.dugong = buildDugong(player, sky, audio, w.reef);
+      scene.add(w.dugong.group);
     } },
     { label: 'waking the birds', weight: 0.03, run() {
       w.birds = buildBirds(player, audio);
@@ -506,7 +512,7 @@ function disposeWorld() {
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
     world.gardeneels.group, world.kraits.group,
-    world.dolphins.group, world.whaleshark.group,
+    world.dolphins.group, world.whaleshark.group, world.dugong.group,
     world.squid.group,
   ]) {
     scene.remove(obj);
@@ -1043,6 +1049,7 @@ function stepFrame(dt, render = true, real = dt) {
   boat.update(t);
   world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.whaleshark.update(t, dt); // after the sky too: its calendar reads the day clock
+  world.dugong.update(t, dt); // likewise: most days, at its seeded hour
   world.fish.update(t, dt);
   world.heron.update(t, dt); // after the fish: it reads where the schools are
   world.flyingfish.update(t, dt);
@@ -1179,6 +1186,13 @@ window.__beach = {
   whaleshark: Object.assign(() => world.whaleshark.visit(), {
     state: () => world.whaleshark.state(),
     dismiss: () => world.whaleshark.dismiss(),
+  }),
+  // summon the dugong onto the biggest seagrass meadow right now; .state()
+  // reads its calendar without summoning, .dismiss() sends it back out
+  dugong: Object.assign(() => world.dugong.visit(), {
+    state: () => world.dugong.state(),
+    dismiss: () => world.dugong.dismiss(),
+    breathe: () => world.dugong.breathe(), // send it up for air now
   }),
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
@@ -1497,6 +1511,27 @@ window.__beach = {
     player.yaw = Math.atan2(x - c.x, z - c.z);
     player.pitch = Math.atan2(c.y - eye, Math.hypot(x - c.x, z - c.z));
     return ws.state();
+  },
+  // Float at the surface over the seagrass meadow the dugong grazes, looking
+  // down at the grass (summons one first if it is away: it comes in from the
+  // drop-off within a minute and settles right under you).
+  dugongview(dist = 5) {
+    const dg = world.dugong;
+    if (dg.center().mode === 'away') dg.visit();
+    const m = dg.meadow();
+    if (!m) return dg.state();
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    // float over the meadow's deepest grass, a few metres off on the seaward
+    // side so there is water enough under you to stay afloat, looking down
+    const c = m.deep, az = Math.atan2(c.z, c.x);
+    const x = c.x + Math.cos(az) * dist, z = c.z + Math.sin(az) * dist;
+    player.pos.set(x, uniforms.uTide.value + 0.42, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - c.x, z - c.z);
+    player.pitch = -0.45;
+    return dg.state();
   },
   // Go and watch the turtle's night, whichever part of it is running: she
   // gets the camera while she is ashore (stood off far enough not to freeze
