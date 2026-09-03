@@ -417,6 +417,27 @@ export function makeAudit(deps) {
         }
       } else if (world.reef.clusters.some((c) => c.h < -3.2)) fails.push('no squid over the gardens');
     }
+    // the garden eels: every colony on the shelf's sand, out of the gardens,
+    // inside the fence, and thick enough to read as one
+    {
+      const ge = world.gardeneels;
+      if (ge) {
+        notes.gardenEels = {
+          colonies: ge.colonies.length,
+          eels: ge.colonies.reduce((n, c) => n + c.n, 0),
+        };
+        if (!ge.colonies.length && world.reef.clusters.length) fails.push('no garden eel colony');
+        for (const c of ge.colonies) {
+          const d = Math.hypot(c.x, c.z) - shoreRadius(Math.atan2(c.z, c.x));
+          if (c.h > -1.8 || c.h < -7.6) { fails.push('garden eels out of their depth'); break; }
+          if (d + c.a > SWIM_MAX) { fails.push('garden eels beyond the swim fence'); break; }
+          if (world.reef.clusters.some((cl) => Math.hypot(c.x - cl.x, c.z - cl.z) < cl.r + c.a * 0.5)) {
+            fails.push('garden eels inside a coral garden'); break;
+          }
+          if (c.n < 24) { fails.push('garden eel colony too thin'); break; }
+        }
+      }
+    }
     if (shoreRange().max + SWIM_MAX > 760) fails.push('boat lap too tight');
 
     return { seed: deps.getSeed(), pass: fails.length === 0, fails, notes };
