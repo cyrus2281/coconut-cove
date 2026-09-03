@@ -155,6 +155,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   // works whatever bearing the sun is on, the terns and the nesting turtle
   // pick their beach on the night, so none of them belong on a chart.
   add('parrots', live.parrotRoost, 'parrots');
+  add('flyingfoxes', live.foxCamp, 'flying fox camp');
   // the cave gets the glyph and the label; the bats' own mark is dropped,
   // because the roost IS the cave now and two glyphs on one spot is a mess
   if (live.cave) {
@@ -481,6 +482,34 @@ const GLYPH = {
     ctx.moveTo(0, -s * 0.16);
     ctx.quadraticCurveTo(s * 0.48, s * 0.06, s * 0.04, s * 0.42);
     ctx.stroke();
+  },
+  flyingfoxes(ctx, s) {
+    // two shrouded pendants under a twig, the bigger one with its fox head
+    // poking out of the bottom of the cocoon
+    ctx.beginPath(); // the twig
+    ctx.moveTo(-s * 1.05, -s * 0.66);
+    ctx.quadraticCurveTo(0, -s * 0.8, s * 1.0, -s * 0.7);
+    ctx.stroke();
+    const pendant = (cx, k, head) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.06 * k, -s * 0.7);
+      ctx.quadraticCurveTo(cx - s * 0.46 * k, -s * 0.15 * k, cx - s * 0.2 * k, s * 0.42 * k);
+      ctx.quadraticCurveTo(cx - s * 0.08 * k, s * 0.6 * k, cx, s * 0.62 * k);
+      ctx.quadraticCurveTo(cx + s * 0.08 * k, s * 0.6 * k, cx + s * 0.2 * k, s * 0.42 * k);
+      ctx.quadraticCurveTo(cx + s * 0.46 * k, -s * 0.15 * k, cx + s * 0.06 * k, -s * 0.7);
+      ctx.stroke();
+      if (head) {
+        ctx.beginPath(); // the head, and two ear ticks
+        ctx.ellipse(cx, s * 0.78 * k, s * 0.14 * k, s * 0.17 * k, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - s * 0.1 * k, s * 0.64 * k); ctx.lineTo(cx - s * 0.16 * k, s * 0.5 * k);
+        ctx.moveTo(cx + s * 0.1 * k, s * 0.64 * k); ctx.lineTo(cx + s * 0.16 * k, s * 0.5 * k);
+        ctx.stroke();
+      }
+    };
+    pendant(s * 0.22, 1, true);
+    pendant(-s * 0.58, 0.72, false);
   },
   bats(ctx, s) {
     ctx.beginPath();
@@ -980,7 +1009,7 @@ export function drawAtlas(canvas, opts = {}) {
   // who gets to keep their true spot when two glyphs want the same paper
   const PRIORITY = [
     'summit', 'peak', 'cay', 'pond', 'cave', 'aven', 'camp', 'fig', 'cairn',
-    'wreck', 'lookout', 'trailhead', 'parrots', 'bats', 'crab', 'gecko',
+    'wreck', 'lookout', 'trailhead', 'parrots', 'flyingfoxes', 'bats', 'crab', 'gecko',
     'monitor', 'stones', 'deepgarden', 'reef',
   ];
   ctx.lineCap = 'round';

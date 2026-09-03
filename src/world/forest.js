@@ -524,6 +524,10 @@ function almondVariant(rand) {
     return cells[Math.floor(rand() * 3)];
   };
   const normalRanges = [];
+  // the branch polylines, tier by tier, handed out with the geometry: the
+  // flying fox camp (flyingfoxes.js) hangs from these exact twigs. Pure
+  // OUTPUT of coordinates the stream already drew — no rand() touched.
+  const tiersMeta = [];
   for (let ti = 0; ti < tiers; ti++) {
     const t = ti / Math.max(tiers - 1, 1);
     const y = tierYs[ti];
@@ -532,6 +536,8 @@ function almondVariant(rand) {
     const vStart = leaf.pos.n / 3;
     const nB = 4 + Math.floor(rand() * 3);
     const yaw0 = rand() * Math.PI * 2;
+    const brMeta = [];
+    tiersMeta.push({ y, r: tierR, br: brMeta });
     for (let b = 0; b < nB; b++) {
       if (rand() < 0.07) continue; // the odd missing branch
       const a = yaw0 + (b / nB) * Math.PI * 2 + (rand() - 0.5) * 0.6;
@@ -548,6 +554,10 @@ function almondVariant(rand) {
       loftTube(bark, [o.clone(), p1, p2, tip],
         [0.05 * K, 0.034 * K, 0.02 * K, 0.011 * K], 4,
         [0.04 + t * 0.02, 0.07, 0.1, 0.14], 2, 1);
+      brMeta.push({
+        p: [[o.x, o.y, o.z], [p1.x, p1.y, p1.z], [p2.x, p2.y, p2.z], [tip.x, tip.y, tip.z]],
+        r: [0.05 * K, 0.034 * K, 0.02 * K, 0.011 * K],
+      });
       along.copy(tip).sub(o).normalize();
       perp.crossVectors(along, UP).normalize();
       const nC = 1 + (rand() < 0.6 ? 1 : 0);
@@ -599,7 +609,15 @@ function almondVariant(rand) {
   }
   const leafGeo = leaf.build();
   crownNormals(leafGeo, normalRanges);
-  return { bark: bark.build(), leaf: leafGeo };
+  return { bark: bark.build(), leaf: leafGeo, tiers: tiersMeta };
+}
+
+// the almond's branch metadata, mirrored the way mirrorGeo mirrors its mesh
+function mirrorTiers(tiers) {
+  return tiers.map((tier) => ({
+    ...tier,
+    br: tier.br.map((b) => ({ r: b.r, p: b.p.map(([x, y, z]) => [-x, y, z]) })),
+  }));
 }
 
 function bananaVariant(rand) {
@@ -951,7 +969,9 @@ export function buildForest() {
   for (const species of ['kapok', 'almond']) {
     for (const v of variants[species].slice()) {
       const m = {};
-      for (const part of Object.keys(v)) m[part] = mirrorGeo(v[part]);
+      for (const part of Object.keys(v)) {
+        m[part] = part === 'tiers' ? mirrorTiers(v.tiers) : mirrorGeo(v[part]);
+      }
       variants[species].push(m);
     }
   }
@@ -1047,6 +1067,8 @@ export function buildForest() {
   const crowns = []; // where the kapok canopies actually sit — parrots.js
                      // perches in them, and only the chunk loop knows which
                      // variant (and so which crown height) each tree got
+  const almonds = []; // and the almonds, each with its variant's branch
+                      // polylines: the flying fox camp hangs from them
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v4 = new THREE.Vector3(), s4 = new THREE.Vector3();
   for (const [key, ch] of chunks) {
     for (const species of Object.keys(PARTS)) {
@@ -1078,6 +1100,16 @@ export function buildForest() {
               x: p.x, z: p.z,
               y: p.y + mid * p.scale * p.ys,
               top: p.y + bb.max.y * p.scale * p.ys,
+            });
+          }
+        } else if (species === 'almond') {
+          if (!variant.leaf.boundingBox) variant.leaf.computeBoundingBox();
+          const bb = variant.leaf.boundingBox;
+          for (const p of blist) {
+            almonds.push({
+              x: p.x, y: p.y, z: p.z, yaw: p.yaw, scale: p.scale, ys: p.ys,
+              top: p.y + bb.max.y * p.scale * p.ys,
+              tiers: variant.tiers,
             });
           }
         }
@@ -1125,5 +1157,5 @@ export function buildForest() {
     }
   }
 
-  return { group, update, plants, crowns };
+  return { group, update, plants, crowns, almonds };
 }
