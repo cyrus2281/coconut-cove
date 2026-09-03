@@ -61,18 +61,54 @@ const uvIn = (rect, u, v) => [
   rect[1] + GUTTER + (rect[3] - rect[1] - GUTTER * 2) * v,
 ];
 
-function foxTexture() {
-  const W = 1024, H = 512;
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, W, H);
+// Every skin the fox wears is painted three times over from one set of
+// strokes: colour, height (baked to a normal map so the bones stand as
+// ridges and the membrane sags and creases between them under real light)
+// and roughness (bare skin over bone shinier than the panels, fur matte).
+// The atlas is 2048 across because the wing IS the animal at a metre and a
+// half, and the /components viewer puts it a hand's width from the lens.
+function heightToNormal(src, W, H, k) {
+  const d = src.getContext('2d').getImageData(0, 0, W, H).data;
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const octx = out.getContext('2d');
+  const img = octx.createImageData(W, H);
+  const o = img.data;
+  const at = (x, y) => d[(((y + H) % H) * W + ((x + W) % W)) * 4];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * (k / 255);
+      const dy = (at(x, y + 1) - at(x, y - 1)) * (k / 255);
+      const inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      const i = (y * W + x) * 4;
+      o[i] = (-dx * inv * 0.5 + 0.5) * 255;
+      o[i + 1] = (-dy * inv * 0.5 + 0.5) * 255;
+      o[i + 2] = inv * 255;
+      o[i + 3] = 255;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  return out;
+}
+
+function foxTextures() {
+  const W = 2048, H = 1024;
+  const mk = (fill) => {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, W, H); } else ctx.clearRect(0, 0, W, H);
+    return [c, ctx];
+  };
+  const [cA, A] = mk(null);       // colour
+  const [cH, Hh] = mk('#808080'); // height: mid grey is flat
+  const [cR, R] = mk('#8a8a8a');  // roughness 0.54 everywhere it is not painted
   const rand = mulberry32(90211);
 
-  // paint one cell in its own pixel space. v runs up the rect but canvases
-  // run down and the upload flips rows, so local y = 0 is the rect's v1
-  // edge: the wing's leading edge, the ear's tip, the spine of the body.
-  const cell = (rect, draw) => {
+  // paint one cell of one canvas in its own pixel space. v runs up the rect
+  // but canvases run down and the upload flips rows, so local y = 0 is the
+  // rect's v1 edge: the wing's leading edge, the ear's tip, the spine.
+  const cell = (ctx, rect, draw) => {
     const [u0, v0, u1, v1] = rect;
     const x = u0 * W, y = (1 - v1) * H, w = (u1 - u0) * W, h = (v1 - v0) * H;
     ctx.save();
@@ -83,151 +119,381 @@ function foxTexture() {
     draw(w, h);
     ctx.restore();
   };
+  // a wrinkle is a shallow arc: a pair of hairlines offset either side of it
+  const crease = (ctx, x, y, dx, dy, l, bow, off, col, wd) => {
+    const nx = -dy, ny = dx;
+    const cx = x + dx * l * 0.5 + nx * l * bow, cy = y + dy * l * 0.5 + ny * l * bow;
+    ctx.strokeStyle = col; ctx.lineWidth = wd;
+    ctx.beginPath(); ctx.moveTo(x + nx * off, y + ny * off);
+    ctx.quadraticCurveTo(cx + nx * off, cy + ny * off, x + dx * l + nx * off, y + dy * l + ny * off);
+    ctx.stroke();
+  };
+  const line = (ctx, x0, y0, x1, y1, col, wd) => {
+    ctx.strokeStyle = col; ctx.lineWidth = wd;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  };
+  const blob = (ctx, x, y, r, col0, col1) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, col0); g.addColorStop(1, col1);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
 
   // ---------------------------------------------------------- the membrane
-  // Shoulder → tip along x, leading edge along the top, the trailing edge
-  // along the bottom: the wing unrolled onto its own card.
-  cell(UV.wing, (w, h) => {
+  // Shoulder → tip along x, leading edge along the top, trailing edge along
+  // the bottom: the wing unrolled onto its own card. One layout drives all
+  // three canvases.
+  const wing = (w, h) => {
     const X = (u) => u * w, Y = (v) => v * h;
-    const base = ctx.createLinearGradient(0, 0, w, 0);
-    base.addColorStop(0, '#26201c');
-    base.addColorStop(0.5, '#201a17');
-    base.addColorStop(1, '#1a1513');
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, w, h);
-    // the panels between the bones let a little light through: warmer,
-    // a shade lighter mid-panel, dark again along every bone
-    for (const [px, py, r] of [[0.24, 0.56, 0.26], [0.63, 0.5, 0.2], [0.87, 0.42, 0.12]]) {
-      const rg = ctx.createRadialGradient(X(px), Y(py), 0, X(px), Y(py), r * w);
-      rg.addColorStop(0, 'rgba(92,66,50,0.30)');
-      rg.addColorStop(1, 'rgba(92,66,50,0)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(0, 0, w, h);
-    }
-    // the fine grain of skin
-    for (let i = 0; i < 2400; i++) {
-      const x = rand() * w, y = rand() * h;
-      ctx.fillStyle = rand() < 0.5 ? 'rgba(120,96,80,0.07)' : 'rgba(8,6,5,0.12)';
-      ctx.fillRect(x, y, 1 + rand() * 2, 1 + rand());
-    }
-    // the trailing edge, scalloped between the finger tips (shallowly: a
-    // Pteropus wing is a smooth broad sail, nothing like a microbat's saw)
-    const tips = [0, 0.49, 0.78, 1.0], depth = [0.05, 0.085, 0.08];
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.moveTo(-2, h + 2);
-    for (let seg = 0; seg < 3; seg++) {
-      for (let i = 0; i <= 24; i++) {
-        const f = i / 24;
-        const u = tips[seg] + (tips[seg + 1] - tips[seg]) * f;
-        ctx.lineTo(X(u), Y(1 - depth[seg] * Math.sin(f * Math.PI)));
+    // the skeleton: upper arm to the elbow, forearm to the wrist, then the
+    // fingers fanning from the wrist. 2 and 3 run out along the leading edge
+    // to the tip, 4 back to the trailing edge, 5 back and a little inboard.
+    // Each finger kinks a touch at its knuckles.
+    const finger = (a, b, joints, w0, w1) => {
+      const pts = [a];
+      for (const f of joints) {
+        const nx = -(b[1] - a[1]), nz = b[0] - a[0];
+        const nl = Math.hypot(nx, nz) || 1;
+        const k = (rand() - 0.5) * 0.014;
+        pts.push([a[0] + (b[0] - a[0]) * f + (nx / nl) * k, a[1] + (b[1] - a[1]) * f + (nz / nl) * k]);
       }
-    }
-    ctx.lineTo(w + 2, h + 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-    // a dark rim along that edge, so the sail keeps a crisp line up close
-    ctx.strokeStyle = 'rgba(10,7,6,0.8)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let seg = 0; seg < 3; seg++) {
-      for (let i = 0; i <= 24; i++) {
-        const f = i / 24;
-        const u = tips[seg] + (tips[seg + 1] - tips[seg]) * f;
-        const y = Y(1 - depth[seg] * Math.sin(f * Math.PI)) - 1;
-        if (seg === 0 && i === 0) ctx.moveTo(X(u), y); else ctx.lineTo(X(u), y);
-      }
-    }
-    ctx.stroke();
+      pts.push(b);
+      return { pts, w0, w1, joints };
+    };
+    const wrist = [0.56, 0.045];
+    const bones = [
+      { pts: [[0.0, 0.07], [0.30, 0.035]], w0: 26, w1: 18, joints: [] },   // humerus
+      { pts: [[0.30, 0.035], wrist], w0: 18, w1: 14, joints: [] },        // forearm
+      finger([0.56, 0.04], [0.93, 0.085], [0.45], 7, 3),                  // 2
+      finger(wrist, [0.995, 0.30], [0.38, 0.72], 12, 3.5),                // 3
+      finger(wrist, [0.78, 0.975], [0.40, 0.74], 12, 4.5),                // 4
+      finger(wrist, [0.49, 0.975], [0.42, 0.75], 11, 4.5),                // 5
+    ];
+    const tips = [[0, 0.975], [0.49, 0.975], [0.78, 0.975], [0.995, 0.30]];
+    const panels = [[0.22, 0.58, 0.22], [0.64, 0.60, 0.13], [0.84, 0.50, 0.09]];
 
-    // the bones read as ridges: a dark line with a thread of light above it
-    const bone = (pts, w0, w1) => {
-      for (const [col, dy, k] of [['rgba(9,6,5,0.92)', 0, 1], ['rgba(88,70,58,0.55)', -1.6, 0.42]]) {
-        ctx.strokeStyle = col;
-        ctx.lineCap = 'round';
-        for (let i = 0; i < pts.length - 1; i++) {
-          const f = i / (pts.length - 1);
-          ctx.lineWidth = (w0 + (w1 - w0) * f) * k;
-          ctx.beginPath();
-          ctx.moveTo(X(pts[i][0]), Y(pts[i][1]) + dy);
-          ctx.lineTo(X(pts[i + 1][0]), Y(pts[i + 1][1]) + dy);
-          ctx.stroke();
+    // walk a polyline: callback(x, y, dirx, diry, frac, width) every `step` px
+    const along = (b, step, fn) => {
+      let total = 0;
+      for (let i = 0; i < b.pts.length - 1; i++) total += Math.hypot(X(b.pts[i + 1][0]) - X(b.pts[i][0]), Y(b.pts[i + 1][1]) - Y(b.pts[i][1]));
+      let acc = 0;
+      for (let i = 0; i < b.pts.length - 1; i++) {
+        const x0 = X(b.pts[i][0]), y0 = Y(b.pts[i][1]), x1 = X(b.pts[i + 1][0]), y1 = Y(b.pts[i + 1][1]);
+        const L = Math.hypot(x1 - x0, y1 - y0);
+        for (let s = 0; s < L; s += step) {
+          const f = (acc + s) / total;
+          fn(x0 + (x1 - x0) * s / L, y0 + (y1 - y0) * s / L, (x1 - x0) / L, (y1 - y0) / L, f, b.w0 + (b.w1 - b.w0) * f);
+        }
+        acc += L;
+      }
+    };
+    const strokePoly = (ctx, b, col, wk, dy = 0) => {
+      ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let i = 0; i < b.pts.length - 1; i++) {
+        const f = (i + 0.5) / (b.pts.length - 1);
+        ctx.lineWidth = Math.max((b.w0 + (b.w1 - b.w0) * f) * wk, 0.6);
+        ctx.beginPath();
+        ctx.moveTo(X(b.pts[i][0]), Y(b.pts[i][1]) + dy);
+        ctx.lineTo(X(b.pts[i + 1][0]), Y(b.pts[i + 1][1]) + dy);
+        ctx.stroke();
+      }
+    };
+
+    // the vessel network and the tension wrinkles are laid out once and
+    // drawn onto every canvas, so colour and relief agree to the pixel
+    const vessels = [];
+    // a trunk leaves the bone, arcs across the panel and thins; short side
+    // branches come off it at shallow angles and thin again. That is how the
+    // blood gets to a membrane: a few long roads, many lanes, no cracks.
+    const trunk = (x, y, dx, dy, len, wd) => {
+      const bend = (rand() - 0.5) * 1.3;
+      const cx = x + dx * len * 0.5 - dy * len * bend * 0.5;
+      const cy = y + dy * len * 0.5 + dx * len * bend * 0.5;
+      const ex = x + dx * len, ey = y + dy * len;
+      vessels.push([x, y, cx, cy, ex, ey, wd, wd * 0.5]);
+      const nb = 2 + Math.floor(rand() * 3);
+      for (let i = 0; i < nb; i++) {
+        const f = 0.2 + rand() * 0.7;
+        // a point on the quadratic, and its tangent
+        const px = (1 - f) * (1 - f) * x + 2 * (1 - f) * f * cx + f * f * ex;
+        const py = (1 - f) * (1 - f) * y + 2 * (1 - f) * f * cy + f * f * ey;
+        const tx = 2 * (1 - f) * (cx - x) + 2 * f * (ex - cx);
+        const ty = 2 * (1 - f) * (cy - y) + 2 * f * (ey - cy);
+        const tl = Math.hypot(tx, ty) || 1;
+        const side = rand() < 0.5 ? 1 : -1;
+        const a = side * (0.45 + rand() * 0.5);
+        const bdx = (tx / tl) * Math.cos(a) - (ty / tl) * Math.sin(a);
+        const bdy = (tx / tl) * Math.sin(a) + (ty / tl) * Math.cos(a);
+        const bl = len * (0.22 + rand() * 0.22);
+        const bw = wd * (0.45 + rand() * 0.15);
+        const bcx = px + bdx * bl * 0.5 + (rand() - 0.5) * bl * 0.3;
+        const bcy = py + bdy * bl * 0.5 + (rand() - 0.5) * bl * 0.3;
+        vessels.push([px, py, bcx, bcy, px + bdx * bl, py + bdy * bl, bw, bw * 0.35]);
+        if (rand() < 0.5) {
+          const c2 = rand() < 0.5 ? 1 : -1;
+          const a2 = c2 * (0.5 + rand() * 0.5);
+          const ddx = bdx * Math.cos(a2) - bdy * Math.sin(a2), ddy = bdx * Math.sin(a2) + bdy * Math.cos(a2);
+          const l2 = bl * 0.5;
+          const sx = px + bdx * bl * 0.6, sy = py + bdy * bl * 0.6;
+          vessels.push([sx, sy, sx + ddx * l2 * 0.5, sy + ddy * l2 * 0.5, sx + ddx * l2, sy + ddy * l2, bw * 0.55, bw * 0.25]);
         }
       }
     };
-    const arm = (a, b, n) => {
-      const out = [];
-      for (let i = 0; i <= n; i++) out.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
-      return out;
+    for (const [bi, b] of bones.entries()) {
+      if (bi === 2) continue; // the strip between fingers 2 and 3 is too narrow to matter
+      along(b, 70 + rand() * 40, (x, y, dx, dy, f) => {
+        if (f < 0.06 || f > 0.94) return;
+        const sides = bi < 2 || bi === 3 ? [1] : [1, -1];
+        for (const sd of sides) {
+          let px = -dy * sd, py = dx * sd;
+          if ((bi < 2 || bi === 3) && py < 0) { px = -px; py = -py; } // into the wing, toward the trailing edge
+          const len = (bi < 2 ? 210 : 170) * (0.7 + rand() * 0.6);
+          trunk(x + px * 9, y + py * 9, px, py, len, bi < 2 ? 3.2 : 2.6);
+        }
+      });
+    }
+    // the marginal vein along the trailing edge, back to the ankle
+    for (let u = 0.02; u < 0.77; u += 0.012) {
+      vessels.push([X(u), Y(0.93 + Math.sin(u * 40) * 0.006), X(u + 0.006), Y(0.93), X(u + 0.012), Y(0.93 + Math.sin((u + 0.012) * 40) * 0.006), 3.4, 3.4]);
+    }
+    const wrinkles = [];
+    // tension lines fanning in from every finger tip and the ankle
+    for (const t of tips) {
+      const bx = X(wrist[0]) - X(t[0]), by = Y(wrist[1]) - Y(t[1]);
+      const bl = Math.hypot(bx, by) || 1;
+      for (let i = 0; i < 30; i++) {
+        const a = Math.atan2(by, bx) + (rand() - 0.5) * 1.5;
+        const l = 30 + rand() * 110;
+        const s0 = 8 + rand() * 30;
+        wrinkles.push([X(t[0]) + Math.cos(a) * s0, Y(t[1]) + Math.sin(a) * s0, Math.cos(a), Math.sin(a), l, rand() < 0.5 ? 1 : -1, 0.8 + rand() * 0.7, (rand() - 0.5) * 0.5]);
+      }
+    }
+    // and along the fingers, where the membrane gathers against the bone
+    for (const b of bones.slice(3)) {
+      for (let i = 0; i < 16; i++) {
+        const seg = Math.floor(rand() * (b.pts.length - 1));
+        const p0 = b.pts[seg], p1 = b.pts[seg + 1];
+        const dx = X(p1[0]) - X(p0[0]), dy = Y(p1[1]) - Y(p0[1]);
+        const L = Math.hypot(dx, dy);
+        const off = (rand() < 0.5 ? 1 : -1) * (10 + rand() * 44);
+        const f0 = rand() * 0.6, f1 = f0 + 0.2 + rand() * 0.3;
+        wrinkles.push([X(p0[0]) + dx * f0 + (-dy / L) * off, Y(p0[1]) + dy * f0 + (dx / L) * off, dx / L, dy / L, L * (f1 - f0), rand() < 0.5 ? 1 : -1, 0.7 + rand() * 0.6, (rand() - 0.5) * 0.3]);
+      }
+    }
+    // fine leather grain everywhere
+    for (let i = 0; i < 700; i++) {
+      const a = rand() * Math.PI;
+      wrinkles.push([rand() * w, rand() * h, Math.cos(a), Math.sin(a), 6 + rand() * 14, rand() < 0.5 ? 1 : -1, 0.5 + rand() * 0.5, (rand() - 0.5) * 0.6]);
+    }
+    const vessel = (x0, y0, cx, cy, x1, y1, w0, w1, draw) => {
+      // drawn in three pieces so the vessel thins along its length
+      for (let k = 0; k < 3; k++) {
+        const f0 = k / 3, f1 = (k + 1) / 3;
+        const q = (f) => [(1 - f) * (1 - f) * x0 + 2 * (1 - f) * f * cx + f * f * x1, (1 - f) * (1 - f) * y0 + 2 * (1 - f) * f * cy + f * f * y1];
+        const [ax, ay] = q(f0), [bx, by] = q(f1), [mx, my] = q((f0 + f1) / 2);
+        draw(ax, ay, 2 * mx - (ax + bx) / 2, 2 * my - (ay + by) / 2, bx, by, w0 + (w1 - w0) * (f0 + f1) / 2);
+      }
     };
-    // upper arm to the elbow, forearm to the wrist, along the leading edge
-    bone(arm([0.0, 0.07], [0.30, 0.035], 4), 9, 7);
-    bone(arm([0.30, 0.035], [0.56, 0.045], 4), 7, 6);
-    // the fingers fan from the wrist: 2 and 3 out along the leading edge to
-    // the tip, 4 back to the trailing edge, 5 back and a little inboard
-    bone(arm([0.56, 0.045], [0.995, 0.30], 6), 5.5, 2);
-    bone(arm([0.56, 0.04], [0.93, 0.085], 5), 3.5, 1.5);
-    bone(arm([0.56, 0.045], [0.78, 0.975], 6), 5.5, 2.2);
-    bone(arm([0.56, 0.045], [0.49, 0.975], 6), 5, 2.2);
-    // the knuckles
-    ctx.fillStyle = 'rgba(12,8,7,0.9)';
-    for (const [u, v, r] of [[0.30, 0.035, 5], [0.56, 0.045, 6.5]]) {
-      ctx.beginPath(); ctx.arc(X(u), Y(v), r, 0, Math.PI * 2); ctx.fill();
-    }
-    // the thumb: a hooked claw off the wrist, up over the leading edge
-    ctx.fillStyle = '#17110f';
-    ctx.beginPath();
-    ctx.moveTo(X(0.555), Y(0.05));
-    ctx.quadraticCurveTo(X(0.575), Y(-0.01), X(0.605), Y(0.0));
-    ctx.quadraticCurveTo(X(0.585), Y(0.035), X(0.58), Y(0.07));
-    ctx.closePath();
-    ctx.fill();
-    // veins: fine dark threads fanning from the bones toward the free edge
-    ctx.strokeStyle = 'rgba(8,6,5,0.30)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 46; i++) {
-      const u0 = 0.04 + rand() * 0.9;
-      const along = u0 < 0.56 ? 0.05 + (u0 / 0.56) * 0.02 : 0.05 + (u0 - 0.56) * 0.5;
-      const v0 = along + rand() * 0.15;
-      const v1 = 0.55 + rand() * 0.4;
-      const u1 = u0 + (rand() - 0.5) * 0.12 - (u0 > 0.6 ? (u0 - 0.6) * 0.25 : 0);
+    const scallopPath = (ctx) => {
+      const tt = [0, 0.49, 0.78, 1.0], depth = [0.05, 0.085, 0.08];
       ctx.beginPath();
-      ctx.moveTo(X(u0), Y(v0));
-      ctx.quadraticCurveTo(X((u0 + u1) / 2 + (rand() - 0.5) * 0.04), Y((v0 + v1) / 2), X(u1), Y(v1));
-      ctx.stroke();
+      for (let seg = 0; seg < 3; seg++) {
+        for (let i = 0; i <= 24; i++) {
+          const f = i / 24;
+          const u = tt[seg] + (tt[seg + 1] - tt[seg]) * f;
+          const y = Y(1 - depth[seg] * Math.sin(f * Math.PI));
+          if (seg === 0 && i === 0) ctx.moveTo(X(u), y); else ctx.lineTo(X(u), y);
+        }
+      }
+    };
+
+    // ---------------- colour
+    {
+      const ctx = A;
+      const base = ctx.createLinearGradient(0, 0, w, 0);
+      base.addColorStop(0, '#4a3b33');
+      base.addColorStop(0.5, '#42342d');
+      base.addColorStop(1, '#3a2d27');
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, w, h);
+      // the panels between the bones are the thinnest skin: warmer, lighter
+      for (const [px, py, r] of panels) blob(ctx, X(px), Y(py), r * w, 'rgba(150,112,86,0.40)', 'rgba(150,112,86,0)');
+      // leather: soft mottling, warm and dark
+      for (let i = 0; i < 260; i++) {
+        const r = 10 + rand() * 60;
+        const warm = rand() < 0.55;
+        blob(ctx, rand() * w, rand() * h, r,
+          warm ? `rgba(${120 + rand() * 50 | 0},${84 + rand() * 28 | 0},${60 + rand() * 22 | 0},${0.06 + rand() * 0.1})` : `rgba(14,9,7,${0.07 + rand() * 0.12})`,
+          'rgba(0,0,0,0)');
+      }
+      // the grain of the skin
+      for (let i = 0; i < 9000; i++) {
+        ctx.fillStyle = rand() < 0.5 ? `rgba(172,138,114,${0.05 + rand() * 0.09})` : `rgba(8,6,5,${0.06 + rand() * 0.1})`;
+        ctx.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 1.5);
+      }
+      // the tension wrinkles: paired light and dark hairlines read as folds
+      ctx.lineCap = 'round';
+      for (const [x, y, dx, dy, l, sgn, k, bow] of wrinkles) {
+        crease(ctx, x, y, dx, dy, l, bow, 1.2, `rgba(184,150,126,${0.05 * k * (sgn > 0 ? 1.4 : 0.8)})`, 1.1 * k);
+        crease(ctx, x, y, dx, dy, l, bow, -1.2, `rgba(10,6,5,${0.07 * k * (sgn > 0 ? 0.8 : 1.4)})`, 1.1 * k);
+      }
+      // the blood vessels: dark red-brown under the skin, softened by it (a
+      // wide faint pass under a narrower one), with the skin over each
+      // catching a thread of light
+      for (const [x0, y0, cx, cy, x1, y1, w0, w1] of vessels) {
+        vessel(x0, y0, cx, cy, x1, y1, w0, w1, (ax, ay, qx, qy, bx, by, wd) => {
+          ctx.strokeStyle = 'rgba(70,28,20,0.10)'; ctx.lineWidth = wd * 3.4;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, bx, by); ctx.stroke();
+          ctx.strokeStyle = 'rgba(70,28,20,0.16)'; ctx.lineWidth = wd * 1.9;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, bx, by); ctx.stroke();
+          ctx.strokeStyle = `rgba(74,26,18,${Math.min(0.16 + wd * 0.06, 0.4)})`; ctx.lineWidth = wd;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, bx, by); ctx.stroke();
+          ctx.strokeStyle = 'rgba(200,160,136,0.08)'; ctx.lineWidth = wd * 0.6;
+          ctx.beginPath(); ctx.moveTo(ax, ay - 1.4); ctx.quadraticCurveTo(qx, qy - 1.4, bx, by - 1.4); ctx.stroke();
+        });
+      }
+      // the bones: skin stretched over bone is lighter and furred along the
+      // arm, with a shadow under every ridge and a thread of light on top
+      for (const b of bones) {
+        strokePoly(ctx, b, 'rgba(6,4,3,0.6)', 2.0, 2.5);
+        strokePoly(ctx, b, 'rgba(98,78,64,0.96)', 1.0);
+        strokePoly(ctx, b, 'rgba(140,114,96,0.75)', 0.55, -0.8);
+        strokePoly(ctx, b, 'rgba(200,170,146,0.35)', 0.18, -1.6);
+        strokePoly(ctx, b, 'rgba(14,8,6,0.75)', 0.28, 1.6);
+      }
+      // knuckles: a swelling at every joint
+      for (const b of bones.slice(2)) {
+        for (let i = 1; i < b.pts.length - 1; i++) {
+          const f = (i) / (b.pts.length - 1);
+          const r = (b.w0 + (b.w1 - b.w0) * f) * 0.9;
+          blob(ctx, X(b.pts[i][0]), Y(b.pts[i][1]), r * 1.6, 'rgba(130,104,86,0.9)', 'rgba(130,104,86,0)');
+        }
+      }
+      blob(ctx, X(0.30), Y(0.035), 24, 'rgba(120,96,80,0.95)', 'rgba(120,96,80,0)'); // the elbow
+      blob(ctx, X(0.56), Y(0.045), 22, 'rgba(120,96,80,0.95)', 'rgba(120,96,80,0)'); // the wrist
+      // fur runs out onto the membrane from the flank and along the arm
+      for (let i = 0; i < 1400; i++) {
+        const onArm = rand() < 0.35;
+        const x = onArm ? rand() * X(0.56) : rand() * X(0.17);
+        const y = onArm ? Y(0.0) + rand() * Y(0.075) : Y(0.06) + rand() * Y(0.9);
+        const fade = onArm ? 1 - y / Y(0.075) : 1 - x / X(0.17);
+        if (fade <= 0) continue;
+        const a = 0.05 + (rand() - 0.5) * 0.7;
+        const l = 8 + rand() * 16;
+        ctx.strokeStyle = rand() < 0.6 ? `rgba(122,94,72,${0.5 * fade})` : `rgba(20,12,9,${0.5 * fade})`;
+        ctx.lineWidth = 1 + rand() * 1.2;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke();
+      }
+      // the thumb: a hooked claw off the wrist, up over the leading edge
+      ctx.fillStyle = '#1a1310';
+      ctx.beginPath();
+      ctx.moveTo(X(0.553), Y(0.05));
+      ctx.quadraticCurveTo(X(0.575), Y(-0.01), X(0.607), Y(0.0));
+      ctx.quadraticCurveTo(X(0.586), Y(0.035), X(0.58), Y(0.07));
+      ctx.closePath();
+      ctx.fill();
+      // the trailing edge: a thickened rim (the tendon) just inside it, then
+      // the scallops between the finger tips carved out. Shallow: a Pteropus
+      // wing is a smooth broad sail, nothing like a microbat's saw.
+      ctx.save();
+      scallopPath(ctx); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(140,110,90,0.6)'; ctx.stroke();
+      ctx.restore();
+      ctx.globalCompositeOperation = 'destination-out';
+      scallopPath(ctx);
+      ctx.lineTo(w + 2, h + 2); ctx.lineTo(-2, h + 2); ctx.closePath();
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.save();
+      scallopPath(ctx); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(10,7,6,0.85)'; ctx.stroke();
+      ctx.restore();
     }
-  });
+    // ---------------- height
+    {
+      const ctx = Hh;
+      // the membrane sags between the bones
+      for (const [px, py, r] of panels) blob(ctx, X(px), Y(py), r * w * 1.15, 'rgba(0,0,0,0.42)', 'rgba(0,0,0,0)');
+      for (let i = 0; i < 160; i++) {
+        const r = 10 + rand() * 55;
+        blob(ctx, rand() * w, rand() * h, r, rand() < 0.5 ? `rgba(255,255,255,${0.03 + rand() * 0.06})` : `rgba(0,0,0,${0.03 + rand() * 0.06})`, 'rgba(0,0,0,0)');
+      }
+      ctx.lineCap = 'round';
+      for (const [x, y, dx, dy, l, sgn, k, bow] of wrinkles) {
+        crease(ctx, x, y, dx, dy, l, bow, 1.2, `rgba(255,255,255,${0.18 * k})`, 1.3 * k);
+        crease(ctx, x, y, dx, dy, l, bow, -1.2, `rgba(0,0,0,${0.18 * k})`, 1.3 * k);
+      }
+      for (const [x0, y0, cx, cy, x1, y1, w0, w1] of vessels) {
+        vessel(x0, y0, cx, cy, x1, y1, w0, w1, (ax, ay, qx, qy, bx, by, wd) => {
+          ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = wd * 2.2;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, bx, by); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = wd * 0.9;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, bx, by); ctx.stroke();
+        });
+      }
+      // the bones stand proud: a rounded ridge built from softer to sharper
+      for (const b of bones) {
+        strokePoly(ctx, b, 'rgba(255,255,255,0.22)', 2.4);
+        strokePoly(ctx, b, 'rgba(255,255,255,0.32)', 1.7);
+        strokePoly(ctx, b, 'rgba(255,255,255,0.48)', 1.1);
+        strokePoly(ctx, b, 'rgba(255,255,255,0.7)', 0.55);
+      }
+      for (const b of bones.slice(2)) {
+        for (let i = 1; i < b.pts.length - 1; i++) {
+          const f = i / (b.pts.length - 1);
+          blob(ctx, X(b.pts[i][0]), Y(b.pts[i][1]), (b.w0 + (b.w1 - b.w0) * f) * 1.6, 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0)');
+        }
+      }
+      blob(ctx, X(0.30), Y(0.035), 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0)');
+      blob(ctx, X(0.56), Y(0.045), 28, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0)');
+      ctx.save();
+      scallopPath(ctx); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.stroke();
+      ctx.restore();
+    }
+    // ---------------- roughness: bone shinier, panels a shade glossier
+    // than the base, fur matte
+    {
+      const ctx = R;
+      for (const [px, py, r] of panels) blob(ctx, X(px), Y(py), r * w, 'rgba(104,104,104,0.6)', 'rgba(104,104,104,0)');
+      for (const b of bones) strokePoly(ctx, b, 'rgba(70,70,70,0.9)', 1.3);
+      const furG = ctx.createLinearGradient(0, 0, X(0.17), 0);
+      furG.addColorStop(0, 'rgba(225,225,225,0.9)'); furG.addColorStop(1, 'rgba(225,225,225,0)');
+      ctx.fillStyle = furG; ctx.fillRect(0, 0, X(0.17), h);
+      const armG = ctx.createLinearGradient(0, 0, 0, Y(0.075));
+      armG.addColorStop(0, 'rgba(220,220,220,0.8)'); armG.addColorStop(1, 'rgba(220,220,220,0)');
+      ctx.fillStyle = armG; ctx.fillRect(0, 0, X(0.56), Y(0.075));
+    }
+  };
+  cell(A, UV.wing, wing);
 
   // --------------------------------------------------------------- the fur
   // u runs rump (0) → nose (1), v runs belly (0) → spine (1): the body
   // unrolled, the ridge of the back along the top edge. The one mantle band
   // goes right round the neck; the one eye lands on both cheeks.
-  cell(UV.fur, (w, h) => {
+  cell(A, UV.fur, (w, h) => {
+    const ctx = A;
     const X = (u) => u * w, Y = (v) => v * h;
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2b1e16');   // the spine
-    g.addColorStop(0.5, '#2e2119'); // the flanks
-    g.addColorStop(1, '#3a2a1f');   // the belly, a shade paler and grizzled
+    g.addColorStop(0, '#2c1f17');   // the spine
+    g.addColorStop(0.5, '#30231a'); // the flanks
+    g.addColorStop(1, '#3c2c20');   // the belly, a shade paler and grizzled
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
-
-    // fur: short strokes lying back down the body, pale tips on the belly
+    // the pelt: long strokes lying back down the body in loose locks, pale
+    // tips catching on the belly and along the spine
     ctx.lineCap = 'round';
-    for (let i = 0; i < 2600; i++) {
-      const x = rand() * w * 0.72, y = rand() * h;
-      const len = (0.012 + rand() * 0.03) * w;
+    for (let i = 0; i < 9000; i++) {
+      const x = rand() * w * 0.74, y = rand() * h;
+      const len = (0.014 + rand() * 0.04) * w;
       const belly = y / h;
-      ctx.strokeStyle = rand() < 0.36 + belly * 0.25
-        ? `rgba(126,98,72,${0.05 + rand() * 0.12})`
-        : `rgba(14,9,7,${0.06 + rand() * 0.16})`;
-      ctx.lineWidth = 1 + rand() * 1.6;
+      const lock = Math.sin(x * 0.05 + y * 0.03) * 0.25; // the fur parts into locks
+      ctx.strokeStyle = rand() < 0.34 + belly * 0.25
+        ? `rgba(132,102,76,${0.05 + rand() * 0.14})`
+        : `rgba(12,8,6,${0.06 + rand() * 0.18})`;
+      ctx.lineWidth = 1 + rand() * 1.8;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x - len * 0.5, y + (rand() - 0.5) * 6, x - len, y + (rand() - 0.5) * 10);
+      ctx.quadraticCurveTo(x - len * 0.5, y + (rand() - 0.5 + lock) * 8, x - len, y + (rand() - 0.5 + lock) * 14);
       ctx.stroke();
     }
-
     // the mantle: russet gold right round the neck and shoulders, richest
     // on the nape, tawnier under the throat, with soft edges into the dark
     const mantle = ctx.createLinearGradient(X(0.44), 0, X(0.74), 0);
@@ -243,17 +509,16 @@ function foxTexture() {
     nape.addColorStop(1, 'rgba(120,80,40,0.30)');
     ctx.fillStyle = nape;
     ctx.fillRect(X(0.47), 0, X(0.24), h);
-    // gold hairs over it
-    for (let i = 0; i < 900; i++) {
-      const x = X(0.46 + rand() * 0.26), y = rand() * h;
-      const len = (0.01 + rand() * 0.025) * w;
+    for (let i = 0; i < 2600; i++) {
+      const x = X(0.45 + rand() * 0.28), y = rand() * h;
+      const len = (0.012 + rand() * 0.03) * w;
       ctx.strokeStyle = rand() < 0.55
-        ? `rgba(246,214,140,${0.10 + rand() * 0.2})`
-        : `rgba(120,70,28,${0.08 + rand() * 0.16})`;
-      ctx.lineWidth = 1 + rand();
+        ? `rgba(248,216,142,${0.10 + rand() * 0.22})`
+        : `rgba(118,68,26,${0.08 + rand() * 0.18})`;
+      ctx.lineWidth = 1 + rand() * 1.4;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x - len, y + (rand() - 0.5) * 8);
+      ctx.lineTo(x - len, y + (rand() - 0.5) * 12);
       ctx.stroke();
     }
     // and a warm wash up over the crown of the head, fading down the face
@@ -262,7 +527,6 @@ function foxTexture() {
     crown.addColorStop(1, 'rgba(190,130,60,0)');
     ctx.fillStyle = crown;
     ctx.fillRect(X(0.72), 0, X(0.14), h * 0.55);
-
     // the head: dark, the fur shortening and darkening down the muzzle to a
     // leathery black nose
     const face = ctx.createLinearGradient(X(0.80), 0, X(1.0), 0);
@@ -271,28 +535,34 @@ function foxTexture() {
     face.addColorStop(1, 'rgba(24,17,14,0.98)');
     ctx.fillStyle = face;
     ctx.fillRect(X(0.80), 0, X(0.20), h);
-    // the chin and throat under the muzzle, a touch paler
+    for (let i = 0; i < 1800; i++) {
+      const x = X(0.74 + rand() * 0.24), y = rand() * h;
+      const len = (0.006 + rand() * 0.014) * w;
+      ctx.strokeStyle = rand() < 0.4 ? `rgba(110,84,64,${0.05 + rand() * 0.1})` : `rgba(10,7,6,${0.08 + rand() * 0.14})`;
+      ctx.lineWidth = 1 + rand();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len, y + (rand() - 0.5) * 6); ctx.stroke();
+    }
     const chin = ctx.createLinearGradient(0, Y(0.7), 0, h);
     chin.addColorStop(0, 'rgba(90,70,55,0)');
     chin.addColorStop(1, 'rgba(90,70,55,0.35)');
     ctx.fillStyle = chin;
     ctx.fillRect(X(0.84), Y(0.7), X(0.13), h * 0.3);
-
     // the eye: big, round, dark and glossy, set high on the cheek. v mirrors
     // around the ring, so this one lands on both sides.
     const ex = X(0.815), ey = Y(0.40), rx = 0.023 * w, ry = 0.070 * h;
-    ctx.fillStyle = 'rgba(120,92,62,0.55)'; // the paler fur ring round the eye
-    ctx.beginPath(); ctx.ellipse(ex, ey, rx * 1.6, ry * 1.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#6a4626'; // a rim of warm brown iris, lit from the front
+    ctx.fillStyle = 'rgba(16,10,8,0.7)';
+    ctx.beginPath(); ctx.ellipse(ex, ey, rx * 1.5, ry * 1.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5a3a22';
     ctx.beginPath(); ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#0a0706';
-    ctx.beginPath(); ctx.ellipse(ex, ey, rx * 0.7, ry * 0.7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(245,236,220,0.95)'; // the catchlight, glossy
-    ctx.beginPath(); ctx.ellipse(ex - rx * 0.28, ey - ry * 0.3, rx * 0.3, ry * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-
+    ctx.beginPath(); ctx.ellipse(ex, ey, rx * 0.74, ry * 0.74, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(245,232,214,0.95)';
+    ctx.beginPath(); ctx.ellipse(ex - rx * 0.28, ey - ry * 0.32, rx * 0.3, ry * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(200,170,140,0.35)';
+    ctx.beginPath(); ctx.ellipse(ex + rx * 0.3, ey + ry * 0.35, rx * 0.16, ry * 0.16, 0, 0, Math.PI * 2); ctx.fill();
     // the mouth line down the side of the muzzle, and the nostrils
     ctx.strokeStyle = 'rgba(10,7,6,0.8)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(X(0.905), Y(0.66));
     ctx.quadraticCurveTo(X(0.95), Y(0.70), X(0.985), Y(0.64));
@@ -300,20 +570,31 @@ function foxTexture() {
     ctx.fillStyle = 'rgba(8,6,5,0.9)';
     for (const s of [1, -1]) {
       ctx.beginPath();
-      ctx.ellipse(X(0.982), Y(0.5 + s * 0.08), 2.2, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(X(0.982), Y(0.5 + s * 0.08), 4, 8, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // the rump: a tailless nub, darkest of all
     const rump = ctx.createLinearGradient(0, 0, X(0.08), 0);
     rump.addColorStop(0, 'rgba(18,12,9,0.8)');
     rump.addColorStop(1, 'rgba(18,12,9,0)');
     ctx.fillStyle = rump;
     ctx.fillRect(0, 0, X(0.08), h);
   });
+  // fur is matte, and its relief is a soft grain of hair
+  cell(R, UV.fur, (w, h) => { R.fillStyle = '#e0e0e0'; R.fillRect(0, 0, w, h); });
+  cell(Hh, UV.fur, (w, h) => {
+    Hh.lineCap = 'round';
+    for (let i = 0; i < 6000; i++) {
+      const x = rand() * w, y = rand() * h;
+      const len = (0.012 + rand() * 0.03) * w;
+      Hh.strokeStyle = rand() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
+      Hh.lineWidth = 1 + rand() * 1.5;
+      Hh.beginPath(); Hh.moveTo(x, y); Hh.lineTo(x - len, y + (rand() - 0.5) * 12); Hh.stroke();
+    }
+  });
 
   // --------------------------------------------------------------- the ear
   // Small, rounded-pointed, dark, a little translucent toward the rim.
-  cell(UV.ear, (w, h) => {
+  const leafPath = (w, h) => {
     const X = (u) => u * w, Y = (v) => v * h;
     const leaf = new Path2D();
     leaf.moveTo(X(0.5), Y(0.06));
@@ -323,6 +604,12 @@ function foxTexture() {
     leaf.quadraticCurveTo(X(0.14), Y(0.80), X(0.18), Y(0.48));
     leaf.quadraticCurveTo(X(0.26), Y(0.20), X(0.5), Y(0.06));
     leaf.closePath();
+    return leaf;
+  };
+  cell(A, UV.ear, (w, h) => {
+    const ctx = A;
+    const X = (u) => u * w, Y = (v) => v * h;
+    const leaf = leafPath(w, h);
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#3a2c26');
     g.addColorStop(1, '#2a1e18');
@@ -330,20 +617,38 @@ function foxTexture() {
     ctx.fill(leaf);
     ctx.save();
     ctx.clip(leaf);
-    const inner = ctx.createRadialGradient(X(0.5), Y(0.62), 0, X(0.5), Y(0.62), w * 0.34);
-    inner.addColorStop(0, 'rgba(96,66,56,0.5)');
-    inner.addColorStop(1, 'rgba(96,66,56,0)');
-    ctx.fillStyle = inner;
-    ctx.fillRect(0, 0, w, h);
+    blob(ctx, X(0.5), Y(0.62), w * 0.34, 'rgba(110,74,62,0.5)', 'rgba(110,74,62,0)');
+    // the ear's own veins
+    ctx.strokeStyle = 'rgba(60,24,18,0.4)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 7; i++) {
+      ctx.beginPath();
+      ctx.moveTo(X(0.5), Y(0.95));
+      ctx.quadraticCurveTo(X(0.3 + i * 0.07), Y(0.6), X(0.28 + i * 0.075), Y(0.2 + (i % 2) * 0.1));
+      ctx.stroke();
+    }
+    for (let i = 0; i < 300; i++) {
+      ctx.fillStyle = rand() < 0.5 ? 'rgba(120,90,76,0.12)' : 'rgba(8,6,5,0.16)';
+      ctx.fillRect(rand() * w, rand() * h, 2, 2);
+    }
     ctx.restore();
     ctx.strokeStyle = 'rgba(14,9,7,0.9)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.stroke(leaf);
   });
+  cell(Hh, UV.ear, (w, h) => {
+    const leaf = leafPath(w, h);
+    Hh.save(); Hh.clip(leaf);
+    blob(Hh, w * 0.5, h * 0.62, w * 0.36, 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0)'); // the concha cups in
+    Hh.restore();
+    Hh.strokeStyle = 'rgba(255,255,255,0.5)'; Hh.lineWidth = 5; Hh.stroke(leaf); // the rolled rim
+  });
+  cell(R, UV.ear, (w, h) => { R.fillStyle = '#8a8a8a'; R.fillRect(0, 0, w, h); });
 
   // -------------------------------------------------------------- the foot
   // Ankle at the top, five hooked toes at the bottom.
-  cell(UV.foot, (w, h) => {
+  cell(A, UV.foot, (w, h) => {
+    const ctx = A;
     const X = (u) => u * w, Y = (v) => v * h;
     ctx.fillStyle = '#231b18';
     ctx.beginPath();
@@ -353,41 +658,53 @@ function foxTexture() {
     ctx.lineTo(X(0.28), Y(0.42));
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#1c1512';
     ctx.lineCap = 'round';
     for (let i = 0; i < 5; i++) {
       const u = 0.18 + i * 0.16;
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#1c1512';
+      ctx.lineWidth = 12;
       ctx.beginPath();
       ctx.moveTo(X(0.5 + (u - 0.5) * 0.5), Y(0.40));
       ctx.quadraticCurveTo(X(u), Y(0.72), X(u + (u - 0.5) * 0.15), Y(0.86));
       ctx.stroke();
-      // the claw, hooking back in
+      ctx.strokeStyle = 'rgba(70,56,48,0.5)';
       ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(X(0.5 + (u - 0.5) * 0.5) - 2, Y(0.40));
+      ctx.quadraticCurveTo(X(u) - 2, Y(0.72), X(u + (u - 0.5) * 0.15) - 2, Y(0.84));
+      ctx.stroke();
+      ctx.lineWidth = 6;
       ctx.strokeStyle = '#0c0908';
       ctx.beginPath();
       ctx.moveTo(X(u + (u - 0.5) * 0.15), Y(0.86));
       ctx.quadraticCurveTo(X(u + (u - 0.5) * 0.25), Y(0.97), X(u - (u - 0.5) * 0.1), Y(0.99));
       ctx.stroke();
-      ctx.strokeStyle = '#1c1512';
     }
   });
+  cell(R, UV.foot, (w, h) => { R.fillStyle = '#8c8c8c'; R.fillRect(0, 0, w, h); });
 
   // -------------------------------------------------------------- the skin
-  cell(UV.skin, (w, h) => {
-    ctx.fillStyle = '#2b2320';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 400; i++) {
-      ctx.fillStyle = rand() < 0.5 ? 'rgba(90,74,64,0.10)' : 'rgba(10,8,7,0.16)';
-      ctx.fillRect(rand() * w, rand() * h, 2 + rand() * 3, 2 + rand() * 2);
+  cell(A, UV.skin, (w, h) => {
+    A.fillStyle = '#2b2320';
+    A.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) {
+      A.fillStyle = rand() < 0.5 ? 'rgba(90,74,64,0.10)' : 'rgba(10,8,7,0.16)';
+      A.fillRect(rand() * w, rand() * h, 2 + rand() * 4, 2 + rand() * 3);
     }
   });
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  return tex;
+  const wrap = (canvas, srgb) => {
+    const t = new THREE.CanvasTexture(canvas);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.anisotropy = 4;
+    return t;
+  };
+  return {
+    map: wrap(cA, true),
+    normalMap: wrap(heightToNormal(cH, W, H, 10), false),
+    roughnessMap: wrap(cR, false),
+  };
 }
 
 // ------------------------------------------------------------------ parts
@@ -574,12 +891,16 @@ export function buildFlyingFoxKit(count, rand) {
   geo.setAttribute('aFlap', flapAttr);
   geo.setAttribute('aFold', foldAttr);
 
+  const skins = foxTextures();
   const mat = new THREE.MeshStandardMaterial({
-    map: foxTexture(),
+    map: skins.map,
+    normalMap: skins.normalMap,          // bone ridges, sag and creases
+    normalScale: new THREE.Vector2(1, 1),
+    roughnessMap: skins.roughnessMap,    // skin over bone shinier, fur matte
+    roughness: 1,
+    metalness: 0,
     side: THREE.DoubleSide, // the membrane, the ears and the feet are cards
     alphaTest: 0.5,         // clip the scallops, the ear leaf and the toes out
-    roughness: 0.78,
-    metalness: 0,
   });
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = `
@@ -587,6 +908,7 @@ export function buildFlyingFoxKit(count, rand) {
       attribute float aFlap;
       attribute float aFold;
       attribute vec2 aWing; // x: membrane weight, y: chord, leading (0) → trailing (1)
+      varying float vThin;
       vec3 ffPos;
     ` + shader.vertexShader.replace(
       '#include <beginnormal_vertex>',
@@ -621,7 +943,7 @@ export function buildFlyingFoxKit(count, rand) {
           // where the head pokes out. The leading edge folds in a V on the
           // way: shoulder up to the elbow, elbow down to the wrist, so the
           // elbows stand as the two points at the top of the cocoon.
-          float th = -1.32 + ch * 2.89;
+          float th = -1.45 + ch * 3.02;
           float zRoot = mix(0.020, -0.165, ch);
           float el = exp(-(s - 0.42) * (s - 0.42) / 0.02) * (1.0 - smoothstep(0.0, 0.40, ch));
           float z = mix(zRoot, 0.030, s) - el * 0.19;
@@ -635,6 +957,7 @@ export function buildFlyingFoxKit(count, rand) {
         }
         ffPos = p;
         objectNormal = n;
+        vThin = aWing.x;
       }`
     ).replace(
       '#include <begin_vertex>',
@@ -642,7 +965,30 @@ export function buildFlyingFoxKit(count, rand) {
       transformed = ffPos;`
     );
   };
-  mat.customProgramCacheKey = () => 'flyingfox-v2';
+  // The membrane is thin skin: a wing between you and the sun glows the
+  // warm brown of blood-lit membrane, brightest in the panels between the
+  // bones where it is thinnest. Added per directional light, after the
+  // shadow has already dimmed it, so a wing in the crown's shade stays dark.
+  const onCompile = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader) => {
+    onCompile(shader);
+    shader.fragmentShader = `
+      varying float vThin;
+    ` + shader.fragmentShader.replace(
+      'void main() {',
+      `void ffTranslucent(const in IncidentLight light, const in vec3 n, const in vec3 albedo, inout ReflectedLight r) {
+        float back = saturate(dot(-n, light.direction));
+        vec3 tint = vec3(0.62, 0.30, 0.12) * (0.35 + 3.6 * albedo.r);
+        r.directDiffuse += vThin * back * light.color * tint * 0.9;
+      }
+      void main() {`
+    ).replaceAll(
+      'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );',
+      `RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      ffTranslucent( directLight, nonPerturbedNormal, diffuseColor.rgb, reflectedLight );`
+    );
+  };
+  mat.customProgramCacheKey = () => 'flyingfox-v6';
 
   return { geo, mat, beats, beatAttr, flaps, flapAttr, folds, foldAttr };
 }
