@@ -444,6 +444,19 @@ Everything is generated at startup from seeded noise — geometry, textures
   completely — every other animal in the cove reacts to you somehow, and
   holding course while you swim beside it is the whole point
   (`__beach.whaleshark()` summons one now).
+- **Hammerheads at the fence** — on most days, from first light until dusk,
+  a school of four to eight scalloped hammerheads circles a slow loop in the
+  blue at the foot of the drop-off, just inside the swim fence, the way they
+  circle the seamounts of Kimbe Bay. Swim out to the edge and they come to
+  you as silhouettes at the limit of the visibility first, each one
+  resolving as it comes round toward you (the wide scalloped head swinging
+  gently as it scans, the tall dorsal cutting the water, grey-bronze over
+  white with dusky tips under the pectorals) and dissolving again as it
+  turns away. They are wary: come inside the school's standoff and the whole
+  loop slides away from you, and no shark ever passes within a few metres.
+  At dusk they slide back out into the deep to hunt
+  (`__beach.hammerheads()` summons the school now; `.state()` reads its
+  calendar and the bearing it circles on).
 - **A dugong, most days** — around a seeded hour, one dugong comes in from
   past the drop-off and settles over the biggest seagrass meadow: 2.5 to 3
   metres of rotund grey-brown sea cow with a whale's notched flukes (not a
@@ -580,7 +593,8 @@ where they live rather than by when they were written:
   flicker / jet), the painted
   spiny lobster, a sea cucumber (feeding, resting, or packing itself up) and a
   corner of a spotted garden eel colony (swaying / retreating / gone). **Open water**:
-  the shark, the whale shark (cruise / filter feed / dive away), the dolphin,
+  the shark, the whale shark (cruise / filter feed / dive away), the scalloped
+  hammerhead (cruise / turn / scan), the dolphin,
   the green turtle and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
@@ -712,6 +726,8 @@ __beach.dolphins.visit()        // summon the dolphin pod ('escort' sends it aft
 __beach.podview()               // stand on the beach the pod is working, looking out
 __beach.whaleshark()            // summon the rare whale shark up the drop-off (.state() reads its calendar)
 __beach.whalesharkview()        // hang in the water ahead of its track (summons one if the lane is empty)
+__beach.hammerheads()           // summon the hammerhead school to its loop at the fence (.state() reads its calendar)
+__beach.hammerheadview()        // hang at their depth on the shoreward side of the loop (summons them if it is empty)
 __beach.dugong()                // summon the dugong onto the biggest seagrass meadow (.state() reads its calendar)
 __beach.dugongview()            // float over the meadow it grazes (summons one if it is away)
 __beach.hermit.find()           // stand over a hermit crab on the drift line

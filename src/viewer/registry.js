@@ -37,6 +37,7 @@ import {
 import { buildShark } from '../creatures/shark.js';
 import { buildKrait, Trail } from '../creatures/krait.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
+import { hammerheadGeometry, hammerheadMaterial, poseAttribute } from '../creatures/hammerhead.js';
 import { buildDugongMesh } from '../creatures/dugong.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
@@ -1787,6 +1788,49 @@ export const CREATURES = [
           swimmer.rotation.y = 0.12 * Math.sin(t * 0.06);
           swimmer.rotation.z = state.pitch + 0.02 * Math.sin(t * 0.17);
           swimmer.rotation.x = 0.03 * Math.sin(t * 0.09);
+        },
+      };
+    },
+  },
+  {
+    id: 'hammerhead', label: 'scalloped hammerhead', section: 'openwater', env: 'water',
+    // the hide and the one material are painted once and shared with the
+    // school out at the fence; the hull is lofted per view, so the viewer
+    // may drop it
+    shared: true,
+    build() {
+      const { geo } = hammerheadGeometry();
+      const pose = poseAttribute(geo, 1);
+      const inst = new THREE.InstancedMesh(geo, hammerheadMaterial(), 1);
+      inst.frustumCulled = false;
+      const state = { anim: 'cruise', beat: 0, roll: 0, yaw: 0, head: 0 };
+      return {
+        object: inst,
+        anims: [
+          { id: 'cruise', label: 'cruise' },
+          { id: 'turn', label: 'turn' },
+          { id: 'scan', label: 'scan' },
+        ],
+        state,
+        tick(t, dt) {
+          // the gaits the school runs: the stiff cruise with the head
+          // sweeping gently as it scans; the banked turn round the loop with
+          // the head leading in; and the scan alone, slowed, the head
+          // swinging wide the way it does over sand it is reading
+          const turn = state.anim === 'turn', scan = state.anim === 'scan';
+          const gait = turn ? 1.25 : scan ? 0.8 : 1;
+          state.beat += dt * Math.PI * 2 * 0.5 * gait;
+          const headT = scan ? 0.22 * Math.sin(t * 0.9)
+            : turn ? -0.10 + 0.05 * Math.sin(t * 1.1) : 0.11 * Math.sin(t * 1.2);
+          state.head += (headT - state.head) * Math.min(dt * 3, 1);
+          const rollT = turn ? -0.30 : 0;
+          state.roll += (rollT - state.roll) * Math.min(dt * 1.5, 1);
+          // a turning shark swings its heading round the turntable's centre
+          state.yaw += (turn ? 0.28 : 0.04 * Math.sin(t * 0.3)) * dt;
+          pose.setXYZW(0, state.beat, 0.75 + 0.3 * gait, state.head, 0);
+          pose.needsUpdate = true;
+          composeAt(inst, 0, 1.3 + 0.06 * Math.sin(t * 0.2), 0,
+            state.yaw, 0.03 * Math.sin(t * 0.17), state.roll + 0.02 * Math.sin(t * 0.23), 1);
         },
       };
     },
