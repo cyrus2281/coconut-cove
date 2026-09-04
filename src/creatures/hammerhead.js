@@ -572,21 +572,24 @@ const FINS = [
       { y: 0.060, le: 0.031, te: 0.118, th: 0.011 }, { y: 0.090, le: 0.053, te: 0.110, th: 0.008 },
       { y: 0.115, le: 0.077, te: 0.106, th: 0.0055 }, { y: 0.135, le: 0.100, te: 0.107, th: 0.003 },
       { y: 0.148, le: 0.116, te: 0.118, th: 0 }] },
-  { name: 'dorsal2', t: 0.665, ay: 0.82, az: 0, spanSeg: 8,
+  // the back falls toward the tail here (7 degrees), the belly rises (9):
+  // the two small rear fins are pitched to lie along the skin, or the rear
+  // ends of their roots stand proud of it
+  { name: 'dorsal2', t: 0.665, ay: 0.85, az: 0, pitch: 7.5, spanSeg: 8,
     stations: [{ y: 0, le: 0, te: 0.078, th: 0.008 }, { y: 0.010, le: 0.004, te: 0.056, th: 0.0065 },
       { y: 0.020, le: 0.012, te: 0.040, th: 0.0045 }, { y: 0.030, le: 0.023, te: 0.034, th: 0.002 },
       { y: 0.036, le: 0.032, te: 0.036, th: 0 }] },
   { name: 'pectoral', t: 0.205, ay: -0.40, az: 0.82, pair: true, roll: 102, yaw: -10,
     top: 'finTop', bot: 'pectBot',
-    stations: [{ y: 0, le: 0, te: 0.110, th: 0.012, off: 0 }, { y: 0.035, le: 0.010, te: 0.090, th: 0.0095, off: 0.001 },
-      { y: 0.070, le: 0.026, te: 0.076, th: 0.007, off: 0.003 }, { y: 0.105, le: 0.048, te: 0.070, th: 0.0045, off: 0.006 },
-      { y: 0.135, le: 0.074, te: 0.076, th: 0.0025, off: 0.010 }, { y: 0.155, le: 0.096, te: 0.100, th: 0, off: 0.014 }] },
+    stations: [{ y: 0, le: 0, te: 0.110, th: 0.012, off: 0 }, { y: 0.040, le: 0.014, te: 0.098, th: 0.0095, off: 0.001 },
+      { y: 0.080, le: 0.032, te: 0.088, th: 0.007, off: 0.003 }, { y: 0.115, le: 0.052, te: 0.084, th: 0.0045, off: 0.006 },
+      { y: 0.140, le: 0.070, te: 0.084, th: 0.0025, off: 0.010 }, { y: 0.155, le: 0.084, te: 0.086, th: 0, off: 0.014 }] },
   { name: 'pelvic', t: 0.50, ay: -0.74, az: 0.42, pair: true, roll: 145, spanSeg: 8,
     top: 'finTop', bot: 'pale',
     stations: [{ y: 0, le: 0, te: 0.066, th: 0.007 }, { y: 0.018, le: 0.005, te: 0.056, th: 0.0055 },
       { y: 0.038, le: 0.016, te: 0.048, th: 0.0035 }, { y: 0.052, le: 0.028, te: 0.044, th: 0.0015 },
       { y: 0.058, le: 0.036, te: 0.042, th: 0 }] },
-  { name: 'anal', t: 0.610, ay: -0.80, az: 0, roll: 180, spanSeg: 10, top: 'pale',
+  { name: 'anal', t: 0.610, ay: -0.90, az: 0, roll: 180, pitch: -9, spanSeg: 10, top: 'pale',
     stations: [{ y: 0, le: 0, te: 0.090, th: 0.007 }, { y: 0.008, le: 0.003, te: 0.050, th: 0.006 },
       { y: 0.020, le: 0.010, te: 0.040, th: 0.0045 }, { y: 0.035, le: 0.020, te: 0.037, th: 0.0025 },
       { y: 0.046, le: 0.030, te: 0.036, th: 0 }] },
@@ -693,8 +696,52 @@ export function hammerheadGeometry() {
     }
   }
 
-  // ---- the fins, rooted on the rest frames ----
+  // ---- the caps: the loft is an open tube, so the front margin of the
+  // head and the tip of the tail are closed with a plane each ----
+  // A strip zigzagging between the upper and lower halves of the ring (the
+  // head ring is re-spaced so point j above sits over point NR/2 - j below,
+  // at the same set-back), not a fan from the centre: a fan would tent the
+  // cap across the scallop.
   const parts = [hull];
+  const capRing = (i, outward) => {
+    const n = RW;
+    const cp = new Float32Array(n * 3), cn = new Float32Array(n * 3), cu = new Float32Array(n * 2);
+    for (let j = 0; j < n; j++) {
+      const v = i * RW + j;
+      cp[j * 3] = pos[v * 3]; cp[j * 3 + 1] = pos[v * 3 + 1]; cp[j * 3 + 2] = pos[v * 3 + 2];
+      cn[j * 3] = outward.x; cn[j * 3 + 1] = outward.y; cn[j * 3 + 2] = outward.z;
+      // the plane wears the back's skin all over: a lower-half point reads
+      // the u of the upper point it is paired with, or the white of the
+      // belly climbs onto the margin as a pale stripe
+      const jt = j > NR / 4 && j <= NR / 2 ? NR / 2 - j : j > NR / 2 && j < NR * 3 / 4 ? NR * 3 / 2 - j : j;
+      cu[j * 2] = uv[(i * RW + jt) * 2]; cu[j * 2 + 1] = uv[v * 2 + 1];
+    }
+    const tri = [];
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    const push = (a, b, c) => {
+      // wound to face `outward`, whichever way the ring happens to run
+      A.fromArray(cp, a * 3); B.fromArray(cp, b * 3); C.fromArray(cp, c * 3);
+      B.sub(A); C.sub(A);
+      if (B.cross(C).dot(outward) >= 0) tri.push(a, b, c); else tri.push(a, c, b);
+    };
+    const Q = NR / 4;
+    for (let j = 0; j < Q; j++) {
+      // the +z half: top j with bottom NR/2 - j
+      push(j, j + 1, NR / 2 - j - 1); push(j, NR / 2 - j - 1, NR / 2 - j);
+      // the -z half: bottom NR/2 + j with top NR - j
+      const b0 = NR / 2 + j, t0 = NR - j;
+      push(b0, b0 + 1, t0 - 1); push(b0, t0 - 1, t0);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(cp, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(cn, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(cu, 2));
+    g.setIndex(tri);
+    return g;
+  };
+  parts.push(capRing(0, F[0].clone()), capRing(NS, F[NS].clone().negate()));
+
+  // ---- the fins, rooted on the rest frames ----
   const mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), qF = new THREE.Quaternion(),
     vR = new THREE.Vector3(), mT = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
   const rad = Math.PI / 180;
