@@ -265,11 +265,11 @@ function neckGeometry() {
 
 // ------------------------------------------------------------ the tail
 function tailGeometry() {
-  const NST = 8, NRT = 12, len = 0.17;
+  const NST = 8, NRT = 12, len = 0.24; // a third of it is buried in the hips
   return loft(NST, NRT, (i, k, out) => {
     const t = i / NST, th = (k / NRT) * Math.PI * 2;
-    const r = 0.04 * Math.pow(1 - t, 0.7) + 0.002;
-    out.set(-t * len, Math.cos(th) * r * 0.85 - t * 0.02, Math.sin(th) * r);
+    const r = 0.038 * Math.pow(1 - t, 0.75) + 0.002;
+    out.set(-t * len, Math.cos(th) * r * 0.85 - t * 0.015, Math.sin(th) * r);
   }, (i, k, out) => out.set(0.81 + 0.08 * (i / NST), 0.5 + k / NRT),
   (p, i, out) => out.set(0, p.y, p.z).normalize());
 }
@@ -787,9 +787,11 @@ export function buildLeatherbackMesh() {
     head.add(lid);
   }
 
+  // the tail: rooted inside the hips where the body still has depth, so it
+  // emerges from under the caudal peak rather than hanging beneath it
   const tail = new THREE.Mesh(tailGeometry(), M.hide);
-  tail.position.set(-0.68, -0.055, 0);
-  tail.rotation.z = -0.15;
+  tail.position.set(-0.60, -0.012, 0);
+  tail.rotation.z = -0.22;
   group.add(tail);
 
   // the flippers: pivots at the shoulders and hips, blades flexed on the CPU
