@@ -36,7 +36,9 @@ const XT = -0.95;                 // the tail root
 const TAIL_L = 1.35;
 const XMIN = -1.05, XMAX = 1.42;  // the skin's planar projection, tail root to lobe tips
 const TH = 0.19;                  // half-width of the head (span fraction)
-const TB = 0.26;                  // where the trailing edge leaves the body
+const TS = 0.26;                  // the shoulder: where the wing's leading edge begins, behind the head
+const TR = 0.08;                  // half-width of the body's rear lobe at the tail root
+const TA = 0.24;                  // the axil: where the wing's trailing edge meets the body
 const LOBE_L = 0.5, LOBE_W = 0.145;
 const LOBE_ROOT = [0.76, -0.01, 0.30];
 
@@ -45,15 +47,22 @@ const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t 
 
 // ------------------------------------------------------------- the planform
 // t is the span fraction (0 midline, 1 tip); the edges are x positions.
+// The head is a broad block that stands ahead of the wings: its front is the
+// mouth, its sides run back to the shoulders where the wings' leading edges
+// begin and sweep to the tips. Behind, each wing's trailing edge curves
+// forward into the body in a concave axil, and the body's own rear lobe
+// (the pelvic region) runs on back to the tail root.
 function xLE(t) {
   if (t <= TH) return XF - 0.14 * Math.pow(t / TH, 3);
-  const q = (t - TH) / (1 - TH);
-  return 0.81 - 1.26 * q + 0.10 * Math.sin(Math.PI * q);
+  if (t <= TS) return 0.81 - 0.21 * sstep(TH, TS, t);
+  const q = (t - TS) / (1 - TS);
+  return 0.60 - 1.05 * q + 0.10 * Math.sin(Math.PI * q);
 }
 function xTE(t) {
-  if (t <= TB) return XT + 0.28 * Math.pow(t / TB, 1.8);
-  const q = (t - TB) / (1 - TB);
-  return -0.67 + 0.22 * q - 0.09 * Math.sin(Math.PI * q);
+  if (t <= TR) return XT + 0.12 * Math.pow(t / TR, 2);
+  if (t <= TA) return -0.83 + 0.33 * Math.sqrt((t - TR) / (TA - TR)); // the concave axil
+  const q = (t - TA) / (1 - TA);
+  return -0.50 + 0.05 * q - 0.10 * Math.sin(Math.PI * q);
 }
 // half-thickness across the span: the body core, then a thin wing
 const halfH = (t) => 0.20 * (1 - sstep(0.10, 0.40, t)) + 0.075 * Math.pow(1 - t, 1.3);
@@ -140,12 +149,13 @@ function bodyGeometry() {
     }
   }
 
-  // the eyes: dark beads on the sides of the head, riding the head's own
-  // flap (their skin is a black patch reserved on the sheet)
+  // the eyes: dark beads at the head's front corners, at the lobe roots,
+  // standing proud of the edge so they show from ahead and from the side;
+  // they ride the head's own flap (their skin is a black patch on the sheet)
   {
-    const R = 0.052;
+    const R = 0.046;
     for (const sd of [1, -1]) {
-      const cx = 0.72, cy = -0.008, cz = sd * 0.40;
+      const cz = sd * 0.385, cx = xLE(Math.abs(cz) / HW) + 0.012, cy = -0.006;
       const first = base;
       const NR = 10, NSg = 8;
       for (let a = 0; a <= NR; a++) {
@@ -424,12 +434,12 @@ export function mantaSkin(patternSeed, morph = false) {
     for (const sd of [1, -1]) {
       ctx.beginPath();
       for (let i = 0; i <= 40; i++) {
-        const t = 0.30 + (i / 40) * 0.70;
+        const t = TA + (i / 40) * (1 - TA);
         const X = px(sd * HW * t), Y = py(xTE(t), 1);
         if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
       }
       for (let i = 40; i >= 0; i--) {
-        const t = 0.30 + (i / 40) * 0.70, q = (t - 0.3) / 0.7;
+        const t = TA + (i / 40) * (1 - TA), q = (t - TA) / (1 - TA);
         const w = widen * (0.05 + 0.13 * q) * (1 - Math.pow(q, 6));
         ctx.lineTo(px(sd * HW * t), py(xTE(t) + w, 1));
       }
@@ -611,6 +621,8 @@ function bodyMaterial(map, U) {
   const mat = new THREE.MeshPhysicalMaterial({
     map, bumpMap: grainTexture(), bumpScale: 0.0035,
     roughness: 0.58, metalness: 0, clearcoat: 0.28, clearcoatRoughness: 0.55,
+    // a thin shell: the parted lips look into it and the lobes are sheets
+    side: THREE.DoubleSide,
   });
   mat.onBeforeCompile = (shader) => {
     uwAttach(shader);
