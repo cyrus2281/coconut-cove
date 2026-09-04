@@ -59,11 +59,6 @@ When you build something, delete it from Part 1 and mark it ✓ in Part 2.
 
 ## Below the water
 
-- ★ **A cleaning station** — a bluestreak cleaner wrasse (*Labroides
-  dimidiatus*) resident on one bommie, with existing fish, the ray and even
-  the shark queuing mouth-open, fins flared. Real stations in Milne Bay sit on
-  a lone sand-flat bommie in nine metres of water, and reef mantas circle
-  them: the station is the hook a manta (below) would later hang on.
 - **Giant trevally** (*Caranx ignobilis*) — a chrome predator that
   periodically detonates the existing silverside bait ball; bigeye trevally
   form the tornado schools off the drop-off.
@@ -333,7 +328,8 @@ are listed.
 - ✓ Nine reef fish, red lionfish, giant moray, reef octopus, painted spiny
   lobster, sea cucumbers (pinkfish, lollyfish, black teatfish), giant clams,
   seven-eleven crabs, anemones, corals, sponges, fans, whips, urchins, stars.
-- ★ **Cleaning station** — see Part 1. Also the **humphead (Napoleon)
+- ✓ **Cleaning station** with its pair of bluestreak cleaner wrasse (the
+  bommie stands on the drop-off's upper wall). Also the **humphead (Napoleon)
   wrasse** that follows divers and sleeps wedged in a cave; **slingjaw
   wrasse** (jaw shoots out half a body length); bird wrasse; checkerboard
   wrasse; fairy wrasses flashing at dusk (the Walindi fairy wrasse is named
@@ -475,9 +471,9 @@ are listed.
   Spanish mackerel; ★ **barracuda** schools (chevron, pickhandle).
 - **Sharks of the wall** — grey reef and silvertip; ★ **scalloped
   hammerheads** circling a seamount from the blue; whitetips.
-- ★★ **Reef manta** (*Mobula alfredi*) at a cleaning station on a lone
-  bommie, queuing and circling; a black morph is photographed there.
-  Oceanic manta (rare); devil rays riding the incoming tide.
+- ✓ **Reef manta** (*Mobula alfredi*) at the cleaning station on its lone
+  bommie, queuing and circling, with a black morph on rare seeds. Still to
+  build: oceanic manta (rare); devil rays riding the incoming tide.
 - ★ **Pygmy seahorses** (Bargibant's, Denise's) on the *Muricella* sea fans
   at twenty metres; ★ **black coral trees** with black-coral gobies; stands
   of red sea whips; man-high gorgonians; Dendronephthya.
@@ -571,7 +567,9 @@ are listed.
 - **Meadows and sand lanes** — dugong, spotted garden eels, cruising green
   turtles.
 - **Open water and the deep** — blacktip reef shark, whale shark, bigfin reef
-  squid, bottlenose dolphins, flying fish, drowned stone figures.
+  squid, bottlenose dolphins, flying fish, drowned stone figures, the
+  cleaning station (bluestreak cleaner wrasse on a lone bommie) and the reef
+  mantas that come to it.
 - **Flora** — coconut palm, pandanus, banyan fig, tropical almond, banana,
   tree fern, taro, dune grass, reeds (plus the kapok, a kept exception).
 

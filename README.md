@@ -444,6 +444,28 @@ Everything is generated at startup from seeded noise — geometry, textures
   completely — every other animal in the cove reacts to you somehow, and
   holding course while you swim beside it is the whole point
   (`__beach.whaleshark()` summons one now).
+- **A cleaning station, and reef mantas most days** — on the drop-off's
+  upper wall a lone limestone bommie stands in nine or ten metres of water
+  (the model is Gona Bara Bara in Milne Bay): a pinnacle in the reef's own
+  language, pink-crusted and algae-filmed, a rubble skirt at its foot and a
+  crown of table coral, brains, rosettes, whips, sponges and gorgonians on
+  its plateau four to six metres down. A pair of bluestreak cleaner wrasse
+  keep it, black stripe down a blue-white body, bobbing their advertising
+  dance over the crown (hang still above them and one comes out to inspect
+  your hand). Around a seeded hour most days a reef manta comes in from past
+  the drop-off feeding as it comes, mouth wide and cephalic lobes unrolled
+  into a funnel, the odd barrel roll through the plankton, then banks into
+  slow loops round the bommie and settles over the plateau with its mouth
+  open and its lobes half curled while the wrasse dart onto its gills, belly
+  and mouth. Three to four metres across, charcoal above with alfredi's soft
+  pale shoulder patches, white below with dark trailing margins, five gill
+  slits a side and a belly of spots that is this animal's own (every manta
+  is drawn with its own ID pattern; on rare seeds one is the black morph). On
+  some visits a second manta comes in behind and queues, circling wide until
+  the station is free. It is unbothered by you: hold still at the surface
+  and it passes right over your head (`__beach.manta()` summons one,
+  `__beach.manta(2)` a pair, `__beach.mantaview()` puts you in the water
+  beside the station). The station is marked on the chart.
 - **A dugong, most days** — around a seeded hour, one dugong comes in from
   past the drop-off and settles over the biggest seagrass meadow: 2.5 to 3
   metres of rotund grey-brown sea cow with a whale's notched flukes (not a
@@ -575,12 +597,14 @@ where they live rather than by when they were written:
   (holding station, sculling, flaring its gills) and cave crickets, perched
   and then scattering.
   **Lagoon & shallows**: the silverside school, the stingray, the moon jelly.
-  **The reef**: all nine reef fish, the giant moray in its den, the red
+  **The reef**: all nine reef fish, the bluestreak cleaner wrasse, the giant moray in its den, the red
   lionfish (hover / display / cruise), a trio of bigfin reef squid (hover /
   flicker / jet), the painted
   spiny lobster, a sea cucumber (feeding, resting, or packing itself up) and a
   corner of a spotted garden eel colony (swaying / retreating / gone). **Open water**:
-  the shark, the whale shark (cruise / filter feed / dive away), the dolphin,
+  the shark, the whale shark (cruise / filter feed / dive away), the reef
+  manta (cruise / at the station / barrel roll, a fresh belly pattern every
+  reroll), the dolphin,
   the green turtle and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
@@ -714,6 +738,9 @@ __beach.whaleshark()            // summon the rare whale shark up the drop-off (
 __beach.whalesharkview()        // hang in the water ahead of its track (summons one if the lane is empty)
 __beach.dugong()                // summon the dugong onto the biggest seagrass meadow (.state() reads its calendar)
 __beach.dugongview()            // float over the meadow it grazes (summons one if it is away)
+__beach.manta()                 // summon a reef manta to the cleaning station (manta(2) a pair; .state() reads its calendar)
+__beach.mantaview()             // hang in the water beside the station (summons one if none is about)
+__beach.station.state()         // the cleaning station: where it stands, the wrasse pair and their clients
 __beach.hermit.find()           // stand over a hermit crab on the drift line
 __beach.hermit.swap()           // wash a roomier shell up beside the nearest one
 __beach.hermit.list()           // where they are, what they are doing, shell size

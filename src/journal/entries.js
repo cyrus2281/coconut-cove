@@ -319,6 +319,15 @@ export const PAGES = [
     ],
   },
   {
+    id: 'cleanerWrasse', name: 'bluestreak cleaner wrasse', latin: 'Labroides dimidiatus', habitat: 'reef',
+    portrait: 'cleanerWrasse', spots: one('cleanerWrasse', 10),
+    facts: [
+      'it eats the parasites and dead skin off bigger fish, which queue at its station to be cleaned',
+      'it advertises with a bobbing dance, and a client that wants cleaning hangs still with its mouth and gills open',
+      'a predator that could swallow it whole lets it swim inside its mouth instead',
+    ],
+  },
+  {
     id: 'eel', name: 'giant moray', latin: 'Gymnothorax javanicus', habitat: 'reef',
     portrait: 'eel', spots: one('eel', 13),
     facts: [
@@ -408,6 +417,15 @@ export const PAGES = [
       'the largest fish alive: well past twelve metres and many tonnes',
       'a filter feeder that sieves plankton and small fish through a mouth a metre wide',
       'the pattern of spots on its back is unique, and names each animal to the people who count them',
+    ],
+  },
+  {
+    id: 'manta', name: 'reef manta', latin: 'Mobula alfredi', habitat: 'openwater',
+    portrait: 'manta', spots: one('manta', 40),
+    facts: [
+      'a disc three to four metres across, and a short whip tail with no sting in it',
+      'the pattern of spots on its belly is unique: researchers photograph every animal from below to tell them apart',
+      'it hangs over a cleaning station with its mouth open while cleaner wrasse pick its gills; feeding, its head lobes unroll into a funnel',
     ],
   },
   {

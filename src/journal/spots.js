@@ -176,6 +176,8 @@ const SPOTTERS = {
   },
   shark: (w, hit, B) => sealife(B, 'shark', hit),
   whaleshark: (w, hit) => { const c = w.whaleshark.center(); if (c.mode === 'here') hit(c.x, c.y, c.z); },
+  manta: (w, hit) => { if (w.manta) for (const p of w.manta.centers()) if (hit(p.x, p.y, p.z)) return; },
+  cleanerWrasse: (w, hit) => { if (w.station) eachInstance(w.station.wrasse.inst, hit); },
   dolphin: (w, hit, B) => { if (w.dolphins.center().mode !== 'away') eachInstance(B.podInst, hit); },
   flyingfish: (w, hit, B) => { if (w.flyingfish.school.active) eachInstance(B.flyInst, hit); },
 };
