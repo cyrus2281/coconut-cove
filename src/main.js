@@ -682,7 +682,11 @@ async function boot() {
   boat = buildBoat();
   scene.add(boat.group);
 
-  weather = buildWeather(camera, audio, sky); // sky: the bow hangs opposite the sun
+  // the cave's roof keeps the rain off: a getter, not the world, because the
+  // island is regrown on every R under a weather rig that lives for the
+  // session (and an island without a cave has no insideness to read)
+  const caveInside = () => world.cave.insideness?.() ?? 0;
+  weather = buildWeather(camera, audio, sky, caveInside); // sky: the bow hangs opposite the sun
   scene.add(weather.group);
   // the lightning flash light sits in the scene, not in the weather group: that
   // group blinks off when your head goes under, and a light coming and going
@@ -1614,6 +1618,9 @@ window.__beach = {
     return { center: [+L.x.toFixed(1), +L.z.toFixed(1)], level: +L.level.toFixed(2) };
   },
   rain: (on = true) => weather.rain(on),
+  // the sky's eased channels, plus how much of the rain the cave is keeping
+  // off you (shelter) and the streaks' drawn opacity
+  weather: () => weather.state(),
   // hang a rainbow now: rainbow(2) asks for the secondary bow too. Answers
   // with what the sky allows (a sun above 42° has no room for one).
   rainbow: (order = 1) => weather.rainbow(order),

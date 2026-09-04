@@ -13,6 +13,10 @@
 // drying long after the rain stops), fog drives uFogW (milky air), wind
 // drives uWindAmp, and thunderstorm strikes pulse uFlash for sky.js to
 // light the whole world with.
+//
+// The cave is the one roof on the island. The streaks and the patter read
+// its insideness and thin out under rock; uRain itself does not, because the
+// pond dimples and the soaking ground are out in the rain regardless.
 
 import * as THREE from 'three';
 import { uniforms, DAY_CYCLE_SECONDS } from '../core/env.js';
@@ -40,8 +44,21 @@ const RAIN_COUNT = 700;
 const CYL_R = 15;    // rain cylinder radius around the camera
 const CYL_H = 13;    // and height
 const FALL_SPEED = 15;
+// How far into the cave's dark the eye must be before the streaks are gone.
+// darkness() (cave.js) puts anything under real rock at 0.34 or more — the
+// drip-line shadow — so by 0.36 the roof is certainly overhead. A plain
+// 1 - insideness would leave two thirds of the rain falling through the
+// ceiling for the first steps inside the arch.
+const ROOF_IN = [0.04, 0.36];
+const sstep = (a, b, x) => {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+};
 
-export function buildWeather(camera, audio, sky) {
+// insideness: how deep under the cave's roof the eye is (0 out in the open),
+// read fresh every tick. A getter rather than the world itself, because the
+// island is regrown on every R while this rig lives for the session.
+export function buildWeather(camera, audio, sky, insideness = () => 0) {
   // rain as line segments: cheap, and exactly how rain reads in motion
   const positions = new Float32Array(RAIN_COUNT * 2 * 3);
   const seeds = new Float32Array(RAIN_COUNT * 3);
@@ -84,6 +101,7 @@ export function buildWeather(camera, audio, sky) {
     groundWet: 0,
     strikeIn: 8,
     fallPhase: 0,
+    shelter: 0, // how much of the rain the cave's roof is keeping off you
   };
 
   function setWeather(id, rand = Math.random) {
@@ -159,7 +177,16 @@ export function buildWeather(camera, audio, sky) {
     uniforms.uFlash.value = bolts.flash > 0.004 ? bolts.flash : 0;
 
     push();
-    if (audio) audio.setRain(Math.min(W.rain, 1));
+
+    // ---- the cave's roof ----
+    // The streaks stop at the drip line: rock is either overhead or it is
+    // not. The patter carries in from the mouth, so it only fades the deeper
+    // you walk. Under the aven the darkness (and so the shelter) drops away
+    // again, which is right: that void is open to the sky.
+    const inside = Math.min(Math.max(insideness() || 0, 0), 1);
+    const roofK = 1 - sstep(ROOF_IN[0], ROOF_IN[1], inside);
+    W.shelter = 1 - roofK;
+    if (audio) audio.setRain(Math.min(W.rain, 1) * (1 - inside));
 
     // ---- the bow: up when a shower clears into low sun, and only then ----
     bow.update(dt, {
@@ -169,9 +196,9 @@ export function buildWeather(camera, audio, sky) {
 
     // ---- rain streaks around the camera ----
     const rainK = Math.min(W.rain, 1);
-    if (W.rain > 0.03) {
+    if (W.rain > 0.03 && roofK > 0.01) {
       lines.visible = true;
-      mat.opacity = 0.34 * rainK;
+      mat.opacity = 0.34 * rainK * roofK;
       // a drizzle falls thin and a touch slower than a squall
       const drops = Math.min(RAIN_COUNT, Math.round(RAIN_COUNT * W.rain / 1.2));
       geo.setDrawRange(0, drops * 2);
@@ -258,6 +285,8 @@ export function buildWeather(camera, audio, sky) {
       fog: +W.fog.toFixed(2),
       wind: +W.wind.toFixed(2),
       wet: +W.groundWet.toFixed(2),
+      shelter: +W.shelter.toFixed(2),
+      streaks: lines.visible ? +mat.opacity.toFixed(3) : 0,
       bow: bow.state().bow,
       spellLeft: Math.round(W.spellT),
     }),
