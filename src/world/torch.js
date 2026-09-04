@@ -35,6 +35,7 @@ const LEAN = 0.62;      // how far the stick leans ahead of the hand (rad)
 // that the flame sits in the lower third of the view rather than on the
 // horizon, where it would fight everything you look at.
 const HOLD = { fwd: 0.66, right: 0.40, down: 0.64 };
+const LAMP_REACH = 12;  // how far the borrowed point light reaches from the hand
 
 export function buildTorch(player, audio, getWorld) {
   const root = new THREE.Group();
@@ -69,6 +70,7 @@ export function buildTorch(player, audio, getWorld) {
   let k = 0;      // drawn flame: heat shaped, beaten down by rain, flickering
   let wetK = 0;   // rain reaching the brand, smoothed
   let yawS = 0;   // the hand's yaw, lagging the eye's
+  let lamp = null; // { fire, light }: the campfire whose point light is in hand
   const target = new THREE.Vector3();
   const tip = new THREE.Vector3();   // the charred head, world space
   const heart = new THREE.Vector3(); // the flame's heart: sunk into the head
@@ -127,6 +129,31 @@ export function buildTorch(player, audio, getWorld) {
     if (hissing && heat > 0 && audio) audio.hiss(Math.min(0.4 + heat, 1));
     heat = 0;
     k = 0;
+    giveBack();
+  }
+
+  // ---- the lamp: a campfire's point light, borrowed ----
+  // The scene has exactly the lights it booted with (a new one recompiles
+  // every material), so the brand lights the world with the point light of
+  // whichever campfire is FARTHEST from you: the two stand an island apart,
+  // so that one is always far past its own 16m reach, and its lamp is not
+  // missed. Crossing the midpoint hands the lamp from one fire to the other
+  // in the same place at the same brightness, so nothing is seen to swap.
+  function borrow(w) {
+    let far = null, fd = -1;
+    for (const f of w.campfire.fires) {
+      const d = Math.hypot(f.pos.x - player.pos.x, f.pos.z - player.pos.z);
+      if (d > fd) { fd = d; far = f; }
+    }
+    if (!far || fd < 40) { giveBack(); return null; }
+    if (lamp && lamp.fire !== far) giveBack();
+    if (!lamp) lamp = { fire: far, light: far.lend() };
+    return lamp.light;
+  }
+  function giveBack() {
+    if (!lamp) return;
+    lamp.fire.reclaim();
+    lamp = null;
   }
 
   function update(t, dt) {
@@ -155,6 +182,7 @@ export function buildTorch(player, audio, getWorld) {
 
     if (heat <= 0) {
       root.visible = false;
+      giveBack();
       if (w && w.cave) w.cave.setWarm(0, -999, 0, 0);
       return;
     }
@@ -223,6 +251,15 @@ export function buildTorch(player, audio, getWorld) {
 
     // ---- the light on the rock: warm slot 1, zero included ----
     if (w && w.cave) w.cave.setWarm(tip.x, tip.y + 0.12, tip.z, k * 0.85);
+
+    // ---- and on everything else: the borrowed lamp, brighter as night falls
+    // (the campfires' own curve) — a hand's fire, so less than a bed of logs
+    const light = w && w.campfire ? borrow(w) : null;
+    if (light) {
+      light.position.set(tip.x, tip.y + 0.08, tip.z);
+      light.distance = LAMP_REACH;
+      light.intensity = k * (1.2 + uniforms.uNightF.value * 5.5);
+    }
   }
 
   return {

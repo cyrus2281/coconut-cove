@@ -182,8 +182,11 @@ The cave is the only place on the island where the ground is not a function of
   something that moves.
 - No fire gets a `PointLight` but the two campfires: a third recompiles
   every material (lightning.js keeps its lamp in the scene for the same
-  reason). The brand and the hearth light the cave through `uWarm`, and
-  nothing else.
+  reason). The hearth lights the cave through `uWarm` only. The brand lights
+  the cave rock through `uWarm` and everything else with a BORROWED lamp: it
+  takes the point light of whichever campfire is farthest from the player
+  (`fire.lend()` / `reclaim()`), always 40m+ away and past its own reach, and
+  hands it across at the midpoint. Never give the brand a light of its own.
 - The brand is session-lifetime (built in `boot()`, like the weather), reads
   the island through a getter, draws no seeded `rand()`, and is dropped in
   `disposeWorld()`. Its whole state is `heat`; every quench is a rule on heat

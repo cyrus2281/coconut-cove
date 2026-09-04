@@ -170,6 +170,7 @@ function fireRig(rand, site, where) {
 
   // ---- live state ----
   let fireK = 1;
+  let lent = false; // the light is in somebody's hand (see lend below)
 
   function update(t, dt, near = true) {
     const storm = uniforms.uStorm.value;
@@ -182,13 +183,27 @@ function fireRig(rand, site, where) {
     const fl = 0.72 + 0.28 * Math.sin(t * 11.3 + Math.sin(t * 7.1) * 2.2)
       + 0.12 * Math.sin(t * 23.7);
     const night = uniforms.uNightF.value;
-    light.intensity = fireK * fl * (1.1 + night * 2.1);
+    if (!lent) light.intensity = fireK * fl * (1.1 + night * 2.1);
 
     // sparks only with someone there to see them; the smoke always runs
     rig.update(t, dt, fireK, S, { near });
   }
 
-  return { group, where, update, pos: S.clone(), fireK: () => fireK };
+  return {
+    group, where, update, pos: S.clone(), fireK: () => fireK,
+    // Lend the fire's point light to the brand you carry (torch.js). A fire
+    // more than its light's reach away loses nothing by it, and the scene
+    // keeps its light count — a NEW PointLight would recompile every material
+    // on the island. The borrower drives position, distance and intensity
+    // until reclaim() puts the lamp back over the logs.
+    lend() { lent = true; return light; },
+    reclaim() {
+      lent = false;
+      light.position.set(S.x, S.y + 0.7, S.z);
+      light.distance = 16;
+    },
+    lent: () => lent,
+  };
 }
 
 export function buildCampfire(trees = [], player = null) {
