@@ -38,6 +38,7 @@ import { buildShark } from '../creatures/shark.js';
 import { buildKrait, Trail } from '../creatures/krait.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { buildDugongMesh } from '../creatures/dugong.js';
+import { buildLeatherbackMesh } from '../creatures/leatherback.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
@@ -1787,6 +1788,50 @@ export const CREATURES = [
           swimmer.rotation.y = 0.12 * Math.sin(t * 0.06);
           swimmer.rotation.z = state.pitch + 0.02 * Math.sin(t * 0.17);
           swimmer.rotation.x = 0.03 * Math.sin(t * 0.09);
+        },
+      };
+    },
+  },
+  {
+    id: 'leatherback', label: 'leatherback turtle', section: 'openwater', env: 'water',
+    // the hides and the five materials are session-shared; the body, head,
+    // jaw and blades rebuild per view, so the viewer may drop them
+    shared: true,
+    build() {
+      const rig = buildLeatherbackMesh();
+      const swimmer = new THREE.Group();
+      swimmer.add(rig.group);
+      const state = { anim: 'cruise', stroke: 0, power: 1, gape: 0, lift: 0, pitch: 0 };
+      return {
+        object: swimmer,
+        anims: [
+          { id: 'cruise', label: 'cruise' },
+          { id: 'feed', label: 'feed' },
+          { id: 'breathe', label: 'breathe' },
+        ],
+        state,
+        tick(t, dt) {
+          // the gaits world/leatherback.js derives from its state: cruising,
+          // slow powerful synchronized strokes; on a jelly the stroke dies
+          // to a scull and the jaw opens; up for air the head lifts clear
+          const a = state.anim;
+          const powerT = a === 'cruise' ? 1 : a === 'feed' ? 0.35 : 0.45;
+          const gapeT = a === 'feed' ? 0.55 + 0.45 * Math.max(Math.sin(t * 1.4), 0) : 0;
+          const liftT = a === 'breathe' ? 0.42 : a === 'feed' ? -0.12 : 0;
+          const pitchT = a === 'breathe' ? 0.22 : a === 'feed' ? -0.1 : 0;
+          const k = Math.min(dt * 1.6, 1);
+          state.power += (powerT - state.power) * k;
+          state.gape += (gapeT - state.gape) * Math.min(dt * 3, 1);
+          state.lift += (liftT - state.lift) * k;
+          state.pitch += (pitchT - state.pitch) * k;
+          state.stroke += dt * (1.9 + 0.9 * state.power);
+          rig.update({ stroke: state.stroke, power: state.power, gape: state.gape, lift: state.lift });
+          // the body surges and lifts on the downstroke
+          const heave = Math.sin(state.stroke + 0.38 * Math.sin(state.stroke) - 1.2) * 0.03 * state.power;
+          swimmer.position.y = 1.15 + heave + 0.03 * Math.sin(t * 0.5);
+          swimmer.rotation.z = state.pitch + 0.02 * Math.sin(t * 0.7);
+          swimmer.rotation.y = 0.08 * Math.sin(t * 0.11);
+          swimmer.rotation.x = 0.03 * Math.sin(t * 0.23);
         },
       };
     },

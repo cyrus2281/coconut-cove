@@ -411,6 +411,15 @@ export const PAGES = [
     ],
   },
   {
+    id: 'leatherback', name: 'leatherback turtle', latin: 'Dermochelys coriacea', habitat: 'openwater',
+    portrait: 'leatherback', spots: one('leatherback', 40),
+    facts: [
+      'the largest turtle alive, and the only one without a hard shell: a leathery black hide over seven ridges',
+      'it lives on jellyfish, diving past a kilometre for them, and the pink patch on its crown names each animal',
+      'the Huon coast is the western Pacific’s second-largest rookery, and they nest on islands in Kimbe Bay itself',
+    ],
+  },
+  {
     id: 'dolphin', name: 'bottlenose dolphin', latin: 'Tursiops aduncus', habitat: 'openwater',
     portrait: 'dolphin', spots: one('dolphin', 60),
     facts: [

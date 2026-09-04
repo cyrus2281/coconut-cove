@@ -51,6 +51,7 @@ import { buildFish } from './world/fish.js';
 import { buildFlyingFish } from './world/flyingfish.js';
 import { buildDolphins } from './world/dolphins.js';
 import { buildWhaleShark } from './world/whaleshark.js';
+import { buildLeatherback } from './world/leatherback.js';
 import { buildDugong } from './world/dugong.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
@@ -323,6 +324,11 @@ function worldPhases(w) {
       // mouthfuls (it reads the meadows the reef already drew)
       w.dugong = buildDugong(player, sky, audio, w.reef);
       scene.add(w.dugong.group);
+      // and a leatherback comes in from past the fence a few times a
+      // lunation to eat the moon jellies, on its own seeded calendar and
+      // stream (it reads the drifts sealife.js already placed)
+      w.leatherback = buildLeatherback(player, sky, audio, w.sealife, w.reef);
+      scene.add(w.leatherback.group);
     } },
     { label: 'waking the birds', weight: 0.03, run() {
       w.birds = buildBirds(player, audio);
@@ -514,7 +520,7 @@ function disposeWorld() {
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
     world.gardeneels.group, world.kraits.group,
     world.dolphins.group, world.whaleshark.group, world.dugong.group,
-    world.squid.group,
+    world.squid.group, world.leatherback.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -623,6 +629,9 @@ function rebuildShadowTrackers() {
   // whenever they lie out on sunlit rock or sand (their crevice stones ride
   // along in the sum, but stones never move)
   roots(world.kraits.group);
+  // the leatherback casts: its shadow on the sand under two metres of clear
+  // water is half of what gives the shallows their scale
+  roots(world.leatherback.group);
   // parrots animate their instance matrices in place up in the roost; the
   // version counter only ticks on frames their update really writes
   const pr = world.parrots;
@@ -1080,6 +1089,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.whaleshark.update(t, dt); // after the sky too: its calendar reads the day clock
   world.dugong.update(t, dt); // likewise: most days, at its seeded hour
+  world.leatherback.update(t, dt); // after sealife: it hunts the drift it just moved
   world.fish.update(t, dt);
   world.heron.update(t, dt); // after the fish: it reads where the schools are
   world.flyingfish.update(t, dt);
@@ -1227,6 +1237,16 @@ window.__beach = {
     state: () => world.dugong.state(),
     dismiss: () => world.dugong.dismiss(),
     breathe: () => world.dugong.breathe(), // send it up for air now
+  }),
+  // summon the leatherback in from past the fence onto the jelly drift right
+  // now; .state() reads its calendar (and how many jellies are left) without
+  // summoning, .dismiss() sends it back out, .breathe() sends it up for air
+  leatherback: Object.assign(() => world.leatherback.visit(), {
+    state: () => world.leatherback.state(),
+    dismiss: () => world.leatherback.dismiss(),
+    breathe: () => world.leatherback.breathe(),
+    center: () => world.leatherback.center(), // where it is, and its heading
+    prey: () => world.leatherback.prey(),     // the jelly it is closing on
   }),
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
@@ -1545,6 +1565,28 @@ window.__beach = {
     player.yaw = Math.atan2(x - c.x, z - c.z);
     player.pitch = Math.atan2(c.y - eye, Math.hypot(x - c.x, z - c.z));
     return ws.state();
+  },
+  // Hang in the water a few metres ahead of the leatherback, facing it
+  // (summons one first if it is away). It will not shy off: hold still and
+  // two and a half metres of flipper span slides past you on its way to the
+  // next jelly.
+  leatherbackview(dist = 6) {
+    const lb = world.leatherback;
+    if (lb.center().mode === 'away') lb.visit();
+    const c = lb.center();
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    // ahead of it along its heading, a little off to the side so it passes
+    // rather than noses you, eye a metre under the surface
+    const x = c.x + Math.cos(c.hd) * dist - Math.sin(c.hd) * 1.5;
+    const z = c.z + Math.sin(c.hd) * dist + Math.cos(c.hd) * 1.5;
+    const eye = Math.max(Math.min(c.y + 0.4, uniforms.uTide.value - 0.6), islandHeight(x, z) + 0.6);
+    player.pos.set(x, eye, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - c.x, z - c.z);
+    player.pitch = Math.atan2(c.y - eye, Math.hypot(x - c.x, z - c.z));
+    return lb.state();
   },
   // Float at the surface over the seagrass meadow the dugong grazes, looking
   // down at the grass (summons one first if it is away: it comes in from the

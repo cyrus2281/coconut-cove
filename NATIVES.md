@@ -143,10 +143,11 @@ are listed.
   strawberry hermit *C. perlatus*, the real species behind the ones here.
 - **Littoral skink** — see Part 1.
 - **Other nesting turtles** — hawksbill; olive ridley (nests East and West
-  New Britain, forages on sand flats for *Nassarius* snails); ★ **leatherback**
+  New Britain, forages on sand flats for *Nassarius* snails); ✓ **leatherback**
   (*Dermochelys coriacea*), which nests on dark-sand beaches from November to
   March, including islands off Hoskins in Kimbe Bay itself, and drifts
-  offshore eating jellies the rest of the year.
+  offshore eating jellies the rest of the year (built as the offshore
+  jelly-eater on a seeded calendar; the nesting haul-out is still to do).
 - **Hatchling predators** — rufous night-heron, frigatebirds, ghost crabs.
 - **Drift-line objects** — paper nautilus shells (*Argonauta*), the green
   cat's-eye opercula of turban snails, bluebottles (*Physalia utriculus*)
@@ -507,7 +508,8 @@ are listed.
 - **Oceanic triggerfish** sheltering under flotsam; paper nautilus; pelagic
   sea snake in the drift lines *(likely)*; salp chains; bluebottles; the
   blue-water drift set (*Velella*, *Porpita*, *Glaucus*) *(likely)*.
-- ★ **Leatherbacks** floating offshore between nestings.
+- ✓ **Leatherbacks** floating offshore between nestings, coming in to eat
+  the moon jellies a few times a lunation.
 - Ocean sunfish — rare, but recorded as orca prey here.
 - **Seabirds at sea** — Heinroth's shearwater, Beck's petrel, frigatebirds,
   boobies, noddies.
@@ -570,8 +572,9 @@ are listed.
   seven-eleven crabs, and the anemones, corals, sponges, fans and whips.
 - **Meadows and sand lanes** — dugong, spotted garden eels, cruising green
   turtles.
-- **Open water and the deep** — blacktip reef shark, whale shark, bigfin reef
-  squid, bottlenose dolphins, flying fish, drowned stone figures.
+- **Open water and the deep** — blacktip reef shark, whale shark, leatherback
+  turtle, bigfin reef squid, bottlenose dolphins, flying fish, drowned stone
+  figures.
 - **Flora** — coconut palm, pandanus, banyan fig, tropical almond, banana,
   tree fern, taro, dune grass, reeds (plus the kapok, a kept exception).
 

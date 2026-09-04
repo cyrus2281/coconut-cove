@@ -689,6 +689,14 @@ function makeTurtles(rand) {
 // `around` sites the drift inside one garden's disc instead of the open
 // coastal ring, and `hang` is how far under the surface they ride — the deep
 // garden's drift hangs metres down where the light shafts give out.
+//
+// The drift is also the leatherback's larder (world/leatherback.js): `eat(i,
+// mouth)` marks a jelly taken, and over the next couple of seconds it slides
+// into the mouth point it was handed and shrinks away, then sits culled for
+// REGROW seconds of world time before another drifts in on the same site.
+// Every draw here is at build; the eating rolls nothing, so a field stays
+// gate-legal and the island's layout is untouched.
+const EAT_S = 1.8, REGROW = 420;
 function makeJellies(rand, { count = 9, around = null, hang = [1, 3] } = {}) {
   const geo = jellyGeometry();
   // measured by the bell: the fringe and the oral arms trail, and are meant to
@@ -721,19 +729,54 @@ function makeJellies(rand, { count = 9, around = null, hang = [1, 3] } = {}) {
         if (islandHeight(jx, jz) < -2.0) break;
       }
     }
+    // the same draws in the same order as ever: hang, drift, bearing, size
+    const jy = -hang[0] - rand() * (hang[1] - hang[0]);
     jellies.push({
       x: jx,
       z: jz,
-      y: -hang[0] - rand() * (hang[1] - hang[0]),
+      y: jy,
       ph: ph[i],
       drift: 0.03 + rand() * 0.05,
       da: rand() * Math.PI * 2,
       size: 1.0 + rand() * 0.9,
+      x0: jx, z0: jz, y0: jy,   // the site another drifts back onto
+      eat: 0,                  // 0 free · 0..1 sliding into a mouth
+      gone: 0,                 // seconds until the site is restocked
+      mouth: null,
     });
+  }
+  const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  function eat(i, mouth) {
+    const j = jellies[i];
+    if (!j || j.eat > 0 || j.gone > 0) return false;
+    j.eat = 1e-3;
+    j.mouth = mouth;
+    return true;
   }
   function update(t, dt) {
     for (let i = 0; i < N; i++) {
       const j = jellies[i];
+      if (j.gone > 0) {
+        j.gone -= dt;
+        if (j.gone > 0) { inst.setMatrixAt(i, _zero); continue; }
+        j.gone = 0; j.eat = 0; j.mouth = null;
+        j.x = j.x0; j.z = j.z0; j.y = j.y0;
+      }
+      if (j.eat > 0) {
+        // taken: drawn into the mouth and swallowed
+        j.eat = Math.min(j.eat + dt / EAT_S, 1);
+        if (j.mouth) {
+          const k = Math.min(dt * 5, 1);
+          j.x += (j.mouth.x - j.x) * k; j.y += (j.mouth.y - j.y) * k; j.z += (j.mouth.z - j.z) * k;
+        }
+        if (j.eat >= 1) { j.gone = REGROW; inst.setMatrixAt(i, _zero); continue; }
+        _v.set(j.x, j.y, j.z);
+        _q.setFromAxisAngle(_up, j.da);
+        _s.setScalar(j.size * (1 - 0.85 * j.eat));
+        _m.compose(_v, _q, _s);
+        inst.setMatrixAt(i, _m);
+        continue;
+      }
       const pulse = Math.sin(t * 1.7 + j.ph);
       j.y += (Math.max(pulse, 0) * 0.11 - 0.045) * dt * 2;
       j.x += Math.cos(j.da) * j.drift * dt;
@@ -753,7 +796,7 @@ function makeJellies(rand, { count = 9, around = null, hang = [1, 3] } = {}) {
     }
     inst.instanceMatrix.needsUpdate = true;
   }
-  return { inst, update };
+  return { inst, update, jellies, eat, body };
 }
 
 // ------------------------------------------------------------------ moray
@@ -836,6 +879,8 @@ export function buildSealife(player, reef) {
   const jellies = makeJellies(rand);
   group.add(jellies.inst);
   systems.push(jellies);
+  // the drifts, for whatever eats jellies (the leatherback): shallow first
+  const jellyFields = [jellies];
 
   // one moray per den the reef dug (one always, a second half the time)
   for (const den of reef.eelDens || (reef.eelDen ? [reef.eelDen] : [])) {
@@ -906,6 +951,7 @@ export function buildSealife(player, reef) {
     const deepJellies = makeJellies(rand2, { count: 5, around: dp, hang: [4, 8] });
     group.add(deepJellies.inst);
     systems.push(gate(deepJellies, dp.x, dp.z));
+    jellyFields.push(deepJellies);
   }
 
   // ---- the Moorish idols: a pair or trio working one shallow garden ----
@@ -953,5 +999,5 @@ export function buildSealife(player, reef) {
     }
   }
 
-  return { group, update };
+  return { group, update, jellyFields };
 }
