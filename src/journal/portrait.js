@@ -361,6 +361,8 @@ export function buildPortraits(renderer) {
       return p;
     },
     has: (id) => cache.has(id),
+    // the plate if it is already drawn, synchronously, else null
+    peek: (id) => cache.get(id) || null,
     forget: (id) => (id ? cache.delete(id) : cache.clear()),
   };
 }

@@ -584,7 +584,7 @@
     #notebook.show { opacity: 1; pointer-events: auto; }
     .jbook {
       position: relative; width: var(--bw); height: var(--ph);
-      perspective: 2200px; perspective-origin: 50% 50%;
+      perspective: 3000px; perspective-origin: 50% 50%;
       touch-action: none; -webkit-user-select: none; user-select: none;
     }
     /* one page at a time: a leaf past the spine is gone, like a notepad's */
@@ -634,6 +634,24 @@
     .jleaf .jback .jsheet::after {
       background: linear-gradient(to left, rgba(40, 28, 14, 0.42), rgba(40, 28, 14, 0) 60%);
     }
+    /* the bending leaf: its two faces are hidden and stand in as the masters
+       the strips are cloned from. Each strip clips one column of a full-width
+       clone, turns on its own hinge, and shades by its own --lift, which is
+       what makes the curl read as a roll rather than a hinge. */
+    .jleaf.bend .jface { display: none; }
+    .jstrips { position: absolute; inset: 0; transform-style: preserve-3d; }
+    .jstrip {
+      position: absolute; top: 0; left: 0; height: 100%; overflow: hidden;
+      transform-origin: left center; will-change: transform;
+      -webkit-backface-visibility: hidden; backface-visibility: hidden;
+    }
+    .jstrip .jsheet { right: auto; }
+    .jstrip.jsf .jsheet { border-radius: 0 6px 6px 0; box-shadow: inset 18px 0 26px -14px rgba(60, 40, 20, 0.3); }
+    .jstrip.jsb .jsheet { border-radius: 6px 0 0 6px; box-shadow: inset -18px 0 26px -14px rgba(60, 40, 20, 0.36); }
+    .jstrip.jsb .jsheet::after {
+      background: linear-gradient(to left, rgba(40, 28, 14, 0.42), rgba(40, 28, 14, 0) 60%);
+    }
+    #notebook.single .jstrip .jsheet { border-radius: 6px 10px 10px 6px; }
     .jbook::before, .jbook::after {
       content: ''; position: absolute; top: 0; bottom: 0; width: var(--pw);
       pointer-events: none; z-index: 2;

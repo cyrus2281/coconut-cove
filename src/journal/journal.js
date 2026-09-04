@@ -216,6 +216,7 @@ export function buildJournal({
       goto: (id) => book.goto(id),
       instant: (on = true) => book.setInstant(on),
       pose: (deg) => book.hold(deg),
+      bend: (on = true) => book.setBend(on),
       refresh: () => book.refresh(),
       portrait: (id) => {
         const page = PAGES.find((p) => p.portrait === id);

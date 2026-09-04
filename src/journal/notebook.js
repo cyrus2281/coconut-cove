@@ -168,14 +168,20 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   // was repainted before the sketch came back simply drops it
   function hydrate(sheet) {
     for (const fig of sheet.querySelectorAll('figure[data-portrait]')) {
-      const skip = fig.dataset.skip ? fig.dataset.skip.split(' ') : null;
-      portraits.draw(fig.dataset.portrait, { skip }).then((url) => {
-        if (!url || !fig.isConnected) return;
+      const set = (url) => {
         const img = new Image();
         img.alt = '';
         img.src = url;
         fig.replaceChildren(img);
         fig.classList.add('drawn');
+      };
+      // a plate already drawn goes in right now, so a leaf cloned from this
+      // sheet a moment later (the bend's strips) carries it too
+      const ready = portraits.peek(fig.dataset.portrait);
+      if (ready) { set(ready); continue; }
+      const skip = fig.dataset.skip ? fig.dataset.skip.split(' ') : null;
+      portraits.draw(fig.dataset.portrait, { skip }).then((url) => {
+        if (url && fig.isConnected) set(url);
       }).catch((e) => console.warn('journal: plate failed', fig.dataset.portrait, e));
     }
   }
@@ -205,9 +211,23 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
     shown();
   }
 
+  // the plates either side of the page you are on, drawn ahead of time so a
+  // turning leaf carries its sketch instead of a "sketching…" placeholder
+  function prefetch() {
+    for (const k of [cur - 1, cur + 1]) {
+      const it = items[k];
+      if (!it || it.kind !== 'entry' || !data.unlocked(it.id)) continue;
+      const p = PAGES[it.i];
+      if (!portraits.has(p.portrait)) {
+        portraits.draw(p.portrait, { skip: p.plateSkip || null }).catch(() => {});
+      }
+    }
+  }
+
   function shown() {
     const it = items[cur];
     if (it.kind === 'entry' && data.unlocked(it.id)) onVisit(it.id);
+    prefetch();
     root.classList.toggle('at-start', cur === 0);
     root.classList.toggle('at-end', cur === items.length - 1);
     root.classList.toggle('on-contents', it.kind === 'toc'); // no ribbon on the contents
@@ -220,10 +240,74 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   const LEAN = 2.4;   // degrees of skew at the vertical
   const BOW = 0.05;   // share of width lost to the bow at the vertical
 
+  // ---- the bend (experimental; `bend` switches it, `bend(false)` in the
+  // console falls back to the rigid card) ----
+  // The leaf is cut into N vertical strips, each a clone of the face clipped
+  // to its own column, hinged one after another so the free edge can lead
+  // the spine: the sheet curls up from its corner, rolls over the vertical
+  // and lays down tip first. Every strip is a flat element with its own
+  // backface, so the pair for one column (front, back) never both show, and
+  // each carries its own --lift, which is what shades the curl. Positions
+  // are accumulated in JS rather than nested, because a nested chain could
+  // not clip its columns (overflow flattens a 3D context).
+  const N_STRIPS = 12;
+  const BEND_A = 26;   // degrees the free edge leads the spine at the vertical
+  let bend = true;
+  let bendDir = 1;     // +1 turning forward (0 → 180), -1 back
+  const strips = [];   // { f, b } per column
+  const stripsBox = el('div', 'jstrips', leaf);
+
+  function cloneSheet(master, left) {
+    const c = master.cloneNode(true);
+    c.style.left = left.toFixed(2) + 'px';
+    c.style.width = pw.toFixed(2) + 'px';
+    return c;
+  }
+  // (re)build the strips from the two painted faces; called whenever the
+  // leaf is about to show with new content
+  function buildStrips() {
+    leaf.classList.toggle('bend', bend);
+    if (!bend) { stripsBox.replaceChildren(); strips.length = 0; return; }
+    const w = pw / N_STRIPS;
+    while (strips.length < N_STRIPS) {
+      strips.push({ f: el('div', 'jstrip jsf', stripsBox), b: el('div', 'jstrip jsb', stripsBox) });
+    }
+    for (let i = 0; i < N_STRIPS; i++) {
+      const { f, b } = strips[i];
+      f.style.width = b.style.width = (w + 1.2).toFixed(2) + 'px'; // a hair over: no seams
+      f.replaceChildren(cloneSheet(sheets.front, -i * w));
+      // turned over, strip i lands on the left page's column N-1-i
+      b.replaceChildren(cloneSheet(sheets.back, -(N_STRIPS - 1 - i) * w));
+    }
+  }
+
   function setTheta(deg) {
     theta = deg;
     const lift = Math.sin((deg * Math.PI) / 180);
-    leaf.style.transform = `rotateY(${-deg}deg) skewY(${(-LEAN * lift).toFixed(2)}deg) scaleX(${(1 - BOW * lift).toFixed(3)})`;
+    const lean = `skewY(${(-LEAN * lift).toFixed(2)}deg) scaleX(${(1 - BOW * lift).toFixed(3)})`;
+    if (bend && strips.length) {
+      leaf.style.transform = lean; // the lean is the whole sheet's; the strips turn
+      const w = pw / N_STRIPS;
+      // the free edge leads, most at the vertical, and lifts off early
+      const lead = BEND_A * Math.pow(Math.max(lift, 0), 0.6) * bendDir;
+      let x = 0, z = 0;
+      for (let i = 0; i < N_STRIPS; i++) {
+        const s = (i + 1) / N_STRIPS;
+        const phi = clamp(deg + lead * Math.pow(s, 1.7), 0, 180);
+        const { f, b } = strips[i];
+        const hinge = `translate3d(${x.toFixed(2)}px, 0, ${z.toFixed(2)}px) rotateY(${(-phi).toFixed(2)}deg)`;
+        f.style.transform = hinge;
+        b.style.transform = `${hinge} translateX(${w.toFixed(2)}px) rotateY(180deg)`;
+        const l = Math.sin((phi * Math.PI) / 180).toFixed(3);
+        f.style.setProperty('--lift', l);
+        b.style.setProperty('--lift', l);
+        const r = (phi * Math.PI) / 180;
+        x += w * Math.cos(r);
+        z += w * Math.sin(r);
+      }
+    } else {
+      leaf.style.transform = `rotateY(${-deg}deg) ${lean}`;
+    }
     book.style.setProperty('--lift', lift.toFixed(3));
     // the leaf's own shading darkens toward the spine on whichever face shows
     book.style.setProperty('--face', deg > 90 ? '1' : '0');
@@ -265,6 +349,8 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   async function flip(fromDeg, toDeg, ms, frontItem, frontSide, backItem, backSide) {
     paint(sheets.front, frontItem, frontSide);
     paint(sheets.back, backItem, backSide);
+    bendDir = toDeg > fromDeg ? 1 : -1;
+    buildStrips();
     setTheta(fromDeg);
     leaf.style.display = '';
     await animate(fromDeg, toDeg, ms);
@@ -276,15 +362,18 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   function prepare(target) {
     const fwd = target > cur;
     const here = items[cur], next = items[target];
+    bendDir = fwd ? 1 : -1;
     if (fwd) {
       paint(sheets.front, here, spread ? 'right' : 'single');
       paint(sheets.back, next, spread ? 'left' : 'blank');
       paint(sheets.right, next, spread ? 'right' : 'single');
+      buildStrips();
       setTheta(0);
     } else {
       paint(sheets.back, here, spread ? 'left' : 'blank');
       paint(sheets.front, next, spread ? 'right' : 'single');
       if (spread) paint(sheets.left, next, 'left');
+      buildStrips();
       setTheta(180);
     }
     leaf.style.display = '';
@@ -512,6 +601,12 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
     // repaint the current spread (a plate arrived, a state changed)
     refresh: () => { if (open && !turning) show(cur); },
     setInstant: (on) => { instant = !!on; },
+    // the experimental curl on or off (the rigid card is the fallback)
+    setBend(on) {
+      bend = !!on;
+      if (leaf.style.display !== 'none') { buildStrips(); setTheta(theta); }
+      return bend;
+    },
     // tooling: hold the next leaf mid-turn at an angle (0..180), so a
     // screenshot can catch the fold; hold(null) puts it back down
     hold(deg) {
