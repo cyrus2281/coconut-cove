@@ -638,13 +638,19 @@
       content: ''; position: absolute; top: 0; bottom: 0; width: var(--pw);
       pointer-events: none; z-index: 2;
     }
+    /* the shadow the leaf throws is wide and faint while it stands, and
+       tightens into a dark band under the sheet as it comes down to land */
     .jbook::before {
-      left: 0; opacity: calc(var(--lift) * var(--face));
-      background: linear-gradient(to left, rgba(20, 12, 4, 0.36), rgba(20, 12, 4, 0) 50%);
+      left: 0; opacity: calc(min(1, var(--lift) * 2.4) * 0.85 * var(--face));
+      background: linear-gradient(to left,
+        rgba(20, 12, 4, calc(0.5 - var(--lift) * 0.18)),
+        rgba(20, 12, 4, 0) calc(14% + var(--lift) * 40%));
     }
     .jbook::after {
-      left: var(--pw); opacity: calc(var(--lift) * (1 - var(--face)));
-      background: linear-gradient(to right, rgba(20, 12, 4, 0.36), rgba(20, 12, 4, 0) 50%);
+      left: var(--pw); opacity: calc(min(1, var(--lift) * 2.4) * 0.85 * (1 - var(--face)));
+      background: linear-gradient(to right,
+        rgba(20, 12, 4, calc(0.5 - var(--lift) * 0.18)),
+        rgba(20, 12, 4, 0) calc(14% + var(--lift) * 40%));
     }
     #notebook.single .jbook::before { display: none; }
     #notebook.single .jbook::after { left: 0; }

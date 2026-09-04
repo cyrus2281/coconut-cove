@@ -214,24 +214,46 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   }
 
   // ---------------------------------------------------------------- the leaf
+  // A hand turns a page from its top corner, so the free edge leads a little
+  // and the sheet leans as it lifts; the lean and a touch of foreshortening
+  // peak at the vertical and vanish flat on either page.
+  const LEAN = 2.4;   // degrees of skew at the vertical
+  const BOW = 0.05;   // share of width lost to the bow at the vertical
+
   function setTheta(deg) {
     theta = deg;
-    leaf.style.transform = `rotateY(${-deg}deg)`;
     const lift = Math.sin((deg * Math.PI) / 180);
+    leaf.style.transform = `rotateY(${-deg}deg) skewY(${(-LEAN * lift).toFixed(2)}deg) scaleX(${(1 - BOW * lift).toFixed(3)})`;
     book.style.setProperty('--lift', lift.toFixed(3));
     // the leaf's own shading darkens toward the spine on whichever face shows
     book.style.setProperty('--face', deg > 90 ? '1' : '0');
   }
 
-  function animate(from, to, ms) {
+  // Paper peels slowly and falls fast. `peel` is a whole turn: the sheet
+  // eases up to the vertical over the first three fifths of the time and
+  // drops through the rest, gathering speed and stopping on the page. `fall`
+  // finishes a turn let go past the vertical; `back` lays a lifted leaf down.
+  const smooth = (k) => k * k * (3 - 2 * k);
+  const EASE = {
+    peel(k) {
+      const up = 0.58;
+      if (k < up) return 0.5 * smooth(k / up);
+      const u = (k - up) / (1 - up);
+      return 0.5 + 0.5 * (1 - Math.pow(1 - Math.pow(u, 1.6), 1.15));
+    },
+    fall: (k) => Math.pow(k, 1.6),
+    back: (k) => 1 - Math.pow(1 - k, 2),
+  };
+
+  function animate(from, to, ms, ease = 'peel') {
     cancelAnimationFrame(raf);
     return new Promise((done) => {
       if (instant || ms <= 0) { setTheta(to); done(); return; }
       const t0 = performance.now();
+      const f = EASE[ease] || EASE.peel;
       const step = (now) => {
         const k = Math.min(1, (now - t0) / ms);
-        const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-        setTheta(from + (to - from) * e);
+        setTheta(from + (to - from) * f(k));
         if (k < 1) raf = requestAnimationFrame(step);
         else done();
       };
@@ -380,10 +402,10 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
       const commit = progress > COMMIT || fling;
       const restMs = Math.max(120, TURN_MS * (commit ? 1 - progress : progress) * 0.9);
       if (commit) {
-        await animate(theta, fwd ? 180 : 0, restMs);
+        await animate(theta, fwd ? 180 : 0, restMs, 'fall');
         land(d.target);
       } else {
-        await animate(theta, fwd ? 0 : 180, restMs);
+        await animate(theta, fwd ? 0 : 180, restMs, 'back');
         abort(d.target);
       }
       turning = false;
