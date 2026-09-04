@@ -336,7 +336,11 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   // a drag scrubs the leaf; a short press on the outer edge turns a page
   let drag = null;
   book.addEventListener('pointerdown', (e) => {
-    if (!open || turning || e.button !== 0) return;
+    if (!open || e.button !== 0) return;
+    // a press whose release never arrived (the pointer left the window, the
+    // tab lost focus) must not hold the book: settle it before the new one
+    if (drag) endDrag(null);
+    if (turning) return;
     if (e.target.closest('a.jrow, .jribbon')) return; // links and the ribbon are clicks, not drags
     drag = { x0: e.clientX, y0: e.clientY, mode: null, target: -1, vx: 0, lastX: e.clientX, lastT: performance.now() };
     try { book.setPointerCapture(e.pointerId); } catch (_) { /* fine */ }
@@ -396,6 +400,11 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   }
   book.addEventListener('pointerup', endDrag);
   book.addEventListener('pointercancel', () => endDrag(null));
+  // releases the book never hears about (capture lost, pointer gone, the
+  // window blurred mid-drag) settle the leaf instead of freezing it
+  book.addEventListener('lostpointercapture', () => { if (drag) endDrag(null); });
+  window.addEventListener('pointerup', (e) => { if (drag) endDrag(e); });
+  window.addEventListener('blur', () => { if (drag) endDrag(null); });
   book.addEventListener('click', (e) => {
     if (e.target.closest('.jribbon')) { jump(0); return; }
     const a = e.target.closest('a.jrow[data-entry]');
@@ -494,7 +503,10 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
       return true;
     },
     // for the tooling: what is showing
-    where: () => ({ cur, item: items[cur] ? { ...items[cur] } : null, spread, items: items.length }),
+    where: () => ({
+      cur, item: items[cur] ? { ...items[cur] } : null, spread, items: items.length,
+      turning, dragging: !!drag, theta: Math.round(theta),
+    }),
     root,
   };
 }

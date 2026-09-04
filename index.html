@@ -625,15 +625,18 @@
       position: absolute; z-index: 2; top: 0;
       left: calc(var(--pw) * 1.5 - var(--fs) * 2.6);
       width: calc(var(--fs) * 5.2); height: calc(var(--fs) * 2.15);
-      padding: 0 0 calc(var(--fs) * 0.4); border: 0; cursor: pointer;
+      /* the label rides the tip: a pull draws more cloth out from under the
+         page's top edge, and the lettering comes down with it */
+      display: inline-flex; align-items: flex-end; justify-content: center;
+      padding: 0 0 calc(var(--fs) * 0.62); border: 0; cursor: pointer;
       font-family: ui-monospace, Menlo, monospace; font-size: 0.6em; letter-spacing: 0.14em;
       color: rgba(255, 240, 225, 0.92);
       background: linear-gradient(to right, #a83326, #c4463a 48%, #a83326);
       box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
       clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
-      transition: transform 0.2s, opacity 0.2s;
+      transition: height 0.22s ease-out, opacity 0.2s;
     }
-    .jribbon:hover { transform: translateY(3px); }
+    .jribbon:hover { height: calc(var(--fs) * 2.7); }
     #notebook.single .jribbon { left: calc(var(--pw) * 0.5 - var(--fs) * 2.6); }
     #notebook.on-contents .jribbon { opacity: 0; pointer-events: none; }
     body.touch-ui .jribbon { height: calc(var(--fs) * 2.7); }
