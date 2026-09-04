@@ -751,6 +751,7 @@ export const CREATURES = [
     build(rand) {
       const wrap = new THREE.Group();
       const perch = buildPerch(rand, 0, 0, () => 0);
+      perch.mesh.name = 'perch'; // the journal's plate frames the frog, not the stem
       wrap.add(perch.mesh);
       const parts = buildFrog('whitelip', 1 + Math.floor(rand() * 90));
       wrap.add(parts.group);

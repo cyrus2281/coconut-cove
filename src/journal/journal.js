@@ -217,7 +217,10 @@ export function buildJournal({
       instant: (on = true) => book.setInstant(on),
       pose: (deg) => book.hold(deg),
       refresh: () => book.refresh(),
-      portrait: (id) => portraits.draw(id),
+      portrait: (id) => {
+        const page = PAGES.find((p) => p.portrait === id);
+        return portraits.draw(id, { skip: page && page.plateSkip ? page.plateSkip : null });
+      },
     },
   };
 }

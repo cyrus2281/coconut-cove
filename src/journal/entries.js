@@ -142,7 +142,8 @@ export const PAGES = [
   },
   {
     id: 'treefrog', name: 'white-lipped tree frog', latin: 'Litoria infrafrenata', habitat: 'interior',
-    portrait: 'treefrog', spots: one('treefrog', 10),
+    // the plate frames the frog; its reed is drawn but runs off the page
+    portrait: 'treefrog', plateSkip: ['perch'], spots: one('treefrog', 10),
     facts: [
       'the largest tree frog in the world, up to fourteen centimetres long',
       'the white stripe along the lower lip is what names it',

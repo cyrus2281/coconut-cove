@@ -7,8 +7,16 @@
 // authored art, and the treatment forgives the low-poly edges a photograph
 // would show off.
 //
+// Framing is done twice over. The vertices give a first guess (posed through
+// bones and instance matrices, hidden helpers left out), then the render
+// itself is measured: whatever the vertex shaders add on top (a fish's tail
+// beating a fifth of its length sideways, a bat's wing fold) shows up in the
+// drawn alpha, and the camera is recentred and pulled back until the ink
+// sits inside its margin. A plate is never cropped and never lost in its
+// margins, whatever a future species does in its shader.
+//
 // Plates are drawn lazily, the first time a page is turned to, while the
-// notebook is open and the player is parked: the one frame it costs is
+// notebook is open and the player is parked: the frame or two it costs is
 // invisible there, which is what keeps this off the boot path and out of
 // mid-game hitches. The registry itself is a dynamic import, so the main
 // bundle never carries the viewer's props and dioramas.
@@ -22,6 +30,12 @@ import { uniforms } from '../core/env.js';
 
 const RENDER = 1024;  // the offscreen render, oversampled...
 const PLATE = 512;    // ...and resolved down into the plate
+
+// How much of the frame's half-width the creature may fill; the rest is
+// margin for the pen line the ink pass draws just outside the form.
+const FIT = 0.78;
+const PASSES = 4;     // measured renders before the framing is accepted as is
+const MAX_PTS = 6000; // vertices sampled per mesh for the first guess
 
 // ink and washes
 const INK = [44, 36, 32];
@@ -38,6 +52,9 @@ const srgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) -
 // the render target reads back linear; build a 0..255 → 0..1 sRGB table once
 const TO_SRGB = new Float32Array(256);
 for (let i = 0; i < 256; i++) TO_SRGB[i] = srgb(i / 255);
+
+const _p = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _right = new THREE.Vector3(), _up = new THREE.Vector3();
 
 export function buildPortraits(renderer) {
   let studio = null;
@@ -75,20 +92,122 @@ export function buildPortraits(renderer) {
     return studio;
   }
 
-  function frame(camera, object) {
-    const box = new THREE.Box3().setFromObject(object);
-    if (box.isEmpty()) return 1;
+  // Every visible vertex of the creature in world space, posed as it stands:
+  // skinned meshes through their bones, instanced ones through their
+  // matrices. Hidden helpers stay out (the krait's stand-in rock, the ink
+  // clouds the cephalopods keep folded away, the viewer's focus box), and
+  // so does anything named in `skip` (the tree frog's reed), so the plate
+  // frames the animal and not its furniture.
+  function silhouette(object, skip) {
+    const pts = [];
+    const visit = (o) => {
+      if (!o.visible || (skip && skip.includes(o.name))) return;
+      const pos = o.isMesh && o.geometry ? o.geometry.getAttribute('position') : null;
+      if (pos) {
+        const step = Math.max(1, Math.ceil(pos.count / MAX_PTS));
+        if (o.isInstancedMesh) {
+          for (let k = 0; k < o.count; k++) {
+            o.getMatrixAt(k, _m);
+            _m.premultiply(o.matrixWorld);
+            for (let i = 0; i < pos.count; i += step) {
+              _p.fromBufferAttribute(pos, i).applyMatrix4(_m);
+              pts.push(_p.x, _p.y, _p.z);
+            }
+          }
+        } else if (o.isSkinnedMesh) {
+          for (let i = 0; i < pos.count; i += step) {
+            _p.fromBufferAttribute(pos, i);
+            o.applyBoneTransform(i, _p);
+            _p.applyMatrix4(o.matrixWorld);
+            pts.push(_p.x, _p.y, _p.z);
+          }
+        } else {
+          for (let i = 0; i < pos.count; i += step) {
+            _p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+            pts.push(_p.x, _p.y, _p.z);
+          }
+        }
+      }
+      for (const c of o.children) visit(c);
+    };
+    visit(object);
+    return pts;
+  }
+
+  function place(camera, f) {
+    camera.position.copy(f.target).addScaledVector(f.dir, f.dist);
+    camera.lookAt(f.target);
+    camera.updateMatrixWorld(true);
+  }
+
+  // slide the aim by an offset given in NDC (-1..1 across the frame) and
+  // pull the camera back (or in) so a half-extent `ext` (NDC) lands at FIT
+  function correct(camera, f, cx, cy, ext, extra = 1) {
+    const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * f.dist;
+    _right.setFromMatrixColumn(camera.matrixWorld, 0);
+    _up.setFromMatrixColumn(camera.matrixWorld, 1);
+    f.target.addScaledVector(_right, cx * halfH * camera.aspect).addScaledVector(_up, cy * halfH);
+    f.dist *= Math.max(ext, 1e-3) / FIT * extra;
+  }
+
+  // the first guess: fit the projected vertices, recentring as it goes
+  function frame(camera, object, skip) {
+    const pts = silhouette(object, skip);
+    const box = new THREE.Box3();
+    for (let i = 0; i < pts.length; i += 3) box.expandByPoint(_p.set(pts[i], pts[i + 1], pts[i + 2]));
+    if (box.isEmpty()) box.setFromObject(object);
     const center = box.getCenter(new THREE.Vector3());
-    const r = Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 0.05);
+    const r = Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 0.02);
     // three-quarter view from the front right, a little above: the plate
     // angle of every field guide
-    const dir = new THREE.Vector3(0.62, 0.30, 1).normalize();
-    camera.position.copy(center).addScaledVector(dir, r * 2.55 + 0.08);
+    const f = {
+      target: center.clone(),
+      dir: new THREE.Vector3(0.62, 0.30, 1).normalize(),
+      dist: r * 2.6 + 0.08,
+    };
     camera.near = Math.max(r / 50, 0.004);
-    camera.far = Math.max(200, r * 60);
-    camera.lookAt(center);
+    camera.far = Math.max(200, r * 80);
     camera.updateProjectionMatrix();
-    return r;
+    for (let it = 0; it < 5 && pts.length >= 9; it++) {
+      place(camera, f);
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < pts.length; i += 3) {
+        _p.set(pts[i], pts[i + 1], pts[i + 2]).project(camera);
+        if (_p.x < minX) minX = _p.x;
+        if (_p.x > maxX) maxX = _p.x;
+        if (_p.y < minY) minY = _p.y;
+        if (_p.y > maxY) maxY = _p.y;
+      }
+      correct(camera, f, (minX + maxX) / 2, (minY + maxY) / 2, Math.max(maxX - minX, maxY - minY) / 2);
+    }
+    return f;
+  }
+
+  // where the drawn alpha lands, in pixels of the render (rows bottom-up)
+  function alphaBox(px) {
+    let minX = RENDER, maxX = -1, minY = RENDER, maxY = -1;
+    for (let y = 0; y < RENDER; y++) {
+      const row = y * RENDER * 4;
+      for (let x = 0; x < RENDER; x++) {
+        if (px[row + x * 4 + 3] > 12) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    return maxX < 0 ? null : { minX, maxX, minY, maxY };
+  }
+
+  function shoot(st) {
+    renderer.setRenderTarget(st.rt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(st.scene, st.camera);
+    pixels = pixels || new Uint8Array(RENDER * RENDER * 4);
+    renderer.readRenderTargetPixels(st.rt, 0, 0, RENDER, RENDER, pixels);
+    return pixels;
   }
 
   // the creature's own buffers go; shared species materials stay
@@ -108,7 +227,7 @@ export function buildPortraits(renderer) {
     });
   }
 
-  function renderEntry(entry) {
+  function renderEntry(entry, skip) {
     const st = ensureStudio();
     const rand = mulberry32(hashId(entry.id));
     const view = entry.build(rand);
@@ -117,24 +236,49 @@ export function buildPortraits(renderer) {
     const t0 = uniforms.uTime.value;
     for (let i = 0; i < 24; i++) view.tick(t0 + i * 0.1, 0.1);
     st.stage.updateMatrixWorld(true);
-    frame(st.camera, view.focus ?? view.object);
+    // the animal itself, never the viewer's `focus` (a roost-sized box)
+    const f = frame(st.camera, view.object, skip);
 
     const prevTarget = renderer.getRenderTarget();
     const prevColor = new THREE.Color();
     renderer.getClearColor(prevColor);
     const prevAlpha = renderer.getClearAlpha();
-    renderer.setRenderTarget(st.rt);
-    renderer.setClearColor(0x000000, 0);
-    renderer.clear();
-    renderer.render(st.scene, st.camera);
-    pixels = pixels || new Uint8Array(RENDER * RENDER * 4);
-    renderer.readRenderTargetPixels(st.rt, 0, 0, RENDER, RENDER, pixels);
+
+    // Furniture named in `skip` sits out the measuring passes, so the reed
+    // cannot pull the frame off the frog; it is back for the final render,
+    // running off the plate the way a stem does in a field sketch.
+    const furniture = [];
+    if (skip) view.object.traverse((o) => { if (skip.includes(o.name) && o.visible) furniture.push(o); });
+    for (const o of furniture) o.visible = false;
+
+    let px = null;
+    const half = RENDER / 2;
+    for (let pass = 0; pass < PASSES; pass++) {
+      place(st.camera, f);
+      px = shoot(st);
+      const bb = alphaBox(px);
+      if (!bb) break;
+      const touch = bb.minX <= 0 || bb.minY <= 0 || bb.maxX >= RENDER - 1 || bb.maxY >= RENDER - 1;
+      const cx = ((bb.minX + bb.maxX + 1) / 2 - half) / half;
+      const cy = ((bb.minY + bb.maxY + 1) / 2 - half) / half;
+      const ext = Math.max(bb.maxX + 1 - half, half - bb.minX, bb.maxY + 1 - half, half - bb.minY) / half;
+      const centred = Math.abs(cx) < 0.02 && Math.abs(cy) < 0.02;
+      if (!touch && centred && ext <= FIT * 1.03 && ext >= FIT * 0.9) break;
+      // what is clipped cannot be measured: back off a little further
+      correct(st.camera, f, cx, cy, ext, touch ? 1.12 : 1);
+    }
+    if (furniture.length) {
+      for (const o of furniture) o.visible = true;
+      place(st.camera, f);
+      px = shoot(st);
+    }
+
     renderer.setRenderTarget(prevTarget);
     renderer.setClearColor(prevColor, prevAlpha);
 
     st.stage.remove(view.object);
     dispose(view.object, !!entry.shared);
-    return ink(pixels);
+    return ink(px);
   }
 
   // ---- the ink pass ----
@@ -199,15 +343,17 @@ export function buildPortraits(renderer) {
   }
 
   return {
-    // the plate for a registry entry, as a data URL (null if unknown)
-    draw(id) {
+    // the plate for a registry entry, as a data URL (null if unknown). `skip`
+    // names parts of the build the framing should ignore (entries.js
+    // plateSkip); they are still drawn, running off the plate like a stem.
+    draw(id, { skip = null } = {}) {
       if (cache.has(id)) return Promise.resolve(cache.get(id));
       if (pending.has(id)) return pending.get(id);
       const p = (async () => {
         const list = await registry();
         const entry = list.find((e) => e.id === id);
         if (!entry) return null;
-        const url = renderEntry(entry);
+        const url = renderEntry(entry, skip);
         cache.set(id, url);
         return url;
       })().finally(() => pending.delete(id));

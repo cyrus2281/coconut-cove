@@ -205,6 +205,9 @@ The cave is the only place on the island where the ground is not a function of
   /components rail's habitat order. A new animal needs its registry entry
   (that is where the plate is drawn from), a page with real facts of the
   real animal, and a spotter (`spots.js`) that walks its live positions.
+  A build that carries furniture (the tree frog's reed) names it in the
+  page's `plateSkip`, so the plate frames the animal and the furniture runs
+  off the edge; hidden helper meshes are already left out.
   The spotter reads what the brains already expose (lists, `pos()`, named
   meshes and instance matrices); it never asks a brain to change, and it
   draws no seeded `rand()`, so it is gate-legal and runs at 5Hz on the

@@ -120,7 +120,7 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
     return s;
   }
 
-  const plateHTML = (p, i) => `<figure class="jplate" data-portrait="${esc(p.portrait)}"><div class="jpending">sketching…</div></figure><p class="jplateno">plate ${i + 1}</p>`;
+  const plateHTML = (p, i) => `<figure class="jplate" data-portrait="${esc(p.portrait)}"${p.plateSkip ? ` data-skip="${esc(p.plateSkip.join(' '))}"` : ''}><div class="jpending">sketching…</div></figure><p class="jplateno">plate ${i + 1}</p>`;
 
   function bodyHTML(p) {
     const badge = data.isNew(p.id) ? '<span class="jnew">new</span>' : '';
@@ -168,7 +168,8 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   // was repainted before the sketch came back simply drops it
   function hydrate(sheet) {
     for (const fig of sheet.querySelectorAll('figure[data-portrait]')) {
-      portraits.draw(fig.dataset.portrait).then((url) => {
+      const skip = fig.dataset.skip ? fig.dataset.skip.split(' ') : null;
+      portraits.draw(fig.dataset.portrait, { skip }).then((url) => {
         if (!url || !fig.isConnected) return;
         const img = new Image();
         img.alt = '';
