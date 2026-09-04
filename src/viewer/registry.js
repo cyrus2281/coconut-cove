@@ -39,6 +39,7 @@ import { buildKrait, Trail } from '../creatures/krait.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { hammerheadGeometry, hammerheadMaterial, poseAttribute } from '../creatures/hammerhead.js';
 import { buildDugongMesh } from '../creatures/dugong.js';
+import { buildMantaMesh } from '../creatures/manta.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
 import { buildBatWings, BAT_HANG_PITCH, BAT_FOOT } from '../creatures/bat.js';
@@ -1205,6 +1206,7 @@ export const CREATURES = [
   fishEntry('parrotfish', 'parrotfish', 'reef'),
   fishEntry('clownfish', 'clownfish', 'reef', { size: 1.3 }),
   fishEntry('moorishIdol', 'Moorish idol', 'reef'),
+  fishEntry('cleanerWrasse', 'bluestreak cleaner wrasse', 'reef', { size: 1.5 }),
   {
     id: 'eel', label: 'giant moray', section: 'reef', env: 'water',
     build(rand) {
@@ -1831,6 +1833,61 @@ export const CREATURES = [
           pose.needsUpdate = true;
           composeAt(inst, 0, 1.3 + 0.06 * Math.sin(t * 0.2), 0,
             state.yaw, 0.03 * Math.sin(t * 0.17), state.roll + 0.02 * Math.sin(t * 0.23), 1);
+        },
+      };
+    },
+  },
+  {
+    id: 'manta', label: 'reef manta', section: 'openwater', env: 'water',
+    // the skin is this animal's own (a seeded ID pattern), painted per view,
+    // so nothing here is shared: the viewer disposes the lot on switch
+    build(rand) {
+      const rig = buildMantaMesh({
+        patternSeed: Math.floor(rand() * 4294967296) >>> 0,
+        morph: rand() < 0.12,
+      });
+      const swimmer = new THREE.Group(); // the slow drift the loops give it
+      swimmer.add(rig.group);
+      const state = { anim: 'cruise', beat: 0, amp: 1, curl: 0.9, gape: 0.12, spin: 0, spinT: 0, glide: 0 };
+      return {
+        object: swimmer,
+        anims: [
+          { id: 'cruise', label: 'cruise' },
+          { id: 'clean', label: 'at the station' },
+          { id: 'roll', label: 'barrel roll' },
+        ],
+        state,
+        tick(t, dt) {
+          const a = state.anim;
+          // the gaits world/manta.js derives from its state: slow deep beats
+          // with long glides travelling, a shallow slow stroke with the mouth
+          // open over the cleaners, and the feeding roll with the lobes
+          // unrolled into a funnel and the mouth wide
+          const k = Math.min(dt * 1.2, 1);
+          let ampT = a === 'clean' ? 0.42 : 1.0;
+          if (a === 'cruise') {
+            state.glide -= dt;
+            if (state.glide < -4) state.glide = 9;
+            if (state.glide < 0) ampT = 0.08;
+          }
+          if (a === 'roll') {
+            state.spinT += dt;
+            if (state.spinT > 8) state.spinT = 0;
+            const q = THREE.MathUtils.clamp(state.spinT / 5.5, 0, 1);
+            state.spin = Math.PI * 2 * q * q * (3 - 2 * q);
+            ampT = 0.7;
+          } else state.spin += (0 - state.spin) * k;
+          state.amp += (ampT - state.amp) * k;
+          state.beat += dt * (a === 'clean' ? 0.17 : 0.28);
+          const curlT = a === 'roll' ? 0 : a === 'clean' ? 0.55 : 0.9;
+          const gapeT = a === 'roll' ? 1 : a === 'clean' ? 0.55 + 0.1 * Math.sin(t * 0.4) : 0.12;
+          state.curl += (curlT - state.curl) * Math.min(dt * 0.7, 1);
+          state.gape += (gapeT - state.gape) * k;
+          rig.update({ beat: state.beat, amp: state.amp, curl: state.curl, gape: state.gape });
+          swimmer.position.y = 1.9 + 0.08 * Math.sin(t * 0.21);
+          swimmer.rotation.y = 0.14 * Math.sin(t * 0.07);
+          swimmer.rotation.z = 0.03 * Math.sin(t * 0.17);
+          swimmer.rotation.x = state.spin + 0.05 * Math.sin(t * 0.11);
         },
       };
     },

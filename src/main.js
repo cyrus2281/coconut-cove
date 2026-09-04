@@ -53,6 +53,8 @@ import { buildDolphins } from './world/dolphins.js';
 import { buildWhaleShark } from './world/whaleshark.js';
 import { buildHammerheads } from './world/hammerheads.js';
 import { buildDugong } from './world/dugong.js';
+import { buildStation } from './world/station.js';
+import { buildMantas } from './world/manta.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
 import { buildWeather } from './world/weather.js';
@@ -248,6 +250,11 @@ function worldPhases(w) {
       // the sand drifted against their feet wears the terrain's own material
       w.sculptures = buildSculptures(w.reef, w.terrain.children[0].material);
       scene.add(w.sculptures.group);
+      // the cleaning station: one bommie on the drop-off's upper wall with
+      // its pair of cleaner wrasse, sited off its own stream and clear of
+      // the gardens, the deep garden, the stones and the eel colonies
+      w.station = buildStation(w.reef, w.sculptures.site, w.gardeneels.colonies);
+      scene.add(w.station.group);
       // the octopuses den off the reef's cluster data, each on its own seed
       // stream: two to four of them, marching down the garden size order
       // behind the moray's (the biggest garden stays the eel's). The first
@@ -322,14 +329,18 @@ function worldPhases(w) {
       // and the scalloped hammerheads circle the foot of the drop-off just
       // inside the swim fence, most days from first light to dusk, on their
       // own seeded calendar and stream (the loop keeps clear of the deep
-      // garden and the drowned stones)
-      w.hammerheads = buildHammerheads(player, sky, [w.reef.deep, w.sculptures.site]);
+      // garden, the drowned stones and the cleaning station)
+      w.hammerheads = buildHammerheads(player, sky, [w.reef.deep, w.sculptures.site, w.station.site]);
       scene.add(w.hammerheads.group);
       // and the dugong grazes the biggest seagrass meadow most days, on its
       // own seeded calendar and stream, snorting at the surface between
       // mouthfuls (it reads the meadows the reef already drew)
       w.dugong = buildDugong(player, sky, audio, w.reef);
       scene.add(w.dugong.group);
+      // and the reef mantas come in to the cleaning station most days, on
+      // their own seeded calendar and stream, each wearing its own belly
+      w.manta = buildMantas(player, sky, w.station);
+      scene.add(w.manta.group);
     } },
     { label: 'waking the birds', weight: 0.03, run() {
       w.birds = buildBirds(player, audio);
@@ -521,7 +532,7 @@ function disposeWorld() {
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
     world.gardeneels.group, world.kraits.group,
     world.dolphins.group, world.whaleshark.group, world.hammerheads.group, world.dugong.group,
-    world.squid.group,
+    world.squid.group, world.station.group, world.manta.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -740,6 +751,7 @@ function surveyThisIsland() {
       fires: world.campfire.fires.map((f) => ({ where: f.where, x: f.pos.x, z: f.pos.z })),
       reefs: world.reef.clusters,
       deepReef: world.reef.deep,
+      station: world.station ? world.station.site : null,
       stones: world.sculptures.site,
       cave: world.cave.info,
       crabDen: world.coconutCrab.den,
@@ -1088,6 +1100,8 @@ function stepFrame(dt, render = true, real = dt) {
   world.whaleshark.update(t, dt); // after the sky too: its calendar reads the day clock
   world.hammerheads.update(t, dt); // likewise: in at first light, gone at dusk
   world.dugong.update(t, dt); // likewise: most days, at its seeded hour
+  world.manta.update(t, dt); // likewise; it hands the station its skin to clean
+  world.station.update(t, dt, player); // after the mantas: the cleaners read their clients
   world.fish.update(t, dt);
   world.heron.update(t, dt); // after the fish: it reads where the schools are
   world.flyingfish.update(t, dt);
@@ -1244,6 +1258,15 @@ window.__beach = {
     dismiss: () => world.dugong.dismiss(),
     breathe: () => world.dugong.breathe(), // send it up for air now
   }),
+  // summon a reef manta to the cleaning station right now (manta(2) sends a
+  // pair, the second queuing); .state() reads the calendar without
+  // summoning, .dismiss() sends them back past the drop-off
+  manta: Object.assign((n = 1) => world.manta.visit(n), {
+    state: () => world.manta.state(),
+    dismiss: () => world.manta.dismiss(),
+  }),
+  // the cleaning station: .site, .state() (the pair and its clients), .clients
+  get station() { return world.station; },
   get campfire() { return world.campfire; },
   get forest() { return world.forest; },
   get pandanus() { return world.pandanus; },
@@ -1613,6 +1636,25 @@ window.__beach = {
     player.yaw = Math.atan2(x - c.x, z - c.z);
     player.pitch = -0.45;
     return dg.state();
+  },
+  // Hang at the surface beside the cleaning station, looking down at the
+  // bommie (summons a manta first if none is about: it comes in from the
+  // drop-off within a minute and settles over the plateau under you).
+  mantaview(dist = 5, n = 1) {
+    const mt = world.manta;
+    if (mt.center().mode === 'away') mt.visit(n);
+    const st = world.station.site;
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    // shoreward of the pinnacle, so the fence current never drags the view
+    const az = Math.atan2(st.z, st.x);
+    const x = st.x - Math.cos(az) * dist, z = st.z - Math.sin(az) * dist;
+    player.pos.set(x, uniforms.uTide.value + 0.42, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - st.x, z - st.z);
+    player.pitch = -0.55;
+    return mt.state();
   },
   // Go and watch the turtle's night, whichever part of it is running: she
   // gets the camera while she is ashore (stood off far enough not to freeze
