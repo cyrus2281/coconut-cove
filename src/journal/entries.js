@@ -9,7 +9,12 @@
 // `spots` are the registry ids the spotter (spots.js) knows how to find on
 // the live island, each with the distance inside which it counts as seen:
 // big things and sky things read from far off, a gecko has to be walked up
-// to. `portrait` is the registry entry the sketch is drawn from.
+// to. The radii are generous on purpose (a crab from a dozen metres, a reef
+// fish from fourteen): the dwell and the view cone already ask you to have
+// looked, and a journal that makes you stand on the animal is a chore. The
+// fish radii sit above the spotter's GLARE limit, so from the surface the
+// shallows still ask for a closer look than a dive does. `portrait` is the
+// registry entry the sketch is drawn from.
 //
 // Every fact here was checked against the real animal, and every animal is a
 // native of the seas off New Guinea except the four the island keeps on
@@ -40,7 +45,7 @@ export const PAGES = [
   },
   {
     id: 'heron', name: 'Pacific reef heron', latin: 'Egretta sacra', habitat: 'shore',
-    portrait: 'heron', spots: one('heron', 22),
+    portrait: 'heron', spots: one('heron', 26),
     facts: [
       'it comes in two colours, slate grey or pure white, and both morphs nest together',
       'it hunts the reef flat on a falling tide, crouched low on notably short legs',
@@ -49,7 +54,7 @@ export const PAGES = [
   },
   {
     id: 'crab', name: 'ghost crab', latin: 'Ocypode ceratophthalma', habitat: 'shore',
-    portrait: 'crab', spots: one('crab', 7),
+    portrait: 'crab', spots: one('crab', 12),
     facts: [
       'the horn-eyed ghost crab: each eyestalk carries a spike above the eye',
       'it runs sideways at two metres a second, among the fastest crabs on land',
@@ -58,7 +63,7 @@ export const PAGES = [
   },
   {
     id: 'hermit', name: 'land hermit crab', latin: 'Coenobita', habitat: 'shore',
-    portrait: 'hermit', spots: one('hermit', 5),
+    portrait: 'hermit', spots: one('hermit', 9),
     facts: [
       'its soft coiled abdomen has no armour of its own, so it borrows an empty shell',
       'hermits queue up by size for a vacant shell and swap down the line all at once',
@@ -67,7 +72,7 @@ export const PAGES = [
   },
   {
     id: 'gecko', name: 'gecko', latin: 'Gekkonidae', habitat: 'shore',
-    portrait: 'gecko', spots: one('gecko', 5),
+    portrait: 'gecko', spots: one('gecko', 9),
     facts: [
       'toe pads of microscopic hairs let it cling to bare rock and hang from glass',
       'it has no eyelids: it licks its eyes clean with its tongue',
@@ -76,7 +81,7 @@ export const PAGES = [
   },
   {
     id: 'monitor', name: 'mangrove monitor', latin: 'Varanus indicus', habitat: 'shore',
-    portrait: 'monitor', spots: one('monitor', 18),
+    portrait: 'monitor', spots: one('monitor', 22),
     facts: [
       'a beachcombing lizard over a metre long, at home in mangroves and along the shore',
       'it swims well and forages in the sea for crabs, fish, eggs and carrion',
@@ -87,9 +92,9 @@ export const PAGES = [
     id: 'turtle', name: 'green turtle', latin: 'Chelonia mydas', habitat: 'shore',
     portrait: 'seaTurtle',
     spots: [
-      { id: 'turtleNester', r: 14, label: 'nesting on the beach' },
-      { id: 'hatchling', r: 7, label: 'a hatchling boil' },
-      { id: 'seaTurtle', r: 16, label: 'cruising the lagoon' },
+      { id: 'turtleNester', r: 18, label: 'nesting on the beach' },
+      { id: 'hatchling', r: 11, label: 'a hatchling boil' },
+      { id: 'seaTurtle', r: 20, label: 'cruising the lagoon' },
     ],
     facts: [
       'named for the green fat under its shell, coloured by a lifetime of seagrass',
@@ -119,7 +124,7 @@ export const PAGES = [
   },
   {
     id: 'coconutcrab', name: 'coconut crab', latin: 'Birgus latro', habitat: 'interior',
-    portrait: 'coconutcrab', spots: one('coconutcrab', 9),
+    portrait: 'coconutcrab', spots: one('coconutcrab', 14),
     facts: [
       'the largest land arthropod: a metre across the legs and up to four kilograms',
       'its claws can crack a coconut, and it climbs the palm to cut them down',
@@ -128,7 +133,7 @@ export const PAGES = [
   },
   {
     id: 'butterfly', name: 'butterfly', latin: 'Lepidoptera', habitat: 'interior',
-    portrait: 'butterfly', spots: one('butterfly', 7),
+    portrait: 'butterfly', spots: one('butterfly', 12),
     facts: [
       'the colours are thousands of tiny scales that rub off like dust',
       'it tastes with its feet and drinks nectar through a coiled straw of a tongue',
@@ -137,7 +142,7 @@ export const PAGES = [
   },
   {
     id: 'treefrog', name: 'white-lipped tree frog', latin: 'Litoria infrafrenata', habitat: 'interior',
-    portrait: 'treefrog', spots: one('treefrog', 6),
+    portrait: 'treefrog', spots: one('treefrog', 10),
     facts: [
       'the largest tree frog in the world, up to fourteen centimetres long',
       'the white stripe along the lower lip is what names it',
@@ -146,7 +151,7 @@ export const PAGES = [
   },
   {
     id: 'marshfrog', name: 'crab-eating frog', latin: 'Fejervarya cancrivora', habitat: 'interior',
-    portrait: 'marshfrog', spots: one('marshfrog', 6),
+    portrait: 'marshfrog', spots: one('marshfrog', 10),
     facts: [
       'one of the very few frogs that can live in brackish water, right down to the tide line',
       'it eats crabs and other shore prey, and its tadpoles tolerate the salt too',
@@ -155,7 +160,7 @@ export const PAGES = [
   },
   {
     id: 'chubbyfrog', name: 'banded bullfrog', latin: 'Kaloula pulchra', habitat: 'interior',
-    portrait: 'chubbyfrog', spots: one('chubbyfrog', 6),
+    portrait: 'chubbyfrog', spots: one('chubbyfrog', 10),
     facts: [
       'a round balloon of a frog that puffs itself up when threatened',
       'it bellows after rain like a distant cow, and breeds in puddles that appear overnight',
@@ -166,7 +171,7 @@ export const PAGES = [
   // ----------------------------------------------------------------- cave
   {
     id: 'bat', name: 'dusk bat', latin: 'an insect-eating microbat', habitat: 'cave',
-    portrait: 'bat', spots: one('bat', 14),
+    portrait: 'bat', spots: one('bat', 18),
     facts: [
       'it hunts by echolocation, calling faster and faster as it closes on a moth',
       'the colony hangs from the low ceiling by day and streams out of the cave at dusk',
@@ -175,7 +180,7 @@ export const PAGES = [
   },
   {
     id: 'olm', name: 'olm', latin: 'Proteus anguinus', habitat: 'cave',
-    portrait: 'olm', spots: one('olm', 5),
+    portrait: 'olm', spots: one('olm', 8),
     facts: [
       'a blind cave salamander that never grows up: it keeps its gills all its life',
       'it can live beyond a century and go years between meals',
@@ -184,7 +189,7 @@ export const PAGES = [
   },
   {
     id: 'cricket', name: 'cave cricket', latin: 'Rhaphidophoridae', habitat: 'cave',
-    portrait: 'cricket', spots: one('cricket', 4),
+    portrait: 'cricket', spots: one('cricket', 7),
     facts: [
       'not a true cricket: a wingless cousin with a humped back and enormous antennae',
       'it cannot chirp; it feels its way through the dark with legs and feelers',
@@ -195,7 +200,7 @@ export const PAGES = [
   // ------------------------------------------------------------- shallows
   {
     id: 'shorefish', name: 'silverside', latin: 'Atherinidae', habitat: 'shallows',
-    portrait: 'shorefish', spots: one('shorefish', 9),
+    portrait: 'shorefish', spots: one('shorefish', 14),
     facts: [
       'a small chrome-flanked schooler that turns as one flashing shape',
       'the silver stripe is a mirror that hides the fish against the light',
@@ -204,7 +209,7 @@ export const PAGES = [
   },
   {
     id: 'ray', name: 'bluespotted ribbontail ray', latin: 'Taeniura lymma', habitat: 'shallows',
-    portrait: 'ray', spots: one('ray', 12),
+    portrait: 'ray', spots: one('ray', 16),
     facts: [
       'the electric-blue spots warn of venomous spines on the tail',
       'it hides under coral ledges at low tide and rides the flood onto the sand flats to hunt',
@@ -213,7 +218,7 @@ export const PAGES = [
   },
   {
     id: 'jelly', name: 'moon jelly', latin: 'Aurelia aurita', habitat: 'shallows',
-    portrait: 'jelly', spots: one('jelly', 9),
+    portrait: 'jelly', spots: one('jelly', 14),
     facts: [
       'the four horseshoes seen through the bell are its stomach and gonads',
       'it pulses, but mostly drifts: the sting is too weak to trouble a person',
@@ -233,7 +238,7 @@ export const PAGES = [
   // ----------------------------------------------------------------- reef
   {
     id: 'sergeant', name: 'sergeant major', latin: 'Abudefduf vaigiensis', habitat: 'reef',
-    portrait: 'sergeant', spots: one('sergeant', 10),
+    portrait: 'sergeant', spots: one('sergeant', 14),
     facts: [
       'five black bars like a sergeant’s stripes give it its name',
       'a male turns dark blue to guard a purple patch of eggs on the rock',
@@ -242,7 +247,7 @@ export const PAGES = [
   },
   {
     id: 'fusilier', name: 'fusilier', latin: 'Caesionidae', habitat: 'reef',
-    portrait: 'fusilier', spots: one('fusilier', 12),
+    portrait: 'fusilier', spots: one('fusilier', 16),
     facts: [
       'a fast open-water schooler that sweeps the reef edge for plankton',
       'a school flashes silver as it turns, a ball that parts around anything swimming in',
@@ -251,7 +256,7 @@ export const PAGES = [
   },
   {
     id: 'blueTang', name: 'blue tang', latin: 'Paracanthurus hepatus', habitat: 'reef',
-    portrait: 'blueTang', spots: one('blueTang', 10),
+    portrait: 'blueTang', spots: one('blueTang', 14),
     facts: [
       'the black painter’s-palette mark on royal blue is unlike any other reef fish',
       'the tail carries a sharp spine that folds out like a surgeon’s blade',
@@ -260,7 +265,7 @@ export const PAGES = [
   },
   {
     id: 'yellowTang', name: 'yellow tang', latin: 'Zebrasoma flavescens', habitat: 'reef',
-    portrait: 'yellowTang', spots: one('yellowTang', 10),
+    portrait: 'yellowTang', spots: one('yellowTang', 14),
     facts: [
       'a lemon-yellow surgeonfish that grazes algae off the coral all day long',
       'it dulls at night, and a white stripe appears along the flank',
@@ -269,7 +274,7 @@ export const PAGES = [
   },
   {
     id: 'butterflyfish', name: 'butterflyfish', latin: 'Chaetodon', habitat: 'reef',
-    portrait: 'butterflyfish', spots: one('butterflyfish', 10),
+    portrait: 'butterflyfish', spots: one('butterflyfish', 14),
     facts: [
       'a false eyespot near the tail and a bar across the real eye spoil a predator’s aim',
       'butterflyfish pair for life, and a pair patrols one patch of reef',
@@ -278,7 +283,7 @@ export const PAGES = [
   },
   {
     id: 'angelfish', name: 'emperor angelfish', latin: 'Pomacanthus imperator', habitat: 'reef',
-    portrait: 'angelfish', spots: one('angelfish', 10),
+    portrait: 'angelfish', spots: one('angelfish', 14),
     facts: [
       'the young are dark blue with white rings, and look nothing like the adult',
       'the adult wears yellow and blue stripes and a black mask over the eyes',
@@ -287,7 +292,7 @@ export const PAGES = [
   },
   {
     id: 'parrotfish', name: 'parrotfish', latin: 'Scarus', habitat: 'reef',
-    portrait: 'parrotfish', spots: one('parrotfish', 10),
+    portrait: 'parrotfish', spots: one('parrotfish', 14),
     facts: [
       'its teeth are fused into a beak that scrapes algae off the rock',
       'it grinds coral rock into sand: a big one makes a hundred kilograms a year',
@@ -296,7 +301,7 @@ export const PAGES = [
   },
   {
     id: 'clownfish', name: 'clownfish', latin: 'Amphiprion', habitat: 'reef',
-    portrait: 'clownfish', spots: one('clownfish', 9),
+    portrait: 'clownfish', spots: one('clownfish', 13),
     facts: [
       'it lives inside an anemone whose stings never touch it, coated in matching mucus',
       'the biggest fish in the anemone is the female; if she dies, the top male becomes one',
@@ -305,7 +310,7 @@ export const PAGES = [
   },
   {
     id: 'moorishIdol', name: 'Moorish idol', latin: 'Zanclus cornutus', habitat: 'reef',
-    portrait: 'moorishIdol', spots: one('moorishIdol', 10),
+    portrait: 'moorishIdol', spots: one('moorishIdol', 14),
     facts: [
       'the long white pennant of the dorsal fin trails out past the tail',
       'it travels in pairs and threes, never a proper school',
@@ -314,7 +319,7 @@ export const PAGES = [
   },
   {
     id: 'eel', name: 'giant moray', latin: 'Gymnothorax javanicus', habitat: 'reef',
-    portrait: 'eel', spots: one('eel', 9),
+    portrait: 'eel', spots: one('eel', 13),
     facts: [
       'the heaviest moray there is: three metres long and as thick as a leg',
       'a second set of jaws in the throat reaches forward to pull prey down',
@@ -323,7 +328,7 @@ export const PAGES = [
   },
   {
     id: 'krait', name: 'banded sea krait', latin: 'Laticauda colubrina', habitat: 'reef',
-    portrait: 'krait', spots: one('krait', 9),
+    portrait: 'krait', spots: one('krait', 14),
     facts: [
       'a sea snake that still comes ashore: it rests, digests and lays its eggs on land',
       'the paddle tail swims it down to hunt eels in the coral, one breath lasting an hour',
@@ -332,7 +337,7 @@ export const PAGES = [
   },
   {
     id: 'octopus', name: 'reef octopus', latin: 'Octopus cyanea', habitat: 'reef',
-    portrait: 'octopus', spots: one('octopus', 8),
+    portrait: 'octopus', spots: one('octopus', 12),
     facts: [
       'it changes colour and skin texture in a blink to match whatever it sits on',
       'it hunts by daylight, rare for an octopus, flushing prey from the coral with its arms',
@@ -341,7 +346,7 @@ export const PAGES = [
   },
   {
     id: 'squid', name: 'bigfin reef squid', latin: 'Sepioteuthis lessoniana', habitat: 'reef',
-    portrait: 'squid', spots: one('squid', 10),
+    portrait: 'squid', spots: one('squid', 15),
     facts: [
       'fins run the whole length of the body, so it is often taken for a cuttlefish',
       'it flickers colour across its skin to signal, to hunt and to hide',
@@ -350,7 +355,7 @@ export const PAGES = [
   },
   {
     id: 'lionfish', name: 'red lionfish', latin: 'Pterois volitans', habitat: 'reef',
-    portrait: 'lionfish', spots: one('lionfish', 9),
+    portrait: 'lionfish', spots: one('lionfish', 13),
     facts: [
       'the fan of spines is venomous: a sting hurts for days but is rarely fatal',
       'it herds small fish into a corner with its fins, then swallows them whole',
@@ -359,7 +364,7 @@ export const PAGES = [
   },
   {
     id: 'lobster', name: 'painted spiny lobster', latin: 'Panulirus versicolor', habitat: 'reef',
-    portrait: 'lobster', spots: one('lobster', 8),
+    portrait: 'lobster', spots: one('lobster', 12),
     facts: [
       'no big claws: its defence is the spiny shell and a fast backward flick',
       'it backs into a den by day and comes out over the sand to hunt at night',
@@ -368,7 +373,7 @@ export const PAGES = [
   },
   {
     id: 'seacucumber', name: 'sea cucumber', latin: 'Holothuria', habitat: 'reef',
-    portrait: 'seacucumber', spots: one('seacucumber', 6),
+    portrait: 'seacucumber', spots: one('seacucumber', 10),
     facts: [
       'it swallows sand, digests the film of life on it, and passes the grains out clean',
       'threatened, it ejects sticky threads or its whole gut, and grows them back',
@@ -377,7 +382,7 @@ export const PAGES = [
   },
   {
     id: 'gardenEel', name: 'spotted garden eel', latin: 'Heteroconger hassi', habitat: 'reef',
-    portrait: 'gardenEel', spots: one('gardenEel', 9),
+    portrait: 'gardenEel', spots: one('gardenEel', 14),
     facts: [
       'a colony lives tail-down in the sand, swaying in the current like a meadow',
       'it sinks tail-first into its burrow when a diver comes too close',
@@ -388,7 +393,7 @@ export const PAGES = [
   // ------------------------------------------------------------ open water
   {
     id: 'shark', name: 'blacktip reef shark', latin: 'Carcharhinus melanopterus', habitat: 'openwater',
-    portrait: 'shark', spots: one('shark', 20),
+    portrait: 'shark', spots: one('shark', 24),
     facts: [
       'the black fin tips show above the water when it hunts the flats',
       'it patrols the reef edge and the lagoon and rarely strays into open water',

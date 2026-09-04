@@ -102,8 +102,10 @@ export function buildJournal({
     // a new page, or a new tick on a page already open (the turtle's three
     // ages): both are news, both mark the page
     data.pages[page.id] = 'new';
-    if (!had && !pending.includes(page)) pending.push(page);
-    else if (had) toast('a new note in the journal', page.name);
+    if (!had) pending.push(page);
+    // a page that opened moments ago is still in the bundle: its extra tick
+    // rides along instead of announcing itself (unlock('all') stays one toast)
+    else if (!pending.includes(page)) toast('a new note in the journal', page.name);
     save();
     updateDot();
     if (!had) {

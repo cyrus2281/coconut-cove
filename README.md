@@ -529,7 +529,7 @@ Everything is generated at startup from seeded noise — geometry, textures
   every animal you have met: one page per species, forty-two in all, in the
   order a naturalist would walk them (shore, forest, cave, lagoon, reef,
   open water). Seeing an animal writes its page: inside its own distance (a
-  dolphin reads from sixty metres, a gecko from five), inside your view, and
+  dolphin reads from sixty metres, a gecko from nine), inside your view, and
   held for half a second, so a bat flashing behind your head does not count
   and a shape you actually noticed does. A toast says so, and sightings a
   few seconds apart share one line (*4 new pages in the journal*). Each page
