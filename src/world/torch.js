@@ -53,14 +53,14 @@ export function buildTorch(player, audio, getWorld) {
   const headMat = new THREE.MeshStandardMaterial({
     color: 0x1a1412, roughness: 1.0, emissive: 0xff5a10, emissiveIntensity: 0,
   });
-  const headGeo = new THREE.SphereGeometry(0.024, 8, 6);
-  headGeo.scale(1, 1.5, 1);
+  const headGeo = new THREE.SphereGeometry(0.027, 10, 8);
+  headGeo.scale(1, 1.25, 1);
   headGeo.translate(0, STICK, 0);
   const head = new THREE.Mesh(headGeo, headMat);
   hand.add(stick, head);
 
   // ---- the flame: the shared rig at a hand's scale, no smoke in your face ----
-  const rig = flameRig({ scale: 0.27, embers: 16, smoke: 0, slim: 0.55 });
+  const rig = flameRig({ scale: 0.27, embers: 16, smoke: 0, slim: 0.55, base: 1 });
   rig.flames.rotation.order = 'YXZ';
   root.add(hand, rig.flames, rig.embers);
   root.visible = false;

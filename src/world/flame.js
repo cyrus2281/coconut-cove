@@ -36,6 +36,7 @@ void main() {
 const FLAME_FRAG = /* glsl */`
 uniform float uTime;
 uniform float uFireK;
+uniform float uBase;
 uniform sampler2D uNoise;
 varying vec2 vUv;
 void main() {
@@ -49,7 +50,13 @@ void main() {
   // top fade keeps strong noise from spawning orphan wisps at the quad rim
   float flame = m * 1.45 - xd * (0.5 + uv.y * 1.7) - uv.y * 0.32 - 0.18;
   float topFade = 1.0 - smoothstep(0.55, 0.92, uv.y);
-  flame = clamp(flame * 1.7, 0.0, 1.0) * topFade * uFireK;
+  // the base: a campfire's tongues come off a bed of logs, so its base is
+  // the flat bottom of the quad (uBase 0). A brand's wrap a round head, so
+  // its base is the head's own arc — lowest at the centre, climbing at the
+  // sides — and the head sits inside the fire instead of under a flat line.
+  float arc = uBase * 0.24 * (1.0 - sqrt(max(1.0 - xd * xd, 0.0)));
+  float baseFade = smoothstep(arc - 0.02, arc + 0.07, uv.y);
+  flame = clamp(flame * 1.7, 0.0, 1.0) * topFade * baseFade * uFireK;
   if (flame < 0.02) discard;
   vec3 col = mix(vec3(1.0, 0.23, 0.02), vec3(1.0, 0.88, 0.42), pow(flame, 1.7));
   gl_FragColor = vec4(col * flame * 2.4, flame);
@@ -58,8 +65,11 @@ void main() {
 
 // scale: 1 is a campfire. embers/smoke: pool sizes (0 for none). slim: the
 // tongues' width against their height — a campfire's come off a bed of logs
-// (1), a brand's off a single charred head (about half).
-export function flameRig({ scale = 1, embers: N_EMB = 42, smoke: N_SMOKE = 4, slim = 1 } = {}) {
+// (1), a brand's off a single charred head (about half). base: 0 for a flat
+// base hidden in the logs, 1 for one that wraps a round head.
+export function flameRig({
+  scale = 1, embers: N_EMB = 42, smoke: N_SMOKE = 4, slim = 1, base = 0,
+} = {}) {
   // ---- flames: two crossed quads + a smaller hot core ----
   const noiseTex = foamTexture();
   noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping;
@@ -70,6 +80,7 @@ export function flameRig({ scale = 1, embers: N_EMB = 42, smoke: N_SMOKE = 4, sl
       uTime: uniforms.uTime,
       uFireK: { value: 1 },
       uScale: { value: scale },
+      uBase: { value: base },
       uNoise: { value: noiseTex },
     },
     transparent: true,
