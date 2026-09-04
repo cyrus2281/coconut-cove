@@ -19,7 +19,7 @@
 
 import * as THREE from 'three';
 import { uniforms } from '../core/env.js';
-import { barkTexture } from '../core/textures.js';
+import { barkTexture, huskTexture } from '../core/textures.js';
 import { standHeight, waterLevelAt, caveCeil } from './island.js';
 import { runupNow } from './swash.js';
 import { flameRig } from './flame.js';
@@ -29,38 +29,88 @@ import { EYE } from '../player.js';
 const REACH = 2.3;      // how close to a fire E reaches
 const BURN = 180;       // seconds of world time a fresh brand lasts
 const KNEE = 0.55;      // water this deep over the ground puts it out
-const STICK = 0.42;     // length of the brand
+const SHAFT = 0.44;     // the driftwood shaft, hand to the head's foot
+const HEAD_H = 0.13;    // the wrapped head, and how far it stands above the shaft
+const STICK = SHAFT + HEAD_H - 0.02; // hand to the top of the head
 const LEAN = 0.62;      // how far the stick leans ahead of the hand (rad)
 // where the hand holds it, from the eye: ahead, right, and below. Low enough
 // that the flame sits in the lower third of the view rather than on the
 // horizon, where it would fight everything you look at.
 const HOLD = { fwd: 0.66, right: 0.40, down: 0.64 };
-const LAMP_REACH = 12;  // how far the borrowed point light reaches from the hand
+const LAMP_REACH = 22;  // how far the borrowed point light reaches from the hand
 
 export function buildTorch(player, audio, getWorld) {
   const root = new THREE.Group();
   root.name = 'torch';
 
-  // ---- the stick: bark, and a charred head the flame sits on ----
+  // ---- the torch: a driftwood shaft, a head of coconut fibre bound on with
+  // cord, and a charred cap the flame comes off ----
   const hand = new THREE.Group(); // the hand: sprung toward where it should be
   hand.rotation.order = 'YXZ';
-  const stickGeo = new THREE.CylinderGeometry(0.011, 0.017, STICK, 7);
-  stickGeo.translate(0, STICK / 2, 0);
-  const stick = new THREE.Mesh(stickGeo, new THREE.MeshStandardMaterial({
+  // the shaft tapers toward the hand and is not quite round: a branch, not a
+  // dowel (Math.random — this is a session prop, no seed stream is touched)
+  const shaftGeo = new THREE.CylinderGeometry(0.019, 0.015, SHAFT, 9, 5);
+  {
+    const pa = shaftGeo.attributes.position;
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      const a = Math.atan2(z, x);
+      const r = 1 + 0.09 * Math.sin(a * 3 + y * 7) + 0.05 * Math.sin(a * 5 - y * 11);
+      pa.setXYZ(i, x * r + Math.sin(y * 6) * 0.004, y, z * r + Math.cos(y * 5) * 0.004);
+    }
+    shaftGeo.computeVertexNormals();
+  }
+  shaftGeo.translate(0, SHAFT / 2, 0);
+  const shaft = new THREE.Mesh(shaftGeo, new THREE.MeshStandardMaterial({
     map: barkTexture(true), roughness: 0.95, color: 0x6b5a49,
   }));
-  stick.receiveShadow = true; // same program as the fires' logs
+  shaft.receiveShadow = true; // same program as the fires' logs
+  // the head: a bundle of husk fibre, fatter than the shaft, charred toward
+  // the top where the fire has been at it
+  const headGeo = new THREE.CylinderGeometry(0.030, 0.036, HEAD_H, 10, 3, true);
+  {
+    const pa = headGeo.attributes.position;
+    const col = new Float32Array(pa.count * 3);
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      const a = Math.atan2(z, x);
+      const r = 1 + 0.08 * Math.sin(a * 4 + y * 30) + 0.04 * Math.sin(a * 7);
+      pa.setXYZ(i, x * r, y, z * r);
+      // vertex colour: husk brown at the foot, burnt black at the crown
+      const u = (y / HEAD_H + 0.5);
+      const burn = THREE.MathUtils.smoothstep(u, 0.35, 1.0);
+      col[i * 3] = 1 - burn * 0.82; col[i * 3 + 1] = 1 - burn * 0.86; col[i * 3 + 2] = 1 - burn * 0.88;
+    }
+    headGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    headGeo.computeVertexNormals();
+  }
+  headGeo.translate(0, SHAFT - 0.02 + HEAD_H / 2, 0);
+  const head = new THREE.Mesh(headGeo, new THREE.MeshStandardMaterial({
+    map: huskTexture(), color: 0x8a6a48, roughness: 1.0, vertexColors: true,
+  }));
+  head.receiveShadow = true;
+  // the cap: the burning crown, a shallow dome of char that glows with the fire
   const headMat = new THREE.MeshStandardMaterial({
     color: 0x1a1412, roughness: 1.0, emissive: 0xff5a10, emissiveIntensity: 0,
   });
-  const headGeo = new THREE.SphereGeometry(0.027, 10, 8);
-  headGeo.scale(1, 1.25, 1);
-  headGeo.translate(0, STICK, 0);
-  const head = new THREE.Mesh(headGeo, headMat);
-  hand.add(stick, head);
+  const capGeo = new THREE.SphereGeometry(0.031, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  capGeo.scale(1, 0.55, 1);
+  capGeo.translate(0, STICK - 0.004, 0);
+  const cap = new THREE.Mesh(capGeo, headMat);
+  // three turns of cord binding the bundle to the shaft
+  const cordMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.9 });
+  const cords = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.TorusGeometry(0.036 - i * 0.0015, 0.0035, 6, 18);
+    g.rotateX(Math.PI / 2);
+    g.rotateZ((i - 1) * 0.12);
+    g.translate(0, SHAFT + 0.005 + i * 0.026, 0);
+    cords.add(new THREE.Mesh(g, cordMat));
+  }
+  hand.add(shaft, head, cap, cords);
 
   // ---- the flame: the shared rig at a hand's scale, no smoke in your face ----
-  const rig = flameRig({ scale: 0.27, embers: 16, smoke: 0, slim: 0.55, base: 1 });
+  const rig = flameRig({ scale: 0.30, embers: 16, smoke: 0, slim: 0.68, base: 0.7 });
   rig.flames.rotation.order = 'YXZ';
   root.add(hand, rig.flames, rig.embers);
   root.visible = false;
@@ -239,7 +289,7 @@ export function buildTorch(player, audio, getWorld) {
     // the flame grows out of the head, not off its top: its heart is sunk a
     // little way down the stick, and it leans part of the way with it (fire
     // rises, but the tongues come off the wood at the wood's angle)
-    heart.set(0, STICK - 0.07, 0).applyMatrix4(hand.matrixWorld);
+    heart.set(0, STICK - 0.05, 0).applyMatrix4(hand.matrixWorld);
     rig.flames.position.copy(heart);
     rig.flames.rotation.set(-LEAN * 0.4, yawS, 0.12 * 0.4);
     if (wasOut) lastTip.copy(tip);
@@ -250,7 +300,7 @@ export function buildTorch(player, audio, getWorld) {
     rig.update(t, dt, k, tip, { vel });
 
     // ---- the light on the rock: warm slot 1, zero included ----
-    if (w && w.cave) w.cave.setWarm(tip.x, tip.y + 0.12, tip.z, k * 0.85);
+    if (w && w.cave) w.cave.setWarm(tip.x, tip.y + 0.12, tip.z, k * 1.0);
 
     // ---- and on everything else: the borrowed lamp, brighter as night falls
     // (the campfires' own curve) — a hand's fire, so less than a bed of logs
@@ -258,7 +308,7 @@ export function buildTorch(player, audio, getWorld) {
     if (light) {
       light.position.set(tip.x, tip.y + 0.08, tip.z);
       light.distance = LAMP_REACH;
-      light.intensity = k * (1.2 + uniforms.uNightF.value * 5.5);
+      light.intensity = k * (2.0 + uniforms.uNightF.value * 9.0);
     }
   }
 

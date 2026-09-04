@@ -314,7 +314,7 @@ function caveRockMaterial() {
            for (int i = 0; i < 2; i++) {
              vec3 wv = uWarm[i].xyz - vCaveW;
              float wd = length(wv);
-             float wk = 1.0 - smoothstep(0.0, i == 0 ? 7.5 : 5.0, wd);
+             float wk = 1.0 - smoothstep(0.0, i == 0 ? 7.5 : 7.0, wd);
              float wLam = 0.25 + 0.75 * clamp(dot(wN, wv / max(wd, 1e-3)), 0.0, 1.0);
              totalEmissiveRadiance += vec3(1.0, 0.50, 0.17) * uWarm[i].w
                * wk * wk * wLam * warmDark * (0.35 + 0.65 * caveAlbedo);
