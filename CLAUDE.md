@@ -149,7 +149,9 @@ The cave is the only place on the island where the ground is not a function of
   a stalactite placed there hangs in mid-air off the cliff.
 - **The cave's dark is baked, not lit.** Every cave surface carries an `aDark`
   vertex attribute the material reads. Adding a light would recompile every
-  material on the island — use `uCaveGlow` (the glowworms) for local light.
+  material on the island — local light goes through the material's slots:
+  `uCaveGlow` (the glowworms) and `uWarm[2]` (the hearth, and the brand you
+  carry; torch.js writes slot 1 every frame, zero included).
   `darkness()` also bakes the drip-line shadow (anything under real rock
   starts a third of the way dark, since the sky ambient cannot be occluded)
   and `dayTint` pulls sunlit cave rock toward the hillside's tone — without
@@ -169,6 +171,29 @@ The cave is the only place on the island where the ground is not a function of
   Note that `__beach.reseed` refuses while `building` — wait for the loading
   screen's `done` class before sweeping seeds, or you will measure the boot
   island and believe it.
+
+## Fire (flame.js, campfire.js, torch.js, the cave's hearth)
+
+- Every flame on the island is `flameRig()` from flame.js: the campfires,
+  the hearth and the carried brand share one flame program and one ember
+  program (size rides `uScale`), so a new fire never compiles a shader. The
+  rig draws; the caller owns what makes it a fire (`k`, where it stands, the
+  rain). Embers and smoke are WORLD-space objects — never parent them to
+  something that moves.
+- No fire gets a `PointLight` but the two campfires: a third recompiles
+  every material (lightning.js keeps its lamp in the scene for the same
+  reason). The hearth lights the cave through `uWarm` only. The brand lights
+  the cave rock through `uWarm` and everything else with a BORROWED lamp: it
+  takes the point light of whichever campfire is farthest from the player
+  (`fire.lend()` / `reclaim()`), always 40m+ away and past its own reach, and
+  hands it across at the midpoint. Never give the brand a light of its own.
+- The brand is session-lifetime (built in `boot()`, like the weather), reads
+  the island through a getter, draws no seeded `rand()`, and is dropped in
+  `disposeWorld()`. Its whole state is `heat`; every quench is a rule on heat
+  (rain only under open sky via `caveCeil`, spray in the swash sheet, water
+  past the knee, the hammock). Fires expose `{ pos, fireK(), where }` and the
+  hearth adds `lit()`/`light()`; the audio's fire list and the brand's reach
+  test take them all as one shape.
 
 ## Frogs (frogs.js)
 
