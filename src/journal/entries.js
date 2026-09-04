@@ -168,6 +168,16 @@ export const PAGES = [
       'handled, it oozes a glue that sticks to whatever picked it up',
     ],
   },
+  {
+    id: 'groundboa', name: 'New Guinea ground boa', latin: 'Candoia aspera', habitat: 'interior',
+    // the plate frames the snake; the leaves it lies in run off the page
+    portrait: 'groundboa', plateSkip: ['litter'], spots: one('groundboa', 8),
+    facts: [
+      'a boa built like a viper: well under a metre, thick as a wrist, a broad flat head and slit pupils',
+      'it lies coiled in the leaf litter at the water\'s edge and lets frogs and lizards come to it',
+      'harmless and slow: pressed, it freezes, swells and hisses · its young are born live, not hatched',
+    ],
+  },
 
   // ----------------------------------------------------------------- cave
   {

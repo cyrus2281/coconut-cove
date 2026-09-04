@@ -46,6 +46,7 @@ import { buildParrots } from './world/parrots.js';
 import { buildGeckos } from './world/gecko.js';
 import { buildMonitor } from './world/monitor.js';
 import { buildFrogs } from './world/frogs.js';
+import { buildGroundBoa } from './world/groundboa.js';
 import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
@@ -232,6 +233,10 @@ function worldPhases(w) {
       scene.add(w.monitor.group);
       w.frogs = buildFrogs(player, audio); // the pond was dug in phase one
       scene.add(w.frogs.group);
+      // the ground boa dens on the same pond's bank, where the frogs are: it
+      // reads their perches (to keep clear) and their chorus (to hunt by)
+      w.groundboa = buildGroundBoa(player, w.frogs, audio);
+      scene.add(w.groundboa.group);
       w.hermits = buildHermits(player, footprints);
       scene.add(w.hermits.group);
     } },
@@ -528,7 +533,7 @@ function disposeWorld() {
     world.coconuts.group, world.bottles.group, world.hammock.group,
     world.crabs.group,
     world.coconutCrab.group, world.parrots.group, world.flyingfoxes.group, world.gecko.group, world.monitor.group,
-    world.frogs.group, world.hermits.group, world.fish.group, world.flyingfish.group,
+    world.frogs.group, world.groundboa.group, world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.heron.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
@@ -641,6 +646,9 @@ function rebuildShadowTrackers() {
   roots(world.gecko.group);
   roots(world.monitor.group);
   roots(world.frogs.group);
+  // the ground boa's root is parked at its head every frame; its reeds and
+  // litter ride along in the sum but never move
+  roots(world.groundboa.group);
   // the sea kraits' roots are parked at their heads every frame: they cast
   // whenever they lie out on sunlit rock or sand (their crevice stones ride
   // along in the sum, but stones never move)
@@ -765,6 +773,7 @@ function surveyThisIsland() {
       cave: world.cave.info,
       crabDen: world.coconutCrab.den,
       geckoRock: world.gecko.rock,
+      boaDen: world.groundboa.den,
       monitorDen: world.monitor.den,
       parrotRoost: world.parrots.center,
       foxCamp: world.flyingfoxes.camp,
@@ -1102,6 +1111,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.gecko.update(t, dt);
   world.monitor.update(t, dt);
   world.frogs.update(t, dt);
+  world.groundboa.update(t, dt); // after the frogs: it reads who is calling
   world.hammock.update(t, dt);
   world.swing.update(t, dt);
   sandcastles.update(t, dt);
@@ -1231,6 +1241,7 @@ window.__beach = {
   get frogs() { return world.frogs; },
   // cue the whole frog chorus right now (whatever the hour or the weather)
   frogsong: () => world.frogs.chorus(),
+  get groundboa() { return world.groundboa; },
   get hermits() { return world.hermits; },
   // the field journal: state(), survey(), unlock(id|'all'), reset(), open(),
   // close(), turn(n), goto(id), instant(), portrait(id)
@@ -1520,6 +1531,24 @@ window.__beach = {
     const x = p.x + Math.sin(bearing) * dist, z = p.z + Math.cos(bearing) * dist;
     this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), -0.28);
     return { species: f.species, state: f.state, at: [+p.x.toFixed(1), +p.z.toFixed(1)] };
+  },
+  // stand off the ground boa on the landward side, looking down at its coil
+  // on the pond's bank. It freezes at 4.2 m and puffs at 2.1, so the default
+  // keeps you just outside the freeze; walk in yourself to see it swell, or
+  // __beach.groundboa.force('shift' | 'home' | 'puff' | 'hide') pushes it.
+  boaview(dist = 5) {
+    const gb = world.groundboa;
+    if (!gb.den) return 'no pond, no ground boa';
+    const p = gb.pos();
+    const L = gb.pond;
+    const az = Math.atan2(p.z - L.z, p.x - L.x); // from the dry side, the pond behind it
+    const x = p.x + Math.cos(az) * dist, z = p.z + Math.sin(az) * dist;
+    const eyeY = Math.max(standHeight(x, z, -1e4), -1) + 1.66;
+    this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), Math.atan2(p.y - eyeY, dist) * 0.9);
+    return {
+      ...p, den: [+gb.den.x.toFixed(1), +gb.den.z.toFixed(1)],
+      hint: "it freezes at 4 m and puffs at 2 · groundboa.force('shift') moves it along the bank",
+    };
   },
   // stand off the reef heron on the beach side, looking out at it against
   // the water. It flushes at 5.5 m, so the default keeps you just outside.

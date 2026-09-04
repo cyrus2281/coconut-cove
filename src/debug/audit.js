@@ -314,6 +314,25 @@ export function makeAudit(deps) {
         break;
       }
     }
+    // the ground boa: one per pond, denned on the bank in the litter band
+    // just above the water, never in the pond and never far from it
+    const gb = world.groundboa;
+    if (L && gb) {
+      if (!gb.den) fails.push('a pond with no ground boa');
+      else {
+        const p = gb.pos();
+        const dd = Math.hypot(gb.den.x - L.x, gb.den.z - L.z);
+        notes.groundboa = { morph: gb.morph, bankM: +(dd - L.rW).toFixed(1), freeboard: +gb.den.fb.toFixed(2), state: p.state };
+        if (![p.x, p.y, p.z].every(Number.isFinite)) fails.push('ground boa NaN');
+        else {
+          if (gb.den.fb < 0.02 || gb.den.fb > 0.9) fails.push('ground boa den out of the litter band');
+          if (dd > L.rOuter * 1.6) fails.push('ground boa den off its pond');
+          if (Math.hypot(p.x - L.x, p.z - L.z) > L.rOuter + 8) fails.push('ground boa strayed from its pond');
+          if (lagoonDepth(p.x, p.z) > 0.03) fails.push('ground boa in the pond');
+          if (p.y < islandHeight(p.x, p.z) - 0.05) fails.push('ground boa under the ground');
+        }
+      }
+    }
     // hermits live on the wrack line: sand, dry, and never so far up the
     // beach that they have left it (they carry a house, they cannot outrun
     // a wave, so the band is pinned above the local run-up)

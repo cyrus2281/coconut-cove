@@ -22,7 +22,7 @@ import { mulberry32 } from '../core/rng.js';
 import { uwPatch } from '../world/underwater.js';
 
 export const KRAIT_LEN = 1.3;              // nose to tail tip, metres, at size 1
-const NS = 128, NR = 14, RW = NR + 1;      // spine slices, girth ring
+const NS = 128, NR = 14;                   // spine slices, girth ring
 const AX_UP = new THREE.Vector3(0, 1, 0);
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -333,14 +333,34 @@ export class Trail {
   }
 }
 
-// ------------------------------------------------------------- shared arrays
-let _shared = null;
-const TS = new Float32Array(NS + 1);
-for (let i = 0; i <= NS; i++) TS[i] = i / NS;
+// ------------------------------------------------------------------ the loft
+// Everything from here down is species-blind. A SPEC names a body: its length
+// at size 1, how many slices and rings, the four profile curves, the lateral
+// wave's envelope and how far back the head lift reaches, its materials, and
+// where the eyes and the tongue go. buildSnake lofts that body along a Trail.
+// The krait's spec is at the bottom of this file; the ground boa (boa.js) is
+// short and thick and brings its own, and shares every line below.
+//
+//   name    the group's name (the body mesh is name + 'Body')
+//   len     nose to tail tip at size 1, metres
+//   NS, NR  spine slices and girth ring segments
+//   halfW, halfH, nTop, nBot   profile curves over u (0 snout, 1 tail tip)
+//   ampC    lateral wave envelope over u, as a fraction of the length
+//   liftU   the head lift fades to nothing by this u
+//   mats    () => { body, eye, tongue }
+//   eye     { u, r, ay, az, oriented }: where on the skull, radius as a
+//           fraction of the length, height and side as fractions of the
+//           skull's half-height and half-width; `oriented` turns the ball so
+//           its texture's u = 0.5 faces outward and its poles run up (a
+//           painted pupil then reads as a vertical slit)
+//   tongue  { len, r, back, drop } as fractions of the length (drop of the
+//           snout's half-height)
+//   probeN  how many trail samples the rest-pose probe lays (default 64)
+//   extentU where along the body extent.halfW is read (default 0.4)
 
 // forward/up/side frames for a spine P (F points tailward, S horizontal)
 const _tmpV = new THREE.Vector3();
-function buildFrames(P, F, U, S) {
+function buildFrames(P, F, U, S, NS) {
   for (let i = 0; i <= NS; i++) {
     _tmpV.copy(P[Math.min(NS, i + 1)]).sub(P[Math.max(0, i - 1)]);
     if (_tmpV.lengthSq() < 1e-12) _tmpV.set(-1, 0, 0);
@@ -352,12 +372,13 @@ function buildFrames(P, F, U, S) {
   }
 }
 
-function writeBody(pa, na, P, F, U, S, secY, secZ, nLoc) {
+// gk scales every rib (a snake puffing itself up); 1 leaves the body exact
+function writeBody(pa, na, P, F, U, S, secY, secZ, nLoc, NS, RW, gk) {
   let o = 0;
   for (let i = 0; i <= NS; i++) {
     const p = P[i], u = U[i], s = S[i];
     for (let j = 0; j < RW; j++) {
-      const k = i * RW + j, y = secY[k], z = secZ[k];
+      const k = i * RW + j, y = secY[k] * gk, z = secZ[k] * gk;
       pa[o] = p.x + u.x * y + s.x * z;
       pa[o + 1] = p.y + u.y * y + s.y * z;
       pa[o + 2] = p.z + u.z * y + s.z * z;
@@ -372,13 +393,20 @@ function writeBody(pa, na, P, F, U, S, secY, secZ, nLoc) {
   }
 }
 
-function sharedParts() {
-  if (_shared) return _shared;
+// the per-spec shared parts: ribs, uvs, index and rest-pose normals, built
+// once per species per session
+const _parts = new Map();
+function partsFor(spec) {
+  let parts = _parts.get(spec);
+  if (parts) return parts;
+  const { NS, NR, len } = spec, RW = NR + 1;
+  const TS = new Float32Array(NS + 1);
+  for (let i = 0; i <= NS; i++) TS[i] = i / NS;
   const V = (NS + 1) * RW;
   // superelliptic ribs at size 1 (local up, side), belly at j = 0
   const secY = new Float32Array(V), secZ = new Float32Array(V);
   for (let i = 0; i <= NS; i++) {
-    const t = TS[i], w = halfW(t) * KRAIT_LEN, h = halfH(t) * KRAIT_LEN, nT = nTopC(t), nB = nBotC(t);
+    const t = TS[i], w = spec.halfW(t) * len, h = spec.halfH(t) * len, nT = spec.nTop(t), nB = spec.nBot(t);
     for (let j = 0; j < RW; j++) {
       const th = (j / NR) * Math.PI * 2 + Math.PI, c = Math.cos(th), s = Math.sin(th);
       const e = 2 / (c >= 0 ? nT : nB), k = i * RW + j;
@@ -387,9 +415,9 @@ function sharedParts() {
     }
   }
   // u runs snout to tail, v wraps the girth from the belly seam. Two extra
-  // vertices close the tube: a snout cap (the tip is yellow all round, so any
-  // v will do) and a tail cap, each fanned to its end ring, so neither end is
-  // a hole you can see into.
+  // vertices close the tube: a snout cap (the tip is one colour all round, so
+  // any v will do) and a tail cap, each fanned to its end ring, so neither
+  // end is a hole you can see into.
   const CAP_S = V, CAP_T = V + 1;
   const uv = new Float32Array((V + 2) * 2);
   for (let i = 0; i <= NS; i++) {
@@ -397,7 +425,9 @@ function sharedParts() {
   }
   uv[CAP_S * 2] = 0; uv[CAP_S * 2 + 1] = 0.25;
   uv[CAP_T * 2] = 1; uv[CAP_T * 2 + 1] = 0.25;
-  const index = new Uint16Array(NS * NR * 6 + NR * 6);
+  // the index width setIndex would have picked for this many vertices
+  const IndexArray = V + 2 > 65535 ? Uint32Array : Uint16Array;
+  const index = new IndexArray(NS * NR * 6 + NR * 6);
   let ii = 0;
   for (let i = 0; i < NS; i++) {
     for (let j = 0; j < NR; j++) {
@@ -416,12 +446,12 @@ function sharedParts() {
   // decomposed into each rib's frame, so a bent spine can rebuild them
   const restP = [], restF = [], restU = [], restS = [];
   for (let i = 0; i <= NS; i++) {
-    restP.push(new THREE.Vector3(-TS[i] * KRAIT_LEN, 0, 0)); restF.push(new THREE.Vector3());
+    restP.push(new THREE.Vector3(-TS[i] * len, 0, 0)); restF.push(new THREE.Vector3());
     restU.push(new THREE.Vector3()); restS.push(new THREE.Vector3());
   }
-  buildFrames(restP, restF, restU, restS);
+  buildFrames(restP, restF, restU, restS, NS);
   const restPos = new Float32Array(V * 3);
-  writeBody(restPos, null, restP, restF, restU, restS, secY, secZ, null);
+  writeBody(restPos, null, restP, restF, restU, restS, secY, secZ, null, NS, RW, 1);
   const probe = new THREE.BufferGeometry();
   probe.setAttribute('position', new THREE.BufferAttribute(restPos, 3));
   // the ring normals are what the frames rebuild; the caps are set by hand
@@ -438,26 +468,29 @@ function sharedParts() {
       nLoc[o + 2] = x * S.x + y * S.y + z * S.z;
     }
   }
-  _shared = { V, secY, secZ, uv, index, nLoc, CAP_S, CAP_T };
-  return _shared;
+  parts = { V, secY, secZ, uv, index, nLoc, CAP_S, CAP_T, TS, RW };
+  _parts.set(spec, parts);
+  return parts;
 }
 
 // ------------------------------------------------------------------- the rig
-// `size` scales the whole animal (1 is 1.3 m). Returns the group (parked at
-// the head every update), the driver, and what it reaches above/below its
-// spine for the swim clamps. update(trail, wave) lofts the body along the
-// trail; wave = { amp, waves, phase, lift, tongue }:
+// `size` scales the whole animal. Returns the group (parked at the head every
+// update), the driver, and what it reaches above/below its spine for the
+// swim clamps. update(trail, wave) lofts the body along the trail;
+// wave = { amp, waves, phase, lift, tongue, girth }:
 //   amp    lateral wave gain (1 swimming, ~1.5 crawling, 0 coiled still)
 //   waves  wavelengths along the body (1.1 swimming, 1.6 crawling)
 //   phase  the travelling wave's phase, in radians (the brain advances it)
 //   lift   how far the head and neck are raised off the path, metres
 //   tongue 0..1, how far the tongue is out
-export function buildKrait(size = 1) {
-  const { V, secY, secZ, uv, index, nLoc, CAP_S, CAP_T } = sharedParts();
-  const mats = kraitMaterials();
-  const L = KRAIT_LEN * size;
+//   girth  rib scale (1 at rest; a boa puffing itself up runs to ~1.3)
+export function buildSnake(spec, size = 1) {
+  const { V, secY, secZ, uv, index, nLoc, CAP_S, CAP_T, TS, RW } = partsFor(spec);
+  const NS = spec.NS;
+  const mats = spec.mats();
+  const L = spec.len * size;
   const group = new THREE.Group();
-  group.name = 'krait';
+  group.name = spec.name;
 
   const posArr = new Float32Array((V + 2) * 3), nrmArr = new Float32Array((V + 2) * 3);
   const bodyGeo = new THREE.BufferGeometry();
@@ -468,7 +501,7 @@ export function buildKrait(size = 1) {
   // rewritten every frame: pin a bound that covers any pose behind the head
   bodyGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), L * 1.06);
   const body = new THREE.Mesh(bodyGeo, mats.body);
-  body.name = 'kraitBody';
+  body.name = spec.name + 'Body';
   group.add(body);
 
   // the ribs at this size
@@ -482,20 +515,20 @@ export function buildKrait(size = 1) {
   }
 
   // the eyes: small lacquered balls on the sides of the skull
-  const EU = 0.030, EI = Math.round(EU * NS);
+  const EU = spec.eye.u, EI = Math.round(EU * NS);
   const eyes = [];
   {
-    const geo = new THREE.SphereGeometry(0.0034 * L, 12, 9);
+    const geo = new THREE.SphereGeometry(spec.eye.r * L, 12, 9);
     for (const sd of [1, -1]) {
       const m = new THREE.Mesh(sd > 0 ? geo : geo.clone(), mats.eye);
       group.add(m);
-      eyes.push({ m, ay: 0.30 * halfH(EU) * L, az: sd * 0.93 * halfW(EU) * L });
+      eyes.push({ m, sd, ay: spec.eye.ay * spec.halfH(EU) * L, az: sd * spec.eye.az * spec.halfW(EU) * L });
     }
   }
   // the tongue: a dark fork that flicks out of the snout, scaled 0..1 along x
   const tongue = new THREE.Group();
   {
-    const len = 0.022 * L, r = 0.0011 * L;
+    const len = spec.tongue.len * L, r = spec.tongue.r * L;
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.2, len * 0.6, 6), mats.tongue);
     stem.rotation.z = Math.PI / 2;
     stem.position.x = -len * 0.3;
@@ -512,7 +545,8 @@ export function buildKrait(size = 1) {
   }
 
   const mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), vP = new THREE.Vector3();
-  const _side = new THREE.Vector3();
+  const _side = new THREE.Vector3(), _ex = new THREE.Vector3(), _ez = new THREE.Vector3();
+  const liftU = spec.liftU || 0.16;
 
   function update(trail, wave) {
     const head = trail.head;
@@ -533,12 +567,12 @@ export function buildKrait(size = 1) {
       _side.crossVectors(AX_UP, T[i]);
       if (_side.lengthSq() < 1e-9) _side.set(0, 0, 1);
       _side.normalize();
-      const off = ampC(u) * L * amp * Math.sin(Math.PI * 2 * waves * u - ph);
+      const off = spec.ampC(u) * L * amp * Math.sin(Math.PI * 2 * waves * u - ph);
       P[i].addScaledVector(_side, off);
-      if (lift) P[i].y += lift * (1 - smoothstep(0.0, 0.16, u));
+      if (lift) P[i].y += lift * (1 - smoothstep(0.0, liftU, u));
     }
-    buildFrames(P, F, U, S);
-    writeBody(posArr, nrmArr, P, F, U, S, sY, sZ, nLoc);
+    buildFrames(P, F, U, S, NS);
+    writeBody(posArr, nrmArr, P, F, U, S, sY, sZ, nLoc, NS, RW, wave.girth || 1);
     // the caps: flat discs in the plane of the end rings (a cap pushed ahead
     // of its ring fans into a cone and reads as a beak)
     {
@@ -552,15 +586,24 @@ export function buildKrait(size = 1) {
     bodyGeo.attributes.position.needsUpdate = true;
     bodyGeo.attributes.normal.needsUpdate = true;
 
+    const gk = wave.girth || 1;
     for (const e of eyes) {
-      vP.copy(P[EI]).addScaledVector(U[EI], e.ay).addScaledVector(S[EI], e.az);
+      vP.copy(P[EI]).addScaledVector(U[EI], e.ay * gk).addScaledVector(S[EI], e.az * gk);
       e.m.position.copy(vP);
+      if (spec.eye.oriented) {
+        // texture u = 0.5 looks outward along the side, the poles run up
+        _ex.copy(S[EI]).multiplyScalar(e.sd);
+        _ez.crossVectors(_ex, U[EI]);
+        mB.makeBasis(_ex, U[EI], _ez);
+        e.m.quaternion.setFromRotationMatrix(mB);
+      }
     }
     const tk = wave.tongue || 0;
     tongue.visible = tk > 0.02;
     if (tongue.visible) {
       // out of the snout: the head frame's -F, a hair below the spine line
-      vP.copy(P[0]).addScaledVector(F[0], -0.002 * L).addScaledVector(U[0], -0.15 * halfH(0.004) * L);
+      vP.copy(P[0]).addScaledVector(F[0], -spec.tongue.back * L)
+        .addScaledVector(U[0], -spec.tongue.drop * spec.halfH(0.004) * L);
       tongue.position.copy(vP);
       mB.makeBasis(F[0], U[0], S[0]);
       qB.setFromRotationMatrix(mB);
@@ -570,11 +613,28 @@ export function buildKrait(size = 1) {
   }
 
   // a straight rest pose to measure against and to open on
-  const t0 = new Trail(64);
+  const t0 = new Trail(spec.probeN || 64);
   t0.reset(0, 0, 0, 1, 0, 0, L);
   update(t0, { amp: 0, phase: 0 });
   const box = new THREE.Box3().setFromObject(group);
-  const extent = { up: box.max.y, down: -box.min.y, halfW: halfW(0.4) * L };
+  const extent = { up: box.max.y, down: -box.min.y, halfW: spec.halfW(spec.extentU || 0.4) * L };
   bodyGeo.boundingBox = null;
-  return { group, update, extent, len: L, body };
+  return { group, update, extent, len: L, body, eyes: eyes.map((e) => e.m), tongue };
+}
+
+// the helpers another snake's hide is painted with
+export { curve, nz, fbm, smoothstep, clamp };
+
+// ------------------------------------------------------------------ the krait
+const KRAIT = {
+  name: 'krait', len: KRAIT_LEN, NS, NR,
+  halfW, halfH, nTop: nTopC, nBot: nBotC, ampC, liftU: 0.16,
+  mats: kraitMaterials,
+  eye: { u: 0.030, r: 0.0034, ay: 0.30, az: 0.93 },
+  tongue: { len: 0.022, r: 0.0011, back: 0.002, drop: 0.15 },
+};
+
+// `size` scales the whole animal (1 is 1.3 m)
+export function buildKrait(size = 1) {
+  return buildSnake(KRAIT, size);
 }
