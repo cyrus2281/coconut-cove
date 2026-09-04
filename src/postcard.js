@@ -21,6 +21,7 @@
 import { subSeedOf } from './core/seed.js';
 import { mulberry32 } from './core/rng.js';
 import { SUNRISE_TOD, SUNSET_TOD } from './world/sky.js';
+import { toast } from './toast.js';
 
 // stacked system cursives: whatever the machine has, no font files
 const SCRIPT = "'Snell Roundhand','Apple Chancery','Segoe Script',"
@@ -41,8 +42,9 @@ const OVER = 1.4;       // …but never less than this much over the photo box
 const MAX_EDGE = 3200;  // …and never past here: a postcard stays sendable
 const PHOTO_MAX = 2200; // the photo's long edge on the finished card
 
-// what the sky was doing, in words a caption can carry
-const WEATHER_WORDS = {
+// what the sky was doing, in words a caption can carry (the journal stamps
+// its sightings in the same words, so the two read as one hand)
+export const WEATHER_WORDS = {
   sunny: 'clear trades',
   breezy: 'a fresh blow',
   overcast: 'a gray lid',
@@ -56,7 +58,7 @@ const WEATHER_WORDS = {
 // the hour by the sun's own elevation, so it reads right whatever the seed
 // set the clock to. Noon sits halfway between the two crossings.
 const NOON_TOD = (SUNRISE_TOD + SUNSET_TOD) / 2;
-function todWords(sky) {
+export function todWords(sky) {
   const { elev, tod } = sky.sunNow();
   const deg = elev * 180 / Math.PI;
   const rising = tod < NOON_TOD || tod > (1 + SUNSET_TOD) / 2;
@@ -231,10 +233,6 @@ function fitFont(ctx, text, px, family, maxW) {
 
 export function buildPostcard({ renderer, scene, camera, player, sky, weather, getSeed }) {
   const shutter = document.getElementById('shutter');
-  const toast = document.getElementById('toast');
-  const toastBody = document.getElementById('toastBody');
-  const toastMeta = document.getElementById('toastMeta');
-  let toastT = null;
   let busy = false;
 
   function flash() {
@@ -243,14 +241,9 @@ export function buildPostcard({ renderer, scene, camera, player, sky, weather, g
     setTimeout(() => shutter.classList.remove('on'), 90);
   }
 
-  function say(line, meta) {
-    if (!toast) return;
-    toastBody.textContent = line;
-    toastMeta.textContent = meta || '';
-    toast.classList.add('show');
-    clearTimeout(toastT);
-    toastT = setTimeout(() => toast.classList.remove('show'), 3600);
-  }
+  // the confirmation rides the shared toast queue (toast.js), so a journal
+  // page gained a second later waits its turn instead of eating the line
+  const say = (line, meta) => toast(line, meta);
 
   // The live view in CSS pixels, straight off the renderer rather than the
   // window: a hidden pane reports a zero-size window, and tooling still

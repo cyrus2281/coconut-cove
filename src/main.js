@@ -73,6 +73,7 @@ import { makeAudit } from './debug/audit.js';
 import { buildTouchUI } from './touchui.js';
 import { buildSleep } from './sleep.js';
 import { buildPostcard } from './postcard.js';
+import { buildJournal } from './journal/journal.js';
 import { OceanAudio } from './audio.js';
 
 const canvas = document.getElementById('scene');
@@ -773,6 +774,25 @@ function openAtlas() {
 }
 chartBtn.addEventListener('click', () => (atlasUI.isOpen() ? atlasUI.close() : openAtlas()));
 
+// ---- the field journal ----
+// J (or the book button) opens the notebook of every animal you have met.
+// The spotter behind it reads the live brains each tick (journal.update in
+// stepFrame) and never draws a seeded rand(); the record lives in
+// localStorage and follows you from island to island.
+const journalBtn = document.getElementById('journal');
+const journal = buildJournal({
+  renderer, camera, player, sky, getSeed,
+  weather: () => weather,
+  world: () => world,
+  onTouchUI: () => touchUI.active,
+  button: journalBtn,
+  // eyes shut in the hammock, a note open, the chart or the guide up, or the
+  // title screen still down: not now (the same tests the chart makes)
+  blocked: () => building || sleepFx.sleeping() || (world && world.bottles.noteOpen)
+    || guideOpen || atlasUI.isOpen() || !player.enabled,
+});
+journalBtn.addEventListener('click', () => journal.toggle());
+
 // the postcard rig itself is built in boot(), once the weather exists
 const postcardBtn = document.getElementById('postcard');
 function takePostcard() {
@@ -893,6 +913,7 @@ function enterWorld(withTouch = false) {
   speedBtn.classList.remove('hidden');
   chartBtn.classList.remove('hidden');
   postcardBtn.classList.remove('hidden');
+  journalBtn.classList.remove('hidden');
   player.enabled = true;
   audio.start();
   // the thunder beds are ~2M samples of noise shaping: render them in a
@@ -934,6 +955,13 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Tab' || e.code === 'Escape') atlasUI.close();
     return;
   }
+  // the journal is open: arrows turn its pages, esc or J shuts it, and
+  // nothing reaches the island
+  if (journal.isOpen()) {
+    player.keys.clear();
+    journal.key(e);
+    return;
+  }
   if (e.repeat) return; // holding a key is one press, not a stream of them
   if ((e.code === 'Enter' || e.code === 'NumpadEnter')
     && !player.enabled && !overlay.classList.contains('hidden')) {
@@ -943,6 +971,8 @@ window.addEventListener('keydown', (e) => {
     enterWorld(touchIntent);
   } else if (e.code === 'Tab') {
     openAtlas();
+  } else if (e.code === 'KeyJ') {
+    journal.open();
   } else if (e.code === 'KeyH') {
     openGuide();
   } else if (e.code === 'KeyM') {
@@ -1055,6 +1085,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.flyingfish.update(t, dt);
   world.turtles.update(t, dt);
   world.hatchlings.update(t, dt); // after the turtles: a pit closed this tick counts
+  journal.update(dt); // after every brain: it reads where they all ended up
   weather.update(t, dt);
   // The mix keeps real seconds. Its control writes are throttled to ~12Hz
   // and its beds are LFOs, and both belong to the ear rather than to the
@@ -1168,6 +1199,9 @@ window.__beach = {
   // cue the whole frog chorus right now (whatever the hour or the weather)
   frogsong: () => world.frogs.chorus(),
   get hermits() { return world.hermits; },
+  // the field journal: state(), survey(), unlock(id|'all'), reset(), open(),
+  // close(), turn(n), goto(id), instant(), portrait(id)
+  get journal() { return journal.debug; },
   get fish() { return world.fish; },
   get flyers() { return world.flyingfish; },
   get reef() { return world.reef; },

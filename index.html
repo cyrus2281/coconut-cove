@@ -329,16 +329,28 @@
       font-family: ui-monospace, Menlo, monospace; font-size: 12px;
       color: rgba(255, 255, 255, 0.75);
     }
-    #mute, #chart {
+    #mute, #chart, #journal {
       background: rgba(10, 25, 35, 0.4); color: rgba(255, 255, 255, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px;
       width: 38px; height: 34px; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
       transition: background 0.25s;
     }
-    #mute:hover, #chart:hover { background: rgba(255, 235, 200, 0.26); }
-    #chart.hidden { display: none; }
-    #mute svg, #chart svg { display: block; }
+    #mute:hover, #chart:hover, #journal:hover { background: rgba(255, 235, 200, 0.26); }
+    #chart.hidden, #journal.hidden { display: none; }
+    #mute svg, #chart svg, #journal svg { display: block; }
+    /* the journal's unread mark: a red dot on the book while a page you have
+       not turned to yet is still marked new */
+    #journal { position: relative; }
+    #journal::after {
+      content: ''; position: absolute; top: -4px; right: -4px;
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #d9463a;
+      box-shadow: 0 0 0 2px rgba(10, 25, 35, 0.9), 0 0 8px rgba(217, 70, 58, 0.7);
+      opacity: 0; transform: scale(0.4);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    #journal.unread::after { opacity: 1; transform: scale(1); }
     #mute .off { display: none; }
     #mute.muted .on { display: none; }
     #mute.muted .off { display: block; }
@@ -522,6 +534,227 @@
     body.touch-ui #guide .kbOnly { display: none; }
     body.touch-ui #guide .tcOnly { display: grid; }
     body.touch-ui #guide p.tcOnly { display: block; }
+
+    /* ---- the field journal (J): a paper notebook folded over the view.
+       The DOM is built in src/journal/notebook.js; only the look lives here.
+       Sizes ride four variables the book sets from the window: --pw/--ph are
+       one page, --bw the open book, --fs the page's type size. --lift and
+       --face are the turning leaf's angle, driving its shading. ---- */
+    #notebook {
+      position: fixed; inset: 0; z-index: 22;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(6, 20, 30, 0.58); backdrop-filter: blur(9px);
+      opacity: 0; pointer-events: none; transition: opacity 0.28s ease;
+      --pw: 400px; --ph: 560px; --bw: 800px; --fs: 14px; --lift: 0; --face: 0;
+      --paper: #f3e9d4; --ink: #2e2620; --ink2: rgba(46, 38, 32, 0.62);
+      --pen: #1c4a5e; --red: #b6382c;
+      font-size: var(--fs); color: var(--ink);
+    }
+    #notebook.show { opacity: 1; pointer-events: auto; }
+    .jbook {
+      position: relative; width: var(--bw); height: var(--ph);
+      perspective: 2200px; perspective-origin: 50% 50%;
+      touch-action: none; -webkit-user-select: none; user-select: none;
+    }
+    /* one page at a time: a leaf past the spine is gone, like a notepad's */
+    #notebook.single .jbook { overflow: hidden; border-radius: 6px 10px 10px 6px; }
+    .jpage, .jleaf { position: absolute; top: 0; height: 100%; width: var(--pw); }
+    .jpage { box-shadow: 0 22px 44px rgba(0, 0, 0, 0.42); }
+    .jpage.jleft { left: 0; }
+    .jpage.jright, .jleaf { left: var(--pw); }
+    #notebook.single .jpage.jleft { display: none; }
+    #notebook.single .jpage.jright, #notebook.single .jleaf { left: 0; }
+    .jleaf {
+      transform-origin: left center; transform-style: preserve-3d;
+      will-change: transform; z-index: 3;
+    }
+    .jface { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+    .jface.jback { transform: rotateY(180deg); }
+    .jsheet {
+      position: absolute; inset: 0; overflow: hidden; box-sizing: border-box;
+      display: flex; flex-direction: column;
+      padding: calc(var(--fs) * 1.5) calc(var(--fs) * 1.7) calc(var(--fs) * 1.3);
+      background: var(--paper);
+      background-image:
+        radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 72%),
+        repeating-linear-gradient(0deg,
+          transparent 0 calc(var(--fs) * 1.75),
+          rgba(90, 70, 40, 0.07) calc(var(--fs) * 1.75) calc(var(--fs) * 1.75 + 1px));
+      font-family: Georgia, 'Times New Roman', serif; line-height: 1.45;
+    }
+    .jsheet.blank { background-image: none; }
+    /* the gutter: each page darkens toward the spine */
+    .jpage.jleft .jsheet { border-radius: 6px 0 0 6px; box-shadow: inset -18px 0 26px -14px rgba(60, 40, 20, 0.36); }
+    .jpage.jright .jsheet, .jleaf .jsheet { border-radius: 0 6px 6px 0; }
+    .jpage.jright .jsheet { box-shadow: inset 18px 0 26px -14px rgba(60, 40, 20, 0.3); }
+    .jleaf .jfront .jsheet { box-shadow: inset 18px 0 26px -14px rgba(60, 40, 20, 0.3); }
+    .jleaf .jback .jsheet { border-radius: 6px 0 0 6px; box-shadow: inset -18px 0 26px -14px rgba(60, 40, 20, 0.36); }
+    #notebook.single .jpage.jright .jsheet, #notebook.single .jleaf .jsheet {
+      border-radius: 6px 10px 10px 6px;
+      box-shadow: inset 10px 0 18px -12px rgba(60, 40, 20, 0.25);
+    }
+    /* the turning leaf shades toward its hinge as it lifts, and throws a
+       shadow onto whichever page it is over */
+    .jleaf .jsheet::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(to right, rgba(40, 28, 14, 0.42), rgba(40, 28, 14, 0) 60%);
+      opacity: var(--lift);
+    }
+    .jleaf .jback .jsheet::after {
+      background: linear-gradient(to left, rgba(40, 28, 14, 0.42), rgba(40, 28, 14, 0) 60%);
+    }
+    .jbook::before, .jbook::after {
+      content: ''; position: absolute; top: 0; bottom: 0; width: var(--pw);
+      pointer-events: none; z-index: 2;
+    }
+    .jbook::before {
+      left: 0; opacity: calc(var(--lift) * var(--face));
+      background: linear-gradient(to left, rgba(20, 12, 4, 0.36), rgba(20, 12, 4, 0) 50%);
+    }
+    .jbook::after {
+      left: var(--pw); opacity: calc(var(--lift) * (1 - var(--face)));
+      background: linear-gradient(to right, rgba(20, 12, 4, 0.36), rgba(20, 12, 4, 0) 50%);
+    }
+    #notebook.single .jbook::before { display: none; }
+    #notebook.single .jbook::after { left: 0; }
+
+    /* ---- what is written on the pages ---- */
+    .jhead {
+      display: flex; justify-content: space-between; flex: none;
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.72em; letter-spacing: 0.08em;
+      color: var(--ink2);
+      border-bottom: 1px solid rgba(60, 40, 20, 0.18);
+      padding-bottom: 0.45em; margin-bottom: 0.9em;
+    }
+    #notebook .jtitle, #notebook .jname {
+      font-family: 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Brush Script MT',
+        'Lucida Handwriting', 'Bradley Hand', cursive;
+      font-weight: normal; color: var(--pen); line-height: 1.15;
+    }
+    .jtitle { font-size: 1.55em; margin: 0.1em 0 0.35em; }
+    .jname { font-size: 1.75em; margin: 0 0 0.1em; }
+    /* the contents list 42 animals over two pages: the rows are set tight
+       so the fullest habitat column still lands inside its page */
+    .jtoc { flex: 1 1 auto; min-height: 0; }
+    .jtoc h3 {
+      font-family: ui-monospace, Menlo, monospace; font-weight: normal;
+      font-size: 0.64em; letter-spacing: 0.12em; color: var(--ink2);
+      margin: 0.75em 0 0.2em;
+    }
+    .jtoc h3:first-child { margin-top: 0; }
+    .jrow {
+      display: flex; align-items: baseline; gap: 0.5em;
+      font-size: 0.8em; line-height: 1.42; text-decoration: none; color: var(--ink);
+    }
+    .jrow i { flex: 1; border-bottom: 1px dotted rgba(60, 40, 20, 0.45); transform: translateY(-0.3em); }
+    .jrow .jpg {
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.78em;
+      color: var(--ink2); min-width: 1.6em; text-align: right;
+    }
+    .jrow.found { cursor: pointer; }
+    .jrow.found:hover .jnm { color: var(--pen); text-decoration: underline; text-decoration-color: rgba(28, 74, 94, 0.4); }
+    .jrow.locked { color: rgba(46, 38, 32, 0.42); }
+    .jdots { letter-spacing: 0.02em; }
+    .jnew {
+      display: inline-block; margin-left: 0.55em; vertical-align: middle;
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.6em; letter-spacing: 0.12em;
+      color: var(--red); border: 1.5px solid currentColor; border-radius: 3px;
+      padding: 0 0.45em; line-height: 1.5; opacity: 0.9;
+      transform: rotate(-7deg) translateY(-0.2em);
+    }
+    .jname .jnew { font-size: 0.42em; vertical-align: 0.5em; }
+    .jtally {
+      margin-top: auto; text-align: right;
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.72em; letter-spacing: 0.08em;
+      color: var(--ink2);
+    }
+    .jtally.big { margin-top: 0.4em; text-align: left; font-size: 1.05em; color: var(--ink); }
+    .jlatin { font-style: italic; font-size: 0.9em; color: var(--ink2); margin: 0 0 1em; }
+    .jfacts { list-style: none; padding: 0; margin: 0; font-size: 0.95em; }
+    .jfacts li { position: relative; padding-left: 1.1em; margin: 0 0 0.7em; }
+    .jfacts li::before {
+      content: '·'; position: absolute; left: 0.15em; top: -0.08em;
+      font-size: 1.4em; line-height: 1; color: var(--ink2);
+    }
+    .jstages {
+      list-style: none; padding: 0; margin: 0.5em 0 0;
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.72em; letter-spacing: 0.06em;
+      color: var(--ink2);
+    }
+    .jstages li { display: flex; align-items: center; gap: 0.7em; line-height: 1.9; }
+    .jstages li b {
+      flex: none; display: inline-block; width: 1.15em; height: 1.15em; line-height: 1.15em;
+      border: 1px solid rgba(60, 40, 20, 0.5); border-radius: 2px;
+      text-align: center; font-size: 0.95em; color: var(--red);
+    }
+    .jstages li.on { color: var(--ink); }
+    .jstamp {
+      margin-top: auto; padding-top: 0.6em;
+      font-family: 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Brush Script MT',
+        'Lucida Handwriting', 'Bradley Hand', cursive;
+      font-size: 0.95em; color: rgba(28, 74, 94, 0.72);
+      transform: rotate(-1.2deg);
+    }
+    .jempty {
+      margin-top: auto; text-align: center; padding-bottom: 0.5em;
+      font-family: 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Brush Script MT',
+        'Lucida Handwriting', 'Bradley Hand', cursive;
+      font-size: 1.05em; color: rgba(46, 38, 32, 0.36);
+    }
+    .jplate {
+      position: relative; margin: 0.2em auto 0; width: 92%; aspect-ratio: 1;
+      display: flex; align-items: center; justify-content: center; flex: none;
+    }
+    .jplate img { width: 100%; height: 100%; display: block; mix-blend-mode: multiply; }
+    .jpending {
+      font-family: 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Brush Script MT',
+        'Lucida Handwriting', 'Bradley Hand', cursive;
+      color: rgba(46, 38, 32, 0.34);
+    }
+    .jplateno {
+      text-align: center; margin: 0.4em 0 0;
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.7em; letter-spacing: 0.12em;
+      color: var(--ink2);
+    }
+    /* the single page stacks the plate over the entry */
+    .jsheet.single .jplate { width: 58%; margin-top: 0; }
+    .jsheet.single .jplateno { display: none; }
+    .jsheet.single .jname { font-size: 1.5em; margin-top: 0.35em; }
+    .jsheet.single .jlatin { margin-bottom: 0.6em; }
+    .jsheet.single .jfacts { font-size: 0.86em; }
+    .jsheet.single .jfacts li { margin-bottom: 0.45em; }
+    .jfin {
+      margin: auto; text-align: center;
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.8em; letter-spacing: 0.3em;
+      color: var(--ink2);
+    }
+    .jislands { font-size: 0.85em; color: var(--ink2); }
+    .jdone {
+      margin-top: auto; align-self: center;
+      font-family: ui-monospace, Menlo, monospace; font-size: 1.4em; letter-spacing: 0.2em;
+      color: var(--red); border: 3px double var(--red); border-radius: 6px;
+      padding: 0.2em 0.6em; opacity: 0.85; transform: rotate(-9deg);
+    }
+    #notebookClose {
+      position: fixed; right: 18px; top: 16px;
+      width: 30px; height: 30px;
+      font-family: ui-monospace, Menlo, monospace; font-size: 14px;
+      color: rgba(255, 255, 255, 0.8);
+      background: rgba(10, 25, 35, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 50%;
+      cursor: pointer; transition: background 0.25s;
+    }
+    #notebookClose:hover { background: rgba(255, 235, 200, 0.26); }
+    body.touch-ui #notebookClose { width: 40px; height: 40px; font-size: 16px; }
+    .jhint {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; letter-spacing: 0.04em;
+      color: rgba(242, 237, 226, 0.55); pointer-events: none;
+      max-width: 92vw; text-align: center; line-height: 1.5;
+    }
+    .jhint .tc { display: none; }
+    body.touch-ui .jhint .kb { display: none; }
+    body.touch-ui .jhint .tc { display: inline; }
   </style>
 </head>
 <body>
@@ -594,6 +827,14 @@
         <path d="M9 4.2v13.2M15 6.6v13.2"/>
       </svg>
     </button>
+    <button id="journal" class="hidden" title="the field journal (J)" aria-label="field journal">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="3.5" width="14" height="17" rx="1.6"/>
+        <path d="M8.5 3.5v17"/>
+        <path d="M13.5 3.5v6l1.75-1.4L17 9.5v-6"/>
+      </svg>
+    </button>
     <button id="mute" title="toggle ocean sound (M)">
       <svg class="on" width="18" height="18" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -632,6 +873,7 @@
           <dt><b>B</b></dt><dd>hold to build a sandcastle · dry sand near the water</dd>
           <dt><b>R</b></dt><dd>new island (the <span class="gl">⟳</span> button)</dd>
           <dt><b>tab</b></dt><dd>unfold the island map</dd>
+          <dt><b>J</b></dt><dd>the field journal · every animal you have met (the <svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="1.6"/><path d="M8.5 3.5v17"/><path d="M13.5 3.5v6l1.75-1.4L17 9.5v-6"/></svg> button)</dd>
           <dt><b>P</b></dt><dd>postcard PNG of the view (the <svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg> button)</dd>
           <dt><b>&lt;</b> <b>&gt;</b></dt><dd>world speed · 1× 2× 4× (the <svg class="gi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 5.9 11 12l-7.4 6.1zM13 5.9 20.4 12 13 18.1z"/></svg> pill)</dd>
           <dt><b>M</b></dt><dd>toggle world sounds</dd>
@@ -644,6 +886,7 @@
           <dt><b>JUMP</b></dt><dd>jump · FLOAT up in the water</dd>
           <dt><b><span class="gl">⟳</span></b></dt><dd>new island</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2 3.4 6.6v13.2L9 17.4l6 2.4 5.6-2.4V4.2L15 6.6 9 4.2z"/><path d="M9 4.2v13.2M15 6.6v13.2"/></svg></b></dt><dd>the island map</dd>
+          <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="1.6"/><path d="M8.5 3.5v17"/><path d="M13.5 3.5v6l1.75-1.4L17 9.5v-6"/></svg></b></dt><dd>the field journal · every animal you have met</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6h3.4L8 6.2h8l1.6 2.4H21v10.2H3z"/><circle cx="12" cy="13.4" r="3.5"/></svg></b></dt><dd>postcard PNG of the view</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 5.9 11 12l-7.4 6.1zM13 5.9 20.4 12 13 18.1z"/></svg></b></dt><dd>world speed · 1× 2× 4×</dd>
           <dt><b><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.6 6.8a8 8 0 0 1 0 10.4"/></svg></b></dt><dd>toggle world sounds</dd>
