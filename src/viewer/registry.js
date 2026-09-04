@@ -22,7 +22,7 @@ import { buildPerch } from '../world/frogs.js';
 import {
   buildHermitAssets, buildHermit, shellExtentY, HERMIT_SHELL_TINTS,
 } from '../creatures/hermit.js';
-import { buildTurtleMesh, buildSwimTurtleMesh, buildHatchlingAsset } from '../creatures/turtle.js';
+import { buildTurtleMesh, buildHatchlingAsset } from '../creatures/turtle.js';
 import { speciesLibrary } from '../creatures/species.js';
 import { wigAttribute } from '../creatures/fishcraft.js';
 import { rayGeometry, rayMaterial } from '../creatures/ray.js';
@@ -381,7 +381,12 @@ export const CREATURES = [
     },
   },
   {
-    id: 'turtleNester', label: 'turtle · nesting', section: 'shore', env: 'beach',
+    // The one green turtle: the beach nester and the swimmer at sea share
+    // one anatomy (buildTurtleCore in creatures/turtle.js, in two dress
+    // codes: shadows ashore, the caustic patch under water), so the adult
+    // is one entry with both halves of its life on the buttons. The
+    // hatchling is its own build and keeps its own entry.
+    id: 'turtleNester', label: 'green turtle', section: 'shore', env: 'beach',
     build() {
       const parts = buildTurtleMesh();
       const state = { anim: 'crawl', gait: 0, crawlK: 0 };
@@ -392,6 +397,8 @@ export const CREATURES = [
           { id: 'dig', label: 'dig' },
           { id: 'rest', label: 'rest' },
           { id: 'swim', label: 'swim' },
+          { id: 'sprint', label: 'spooked' },
+          { id: 'breathe', label: 'breathe' },
         ],
         state,
         tick(t, dt) {
@@ -429,15 +436,22 @@ export const CREATURES = [
             parts.backL.rotation.z = 0.08;
             parts.backR.rotation.z = 0.08;
             parts.head.position.y = 0.13 + Math.max(Math.sin(t * 0.5), 0) * 0.05;
-          } else { // swim: front flippers fly like slow wings
-            state.gait += dt * 3.2;
-            parts.frontL.rotation.z = Math.sin(state.gait) * 0.5;
-            parts.frontR.rotation.z = Math.sin(state.gait + Math.PI) * 0.5;
+          } else {
+            // at sea (sealife.js's gaits): the front flippers fly like slow
+            // wings, harder when spooked; up for air the head lifts and the
+            // stroke drops to a scull
+            const a = state.anim;
+            state.gait += dt * (a === 'breathe' ? 1.1 : a === 'sprint' ? 4.4 : 2.4);
+            const fl = Math.sin(state.gait) * 0.55;
+            parts.frontL.rotation.z = fl;
+            parts.frontR.rotation.z = -fl;
             parts.frontL.rotation.y = -0.35;
             parts.frontR.rotation.y = 0.35;
-            parts.group.position.y = 0.25 + Math.sin(t * 1.3) * 0.03;
-            parts.group.rotation.z = 0;
-            parts.head.position.y = 0.13;
+            parts.backL.rotation.z = 0.1 + Math.sin(state.gait * 0.5 + 1.2) * 0.15;
+            parts.backR.rotation.z = -0.1 - Math.sin(state.gait * 0.5 + 1.2) * 0.15;
+            parts.group.position.y = 0.25 + Math.sin(t * 0.8) * 0.05;
+            parts.group.rotation.z = Math.sin(t * 0.5) * 0.05;
+            parts.head.position.y = 0.13 + (a === 'breathe' ? 0.08 : 0);
           }
         },
       };
@@ -1941,37 +1955,6 @@ export const CREATURES = [
           composeAt(inst, 0, WATER + a.h, 0,
             Math.sin(t * 0.25) * 0.22, pitch,
             state.anim === 'escort' ? Math.sin(t * 0.9) * 0.14 : Math.sin(t * 0.4) * 0.06, 1);
-        },
-      };
-    },
-  },
-  {
-    id: 'seaTurtle', label: 'sea turtle', section: 'openwater', env: 'water',
-    build(rand) {
-      const parts = buildSwimTurtleMesh(Math.floor(rand() * 0xffffffff));
-      const state = { anim: 'cruise', gait: 0 };
-      parts.group.position.y = 1.0;
-      return {
-        object: parts.group,
-        anims: [
-          { id: 'cruise', label: 'cruise' },
-          { id: 'sprint', label: 'spooked' },
-          { id: 'breathe', label: 'breathe' },
-        ],
-        state,
-        tick(t, dt) {
-          const rate = state.anim === 'breathe' ? 1.1 : state.anim === 'sprint' ? 4.4 : 2.4;
-          state.gait += dt * rate;
-          const fl = Math.sin(state.gait) * 0.55;
-          parts.frontL.rotation.z = fl;
-          parts.frontR.rotation.z = -fl;
-          parts.frontL.rotation.y = -0.35;
-          parts.frontR.rotation.y = 0.35;
-          parts.backL.rotation.z = 0.1 + Math.sin(state.gait * 0.5 + 1.2) * 0.15;
-          parts.backR.rotation.z = -0.1 - Math.sin(state.gait * 0.5 + 1.2) * 0.15;
-          parts.head.position.y = 0.02 + (state.anim === 'breathe' ? 0.08 : 0);
-          parts.group.position.y = 1.0 + Math.sin(t * 0.8) * 0.05;
-          parts.group.rotation.z = Math.sin(t * 0.5) * 0.05;
         },
       };
     },

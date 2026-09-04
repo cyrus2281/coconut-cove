@@ -582,7 +582,8 @@ where they live rather than by when they were written:
 - **Creatures** — by habitat. The **shore**: crested tern, ghost crab, hermit crab
   (amble / tuck in / moving house, the last one staged between the shell it is
   leaving and the one it is moving into), the gecko on its boulder, and both
-  ends of the turtle's night — the nester (crawl / dig / rest) and a hatchling
+  ends of the turtle's night — the adult green turtle (crawl / dig / rest ashore,
+  swim / spooked / breathe at sea) and a hatchling
   out of the nest. **Forest & interior**: the eclectus pair — emerald cock,
   scarlet hen — flying the same instanced cards the canopy sees, the great
   flying fox (three on a twig: shrouded, fanning, squabbling, or on the wing),
@@ -598,7 +599,7 @@ where they live rather than by when they were written:
   spiny lobster, a sea cucumber (feeding, resting, or packing itself up) and a
   corner of a spotted garden eel colony (swaying / retreating / gone). **Open water**:
   the shark, the whale shark (cruise / filter feed / dive away), the dolphin,
-  the green turtle, the leatherback (cruise / feed / breathe) and the flying fish (wings stowed /
+  the leatherback (cruise / feed / breathe) and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
 - **Flora** — **palms** (a coconut palm, a single frond green or dead),

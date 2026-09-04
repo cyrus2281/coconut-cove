@@ -90,7 +90,10 @@ export const PAGES = [
   },
   {
     id: 'turtle', name: 'green turtle', latin: 'Chelonia mydas', habitat: 'shore',
-    portrait: 'seaTurtle',
+    portrait: 'turtleNester',
+    // spot ids are the spotter's keys (spots.js) and the keys the record is
+    // saved under, so 'seaTurtle' stays although the viewer entry of that
+    // name was folded into the adult's
     spots: [
       { id: 'turtleNester', r: 18, label: 'nesting on the beach' },
       { id: 'hatchling', r: 11, label: 'a hatchling boil' },
