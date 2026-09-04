@@ -22,7 +22,7 @@ import { buildPerch } from '../world/frogs.js';
 import {
   buildHermitAssets, buildHermit, shellExtentY, HERMIT_SHELL_TINTS,
 } from '../creatures/hermit.js';
-import { buildTurtleMesh, buildSwimTurtleMesh, buildHatchlingAsset } from '../creatures/turtle.js';
+import { buildTurtleMesh, buildHatchlingAsset } from '../creatures/turtle.js';
 import { speciesLibrary } from '../creatures/species.js';
 import { wigAttribute } from '../creatures/fishcraft.js';
 import { rayGeometry, rayMaterial } from '../creatures/ray.js';
@@ -39,6 +39,7 @@ import { buildKrait, Trail } from '../creatures/krait.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { hammerheadGeometry, hammerheadMaterial, poseAttribute } from '../creatures/hammerhead.js';
 import { buildDugongMesh } from '../creatures/dugong.js';
+import { buildLeatherbackMesh } from '../creatures/leatherback.js';
 import { buildMantaMesh } from '../creatures/manta.js';
 import { dolphinGeometry, dolphinMaterial, beatAttribute } from '../creatures/dolphin.js';
 import { buildButterflyWings, BUTTERFLY_TINTS } from '../creatures/butterfly.js';
@@ -382,7 +383,12 @@ export const CREATURES = [
     },
   },
   {
-    id: 'turtleNester', label: 'turtle · nesting', section: 'shore', env: 'beach',
+    // The one green turtle: the beach nester and the swimmer at sea share
+    // one anatomy (buildTurtleCore in creatures/turtle.js, in two dress
+    // codes: shadows ashore, the caustic patch under water), so the adult
+    // is one entry with both halves of its life on the buttons. The
+    // hatchling is its own build and keeps its own entry.
+    id: 'turtleNester', label: 'green turtle', section: 'shore', env: 'beach',
     build() {
       const parts = buildTurtleMesh();
       const state = { anim: 'crawl', gait: 0, crawlK: 0 };
@@ -393,6 +399,8 @@ export const CREATURES = [
           { id: 'dig', label: 'dig' },
           { id: 'rest', label: 'rest' },
           { id: 'swim', label: 'swim' },
+          { id: 'sprint', label: 'spooked' },
+          { id: 'breathe', label: 'breathe' },
         ],
         state,
         tick(t, dt) {
@@ -430,15 +438,22 @@ export const CREATURES = [
             parts.backL.rotation.z = 0.08;
             parts.backR.rotation.z = 0.08;
             parts.head.position.y = 0.13 + Math.max(Math.sin(t * 0.5), 0) * 0.05;
-          } else { // swim: front flippers fly like slow wings
-            state.gait += dt * 3.2;
-            parts.frontL.rotation.z = Math.sin(state.gait) * 0.5;
-            parts.frontR.rotation.z = Math.sin(state.gait + Math.PI) * 0.5;
+          } else {
+            // at sea (sealife.js's gaits): the front flippers fly like slow
+            // wings, harder when spooked; up for air the head lifts and the
+            // stroke drops to a scull
+            const a = state.anim;
+            state.gait += dt * (a === 'breathe' ? 1.1 : a === 'sprint' ? 4.4 : 2.4);
+            const fl = Math.sin(state.gait) * 0.55;
+            parts.frontL.rotation.z = fl;
+            parts.frontR.rotation.z = -fl;
             parts.frontL.rotation.y = -0.35;
             parts.frontR.rotation.y = 0.35;
-            parts.group.position.y = 0.25 + Math.sin(t * 1.3) * 0.03;
-            parts.group.rotation.z = 0;
-            parts.head.position.y = 0.13;
+            parts.backL.rotation.z = 0.1 + Math.sin(state.gait * 0.5 + 1.2) * 0.15;
+            parts.backR.rotation.z = -0.1 - Math.sin(state.gait * 0.5 + 1.2) * 0.15;
+            parts.group.position.y = 0.25 + Math.sin(t * 0.8) * 0.05;
+            parts.group.rotation.z = Math.sin(t * 0.5) * 0.05;
+            parts.head.position.y = 0.13 + (a === 'breathe' ? 0.08 : 0);
           }
         },
       };
@@ -1795,6 +1810,50 @@ export const CREATURES = [
     },
   },
   {
+    id: 'leatherback', label: 'leatherback turtle', section: 'openwater', env: 'water',
+    // the hides and the five materials are session-shared; the body, head,
+    // jaw and blades rebuild per view, so the viewer may drop them
+    shared: true,
+    build() {
+      const rig = buildLeatherbackMesh();
+      const swimmer = new THREE.Group();
+      swimmer.add(rig.group);
+      const state = { anim: 'cruise', stroke: 0, power: 1, gape: 0, lift: 0, pitch: 0 };
+      return {
+        object: swimmer,
+        anims: [
+          { id: 'cruise', label: 'cruise' },
+          { id: 'feed', label: 'feed' },
+          { id: 'breathe', label: 'breathe' },
+        ],
+        state,
+        tick(t, dt) {
+          // the gaits world/leatherback.js derives from its state: cruising,
+          // slow powerful synchronized strokes; on a jelly the stroke dies
+          // to a scull and the jaw opens; up for air the head lifts clear
+          const a = state.anim;
+          const powerT = a === 'cruise' ? 1 : a === 'feed' ? 0.35 : 0.45;
+          const gapeT = a === 'feed' ? 0.55 + 0.45 * Math.max(Math.sin(t * 1.4), 0) : 0;
+          const liftT = a === 'breathe' ? 0.42 : a === 'feed' ? -0.12 : 0;
+          const pitchT = a === 'breathe' ? 0.22 : a === 'feed' ? -0.1 : 0;
+          const k = Math.min(dt * 1.6, 1);
+          state.power += (powerT - state.power) * k;
+          state.gape += (gapeT - state.gape) * Math.min(dt * 3, 1);
+          state.lift += (liftT - state.lift) * k;
+          state.pitch += (pitchT - state.pitch) * k;
+          state.stroke += dt * (1.9 + 0.9 * state.power);
+          rig.update({ stroke: state.stroke, power: state.power, gape: state.gape, lift: state.lift });
+          // the body surges and lifts on the downstroke
+          const heave = Math.sin(state.stroke + 0.38 * Math.sin(state.stroke) - 1.2) * 0.03 * state.power;
+          swimmer.position.y = 1.15 + heave + 0.03 * Math.sin(t * 0.5);
+          swimmer.rotation.z = state.pitch + 0.02 * Math.sin(t * 0.7);
+          swimmer.rotation.y = 0.08 * Math.sin(t * 0.11);
+          swimmer.rotation.x = 0.03 * Math.sin(t * 0.23);
+        },
+      };
+    },
+  },
+  {
     id: 'hammerhead', label: 'scalloped hammerhead', section: 'openwater', env: 'water',
     // the hide and the one material are painted once and shared with the
     // school out at the fence; the hull is lofted per view, so the viewer
@@ -1997,37 +2056,6 @@ export const CREATURES = [
           composeAt(inst, 0, WATER + a.h, 0,
             Math.sin(t * 0.25) * 0.22, pitch,
             state.anim === 'escort' ? Math.sin(t * 0.9) * 0.14 : Math.sin(t * 0.4) * 0.06, 1);
-        },
-      };
-    },
-  },
-  {
-    id: 'seaTurtle', label: 'sea turtle', section: 'openwater', env: 'water',
-    build(rand) {
-      const parts = buildSwimTurtleMesh(Math.floor(rand() * 0xffffffff));
-      const state = { anim: 'cruise', gait: 0 };
-      parts.group.position.y = 1.0;
-      return {
-        object: parts.group,
-        anims: [
-          { id: 'cruise', label: 'cruise' },
-          { id: 'sprint', label: 'spooked' },
-          { id: 'breathe', label: 'breathe' },
-        ],
-        state,
-        tick(t, dt) {
-          const rate = state.anim === 'breathe' ? 1.1 : state.anim === 'sprint' ? 4.4 : 2.4;
-          state.gait += dt * rate;
-          const fl = Math.sin(state.gait) * 0.55;
-          parts.frontL.rotation.z = fl;
-          parts.frontR.rotation.z = -fl;
-          parts.frontL.rotation.y = -0.35;
-          parts.frontR.rotation.y = 0.35;
-          parts.backL.rotation.z = 0.1 + Math.sin(state.gait * 0.5 + 1.2) * 0.15;
-          parts.backR.rotation.z = -0.1 - Math.sin(state.gait * 0.5 + 1.2) * 0.15;
-          parts.head.position.y = 0.02 + (state.anim === 'breathe' ? 0.08 : 0);
-          parts.group.position.y = 1.0 + Math.sin(t * 0.8) * 0.05;
-          parts.group.rotation.z = Math.sin(t * 0.5) * 0.05;
         },
       };
     },

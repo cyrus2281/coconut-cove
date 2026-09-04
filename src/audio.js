@@ -1265,6 +1265,92 @@ export class OceanAudio {
     s3.stop(iStart + iDur + 0.03);
   }
 
+  // A leatherback's breath at the surface: a big animal blowing a lungful
+  // out through a wide throat in one long, hollow "hhhaaah" (three quarters of
+  // a second, far longer than the dugong's snort), then a gasped intake nearly
+  // as long before the head goes back under. The blow is the pink bed
+  // resampled up under a lowpass falling from 1.9 kHz to 320 Hz over its
+  // length (a chest emptying, the throat closing) with a broad low peak for
+  // the airway; the intake is highpassed noise under a lowpass that opens as
+  // the lungs fill and shuts as they close. Loud: it carries across the bay.
+  leatherbackBlow(x, z, k = 1) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 140) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = (0.34 + 0.24 * k) / (1 + dist * 0.03);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(this.fx);
+    const noiseBuf = this.noiseBuf;
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const floor = (v) => Math.max(v, 0.0002);
+
+    // the blow
+    const bDur = rand(0.62, 0.84);
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.playbackRate.value = rand(1.3, 1.7);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.7;
+    lp.frequency.setValueAtTime(rand(1700, 2100), now);
+    lp.frequency.exponentialRampToValueAtTime(rand(280, 360), now + bDur);
+    const pk = ctx.createBiquadFilter();
+    pk.type = 'peaking';
+    pk.frequency.value = rand(380, 520);
+    pk.Q.value = 1.1;
+    pk.gain.value = 6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(floor(amp), now + 0.05);
+    g.gain.exponentialRampToValueAtTime(floor(amp * 0.7), now + bDur * 0.4);
+    g.gain.exponentialRampToValueAtTime(floor(amp * 0.3), now + bDur * 0.8);
+    g.gain.exponentialRampToValueAtTime(0.0004, now + bDur);
+    src.connect(lp).connect(pk).connect(g).connect(out);
+    src.start(now, Math.random() * 3, bDur + 0.02);
+    src.stop(now + bDur + 0.03);
+
+    // water off the head as it breaks the surface: a bright spatter in front
+    const sDur = 0.14;
+    const s2 = ctx.createBufferSource();
+    s2.buffer = noiseBuf;
+    s2.playbackRate.value = rand(2.6, 3.4);
+    const hp2 = ctx.createBiquadFilter();
+    hp2.type = 'highpass';
+    hp2.frequency.value = 1500;
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, now);
+    g2.gain.exponentialRampToValueAtTime(floor(amp * 0.3), now + 0.02);
+    g2.gain.exponentialRampToValueAtTime(0.0003, now + sDur);
+    s2.connect(hp2).connect(g2).connect(out);
+    s2.start(now, Math.random() * 3, sDur + 0.02);
+    s2.stop(now + sDur + 0.03);
+
+    // the gasp in: nearly as long, the airway opening then shutting
+    const iStart = now + bDur + rand(0.08, 0.16), iDur = rand(0.5, 0.7);
+    const s3 = ctx.createBufferSource();
+    s3.buffer = noiseBuf;
+    s3.playbackRate.value = rand(1.2, 1.6);
+    const hp3 = ctx.createBiquadFilter();
+    hp3.type = 'highpass';
+    hp3.frequency.value = 380;
+    const lp3 = ctx.createBiquadFilter();
+    lp3.type = 'lowpass';
+    lp3.Q.value = 1.0;
+    lp3.frequency.setValueAtTime(700, iStart);
+    lp3.frequency.exponentialRampToValueAtTime(2200, iStart + iDur * 0.6);
+    lp3.frequency.exponentialRampToValueAtTime(500, iStart + iDur);
+    const g3 = ctx.createGain();
+    g3.gain.setValueAtTime(0.0001, iStart);
+    g3.gain.exponentialRampToValueAtTime(floor(amp * 0.28), iStart + iDur * 0.4);
+    g3.gain.exponentialRampToValueAtTime(0.0003, iStart + iDur);
+    s3.connect(hp3).connect(lp3).connect(g3).connect(out);
+    s3.start(iStart, Math.random() * 3, iDur + 0.02);
+    s3.stop(iStart + iDur + 0.03);
+  }
+
   // how far under the player's head is (0 air → 1 submerged, pre-smoothed)
   setUnderwater(k) {
     this.uwK = k;

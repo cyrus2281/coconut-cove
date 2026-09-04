@@ -491,6 +491,23 @@ Everything is generated at startup from seeded noise — geometry, textures
   drifts away slowly to another patch, and only leaves if you keep pressing
   it (`__beach.dugong()` summons one, `__beach.dugongview()` puts you in the
   water over its meadow).
+- **A leatherback, a few times a month** — on a seeded calendar (two to
+  four quiet days between visits) a leatherback turtle comes in from past
+  the swim fence to eat the moon jellies: a metre and a half of tar-black
+  leathery carapace with no scales and no hard shell, seven ridges running
+  nose to tail in dotted lines of pink-white spots, a pink blaze on the
+  crown, and clawless front flippers spanning close to three metres that
+  beat together in slow, powerful, synchronized strokes (it flies; it does
+  not paddle). It cruises just under the surface over the shallows, the
+  deeply notched W of its upper jaw opens on each bell and the jelly slides
+  into the mouth and is gone, and every minute or two it rises, breaks the
+  surface with its head up and blows a long loud breath before going down
+  for the next. Some days it dives for the deep garden's drift as well. It
+  steers round you the way it steers round a coral head and nothing more:
+  hold still and the whole span slides past within arm's reach. When it has
+  eaten its fill, or emptied the shallows, it heads back out; the drift
+  restocks over the next half day (`__beach.leatherback()` summons one,
+  `__beach.leatherbackview()` puts you in the water ahead of it).
 - **Flying fish** — sprint (`Shift`, or the stick at the rim) along the surface over deep water and a
   handful of them erupt ahead of you: a leap out of the swell, wing-fins
   snapping open, a flat glide of 10-20 m about a metre over the water, the odd
@@ -562,7 +579,7 @@ Everything is generated at startup from seeded noise — geometry, textures
   Nothing in it touches a seeded stream: the deckle rolls off its own private
   sub-seed, and the same seed still regrows the identical island.
 - **The field journal** — `J` (or the 📓 button) opens a paper notebook of
-  every animal you have met: one page per species, forty-two in all, in the
+  every animal you have met: one page per species, forty-three in all, in the
   order a naturalist would walk them (shore, forest, cave, lagoon, reef,
   open water). Seeing an animal writes its page: inside its own distance (a
   dolphin reads from sixty metres, a gecko from nine), inside your view, and
@@ -600,7 +617,8 @@ where they live rather than by when they were written:
 - **Creatures** — by habitat. The **shore**: crested tern, ghost crab, hermit crab
   (amble / tuck in / moving house, the last one staged between the shell it is
   leaving and the one it is moving into), the gecko on its boulder, and both
-  ends of the turtle's night — the nester (crawl / dig / rest) and a hatchling
+  ends of the turtle's night — the adult green turtle (crawl / dig / rest ashore,
+  swim / spooked / breathe at sea) and a hatchling
   out of the nest. **Forest & interior**: the eclectus pair — emerald cock,
   scarlet hen — flying the same instanced cards the canopy sees, the great
   flying fox (three on a twig: shrouded, fanning, squabbling, or on the wing),
@@ -618,7 +636,7 @@ where they live rather than by when they were written:
   the shark, the whale shark (cruise / filter feed / dive away), the scalloped
   hammerhead (cruise / turn / scan), the reef manta (cruise / at the station /
   barrel roll, a fresh belly pattern every reroll), the dolphin,
-  the green turtle and the flying fish (wings stowed /
+  the leatherback (cruise / feed / breathe) and the flying fish (wings stowed /
   snapping open / locked flat for the glide). Poses on buttons throughout
   (fly / fold / crawl / dig / erupt / scramble / burst / breach / bow ride…).
 - **Flora** — **palms** (a coconut palm, a single frond green or dead),
@@ -753,6 +771,8 @@ __beach.hammerheads()           // summon the hammerhead school to its loop at t
 __beach.hammerheadview()        // hang at their depth on the shoreward side of the loop (summons them if it is empty)
 __beach.dugong()                // summon the dugong onto the biggest seagrass meadow (.state() reads its calendar)
 __beach.dugongview()            // float over the meadow it grazes (summons one if it is away)
+__beach.leatherback()           // summon the leatherback onto the jelly drift (.state() reads its calendar and the jellies left)
+__beach.leatherbackview()       // hang in the water ahead of it (summons one if it is away)
 __beach.manta()                 // summon a reef manta to the cleaning station (manta(2) a pair; .state() reads its calendar)
 __beach.mantaview()             // hang in the water beside the station (summons one if none is about)
 __beach.station.state()         // the cleaning station: where it stands, the wrasse pair and their clients
