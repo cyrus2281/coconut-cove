@@ -18,6 +18,7 @@ import { buildPond } from './world/pond.js';
 import { buildFig } from './world/fig.js';
 import { buildForest } from './world/forest.js';
 import { buildCampfire } from './world/campfire.js';
+import { buildTorch } from './world/torch.js';
 import { buildFireflies } from './world/fireflies.js';
 import { buildButterflies } from './world/butterflies.js';
 import { buildBats } from './world/bats.js';
@@ -193,7 +194,8 @@ function worldPhases(w) {
       // other on the beach, and it wants to know where the trunks are
       w.campfire = buildCampfire(w.palms.trees, player);
       scene.add(w.campfire.group);
-      audio.attachFires(w.campfire.fires);
+      // the cave's hearth is a fire too once somebody carries a brand in
+      audio.attachFires(w.cave.hearth ? [...w.campfire.fires, w.cave.hearth] : w.campfire.fires);
       w.fireflies = buildFireflies(player);
       scene.add(w.fireflies.group);
       w.butterflies = buildButterflies(player);
@@ -523,6 +525,7 @@ function disposeWorld() {
   world.maps.biomeTex.dispose();
   if (world.hammock.dispose) world.hammock.dispose(); // DOM hint + listeners
   world.bottles.dispose(); // note overlay + prompt pill + key listener
+  if (torch) torch.drop(); // the fire stays on the old island
   world.swing.dispose();
   if (player.resting) player.resting = false;
   footprints.clear();
@@ -572,6 +575,7 @@ let weather = null;
 let volcano = null;
 let underwater = null;
 let postcard = null;
+let torch = null;
 let building = true; // parks the frame loop until the first island is grown
 
 const loadingEl = document.getElementById('loading');
@@ -699,6 +703,11 @@ async function boot() {
   underwater = buildUnderwater(player, camera, scene, sky, audio);
   scene.add(underwater.group);
   underwater.attachWeather(weather.group);
+
+  // the brand you can carry from a fire: one for the session, hidden until
+  // taken (the warm pass below still compiles its flame with the rest)
+  torch = buildTorch(player, audio, () => world);
+  scene.add(torch.group);
 
   // P (or the camera button) composes the view into a real postcard and
   // downloads it. It only ever reads the world, so it can't disturb a seed.
@@ -991,8 +1000,9 @@ window.addEventListener('keydown', (e) => {
     // whichever you're standing at: a stranded bottle outranks the hammock
     // (you can only be next to both for a step or two), then the swing
     if (!world.bottles.tryInteract()
-      && !(world.hammock.tryToggle && world.hammock.tryToggle())) {
-      world.swing.tryToggle && world.swing.tryToggle();
+      && !(world.hammock.tryToggle && world.hammock.tryToggle())
+      && !(world.swing.tryToggle && world.swing.tryToggle())) {
+      torch.tryInteract(); // last: a brand from whichever fire you stand at
     }
   }
   // B is a hold, not a press: sandcastle.js reads player.keys each frame
@@ -1065,6 +1075,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.bats.update(t, dt);
   world.flyingfoxes.update(t, dt); // after the sky: the camp reads the hour
   world.cave.update(t, dt, player, camera);
+  torch.update(t, dt); // after the cave: it writes the brand's light onto its rock
   world.coconuts.update(t, dt);
   world.bottles.update(t, dt);
   world.coconutCrab.update(t, dt); // after the nuts: it turns one where it lies
@@ -1229,6 +1240,18 @@ window.__beach = {
     breathe: () => world.dugong.breathe(), // send it up for air now
   }),
   get campfire() { return world.campfire; },
+  // the brand: brand() lights one in your hand from anywhere, brand(0) puts
+  // it out, .state() reads heat/flame/wet/tip; hearth() lights the cave's ring
+  brand: Object.assign((h = 1) => { torch.set(h); return torch.state(); }, {
+    state: () => torch.state(),
+    get rig() { return torch; },
+  }),
+  hearth: (lit = true) => {
+    const h = world.cave.hearth;
+    if (!h) return 'no hearth in this cave';
+    if (lit) h.light();
+    return { at: [+h.pos.x.toFixed(1), +h.pos.z.toFixed(1)], k: +h.fireK().toFixed(2) };
+  },
   get forest() { return world.forest; },
   get pandanus() { return world.pandanus; },
   get fireflies() { return world.fireflies; },
