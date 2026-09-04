@@ -89,7 +89,7 @@ export const PAGES = [
     ],
   },
   {
-    id: 'turtle', name: 'green turtle', latin: 'Chelonia mydas', habitat: 'shore',
+    id: 'turtle', name: 'green sea turtle', latin: 'Chelonia mydas', habitat: 'shore',
     portrait: 'turtleNester',
     // spot ids are the spotter's keys (spots.js) and the keys the record is
     // saved under, so 'seaTurtle' stays although the viewer entry of that

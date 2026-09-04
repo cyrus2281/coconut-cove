@@ -133,8 +133,8 @@ export function composeNote(seed) {
   else if (f.cayTop > TIDE.neap + 0.25) pool.push('the cay rides out the neap tides · the king tides take it under');
 
   pool.push(f.turtles === 2
-    ? 'two green turtles haul out on its nights'
-    : 'one green turtle hauls out on its nights');
+    ? 'two green sea turtles haul out on its nights'
+    : 'one green sea turtle hauls out on its nights');
 
   // the cave, which is the one thing on any of these islands a sailor would
   // actually want written down

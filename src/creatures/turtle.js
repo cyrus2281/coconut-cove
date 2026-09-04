@@ -32,12 +32,12 @@ import { uwPatch } from '../world/underwater.js';
 export const TURTLE_CL = 1.0;        // carapace length, metres (a Kimbe green)
 const CL = TURTLE_CL;
 const WMAX = 0.40;                   // half-width at the widest
-const HMAX = 0.17;                   // dome over the rim
-const DMAX = 0.10;                   // plastron under the bridge
-const LIP = 0.03;                    // the bridge: rim to plastron edge
+const HMAX = 0.19;                   // dome over the rim: most of the depth is shell
+const DMAX = 0.055;                  // plastron under the bridge: nearly flat
+const LIP = 0.035;                   // the bridge: rim to plastron edge
 const PW = 0.86;                     // plastron half-width as a share of the rim's
-const HL = 0.17;                     // head, nose to nape
-const HEAD_W = 0.056, HEAD_H = 0.053, HEAD_D = 0.048, HEAD_N = 2.3;
+const HL = 0.20;                     // head, nose to nape
+const HEAD_W = 0.080, HEAD_H = 0.062, HEAD_D = 0.056, HEAD_N = 2.3;
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -144,8 +144,10 @@ function loft(NS, NR, at, uv, outward) {
 // first station is already half the width), the widest point sits just
 // forward of the middle, and the rear rounds off: a heart seen from above
 const wProf = curve([[0, 0], [0.015, 0.50], [0.05, 0.72], [0.14, 0.90], [0.30, 0.99], [0.42, 1.0], [0.58, 0.94], [0.74, 0.78], [0.86, 0.56], [0.95, 0.28], [1, 0]]);
-const hProf = curve([[0, 0], [0.02, 0.22], [0.08, 0.52], [0.2, 0.80], [0.40, 1.0], [0.6, 0.93], [0.78, 0.70], [0.92, 0.38], [1, 0]]);
-const dProf = curve([[0, 0], [0.03, 0.45], [0.12, 0.85], [0.35, 1.0], [0.6, 0.95], [0.8, 0.72], [0.93, 0.35], [1, 0]]);
+// the nuchal edge sits up over the neck, and the plastron is already deep
+// under the shoulders: between them is the opening the neck comes out of
+const hProf = curve([[0, 0.18], [0.02, 0.36], [0.08, 0.56], [0.2, 0.82], [0.40, 1.0], [0.6, 0.93], [0.78, 0.70], [0.92, 0.38], [1, 0]]);
+const dProf = curve([[0, 0.45], [0.04, 0.70], [0.12, 0.90], [0.35, 1.0], [0.6, 0.95], [0.8, 0.72], [0.93, 0.35], [1, 0]]);
 const lipProf = curve([[0, 0], [0.05, 0.5], [0.15, 1], [0.85, 1], [0.95, 0.4], [1, 0]]);
 const NS_B = 56, NR_B = 36;
 // a low arch, flatter over the spine than an ellipse
@@ -168,7 +170,7 @@ function plastronGeometry() {
     const W = WMAX * wProf(u), lip = LIP * lipProf(u);
     let y;
     if (a > PW) y = -lip * (1 - (a - PW) / (1 - PW));
-    else y = -lip - DMAX * dProf(u) * Math.pow(1 - (s / PW) * (s / PW), 0.85);
+    else y = -lip - DMAX * dProf(u) * Math.pow(1 - (s / PW) * (s / PW), 0.45); // a flat floor, not a belly
     out.set(CL * 0.5 - CL * u, y, s * W);
   }, (i, k, out) => out.set(i / NS_B, k / NR_B),
   (p, i, out) => out.set(0, -1, 0));
@@ -177,9 +179,11 @@ function plastronGeometry() {
 // ----------------------------------------------------------- the head
 // nose at t = 0, nape at t = 1: blunt and rounded, the snout drooping a
 // little into the beak
-const hw = curve([[0, 0.08], [0.05, 0.42], [0.15, 0.66], [0.35, 0.86], [0.6, 1.0], [0.85, 0.98], [1, 0.92]]);
-const hh = curve([[0, 0.20], [0.06, 0.50], [0.18, 0.72], [0.4, 0.92], [0.65, 1.0], [0.85, 0.97], [1, 0.90]]);
-const hd = curve([[0, 0.15], [0.06, 0.55], [0.2, 0.80], [0.45, 0.96], [0.7, 1.0], [1, 0.90]]);
+// the profiles close to a point at t = 0: an open first ring is a hole in the
+// beak the sky shows through
+const hw = curve([[0, 0], [0.015, 0.26], [0.05, 0.48], [0.15, 0.72], [0.35, 0.90], [0.6, 1.0], [0.85, 0.98], [1, 0.92]]);
+const hh = curve([[0, 0], [0.015, 0.30], [0.06, 0.50], [0.18, 0.72], [0.4, 0.92], [0.65, 1.0], [0.85, 0.97], [1, 0.90]]);
+const hd = curve([[0, 0], [0.015, 0.28], [0.06, 0.55], [0.2, 0.80], [0.45, 0.96], [0.7, 1.0], [1, 0.90]]);
 const NS_H = 32, NR_H = 28;
 function headRing(t, th, out) {
   const w = HEAD_W * hw(t), h = HEAD_H * hh(t), d = HEAD_D * hd(t);
@@ -198,14 +202,14 @@ function headGeometry() {
 // the neck: a thick root buried in the shoulders easing onto the nape ring
 const NS_N = 10, NR_N = 20;
 function neckGeometry() {
-  const x0 = -0.21, x1 = 0.004;
+  const x0 = -0.17, x1 = 0.004;
   const nape = new THREE.Vector3();
   return loft(NS_N, NR_N, (i, k, out) => {
     const t = i / NS_N, th = -Math.PI + (k / NR_N) * Math.PI * 2;
     const c = Math.cos(th), s = Math.sin(th), e = 2 / 2.2;
     const k2 = sstep(0, 1, t);
-    const rw = 0.078 + (HEAD_W * hw(1) - 0.078) * k2;
-    const rh = c >= 0 ? 0.070 + (HEAD_H * hh(1) - 0.070) * k2 : 0.066 + (HEAD_D * hd(1) - 0.066) * k2;
+    const rw = 0.090 + (HEAD_W * hw(1) - 0.090) * k2;
+    const rh = c >= 0 ? 0.064 + (HEAD_H * hh(1) - 0.064) * k2 : 0.058 + (HEAD_D * hd(1) - 0.058) * k2;
     headRing(1, th, nape);
     out.set(x0 + (x1 - x0) * t,
       rh * Math.sign(c) * Math.pow(Math.abs(c), e) - 0.012 * (1 - t),
@@ -235,14 +239,12 @@ const FRONT = {
   chord: curve([[0, 0.17], [0.12, 0.22], [0.3, 0.21], [0.5, 0.17], [0.7, 0.125], [0.86, 0.075], [0.95, 0.035], [1, 0.003]]),
   le: curve([[0, -0.06], [0.4, -0.07], [0.7, -0.04], [0.9, 0.01], [1, 0.05]]),
   th: curve([[0, 0.020], [0.3, 0.015], [0.6, 0.009], [0.9, 0.004], [1, 0.001]]),
-  claw: 0.56,
 };
 const REAR = {
   len: 0.26, NS: 10, NR: 12,
   chord: curve([[0, 0.12], [0.2, 0.17], [0.5, 0.17], [0.75, 0.14], [0.9, 0.08], [1, 0.003]]),
   le: curve([[0, -0.05], [0.5, -0.07], [1, 0.01]]),
   th: curve([[0, 0.016], [0.5, 0.010], [1, 0.001]]),
-  claw: 0.5,
 };
 function flipperGeometry(spec, m, camber) {
   const { len, NS, NR } = spec;
@@ -499,6 +501,14 @@ function headTexture(seed) {
     }
     ctx.stroke();
   }
+  // the tip of the snout is the loft's pole, where every mosaic seam meets:
+  // paint it as one dark horn cap so no pale star sits on the beak
+  const cap = ctx.createLinearGradient(0, 0, W * 0.05, 0);
+  cap.addColorStop(0, 'rgba(70,74,50,1)');
+  cap.addColorStop(0.6, 'rgba(70,74,50,0.85)');
+  cap.addColorStop(1, 'rgba(70,74,50,0)');
+  ctx.fillStyle = cap;
+  ctx.fillRect(0, 0, W * 0.05, H);
   // nostrils: two dark pits just back from the tip of the snout
   ctx.fillStyle = 'rgba(20,18,12,0.9)';
   for (const sgn of [1, -1]) {
@@ -524,6 +534,15 @@ function flipperTexture(seed) {
       (62 - tip * 20) * (1 - under) + 124 * under,
     ];
   }, true);
+  // the single claw: a small dark horn on the leading edge (v 0 and 1),
+  // a little past halfway out; the tiny cone it used to be stuck out of the
+  // blade like a pin
+  ctx.fillStyle = 'rgba(40,34,24,0.95)';
+  for (const y of [0, H]) {
+    ctx.beginPath();
+    ctx.moveTo(W * 0.545, y - 5); ctx.lineTo(W * 0.575, y - 5); ctx.lineTo(W * 0.58, y); ctx.lineTo(W * 0.575, y + 5); ctx.lineTo(W * 0.545, y + 5);
+    ctx.closePath(); ctx.fill();
+  }
   // the trailing edge darkens
   const g = ctx.createLinearGradient(0, H * 0.35, 0, H * 0.5);
   g.addColorStop(0, 'rgba(26,30,16,0)');
@@ -581,16 +600,15 @@ function buildTurtleCore({ seed, swim }) {
   const eyeMat = patch(new THREE.MeshPhysicalMaterial({
     color: 0x0c0a08, roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05,
   }), 'seaturtle-eye');
-  const hornMat = patch(new THREE.MeshPhysicalMaterial({
-    color: 0x3a3426, roughness: 0.45, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.4,
-  }), 'seaturtle-horn');
 
   const g = new THREE.Group();
   // the brains read head.position.y as an absolute (0.02 at sea, 0.13 ashore),
   // so the body midline sits a centimetre under the head's rest height: ashore
   // that puts the plastron a hair above the sand she is placed on
   const headY = swim ? 0.02 : 0.13;
-  const bodyY = headY - 0.01;
+  // ashore she is placed 5.5 cm over the sand: the body midline sits so the
+  // plastron rests a hair above it; at sea the midline is near the origin
+  const bodyY = swim ? headY - 0.01 : headY - 0.05;
 
   const carapace = new THREE.Mesh(carapaceGeometry(), shellMat);
   carapace.position.y = bodyY;
@@ -600,23 +618,42 @@ function buildTurtleCore({ seed, swim }) {
   plastron.position.y = bodyY;
   g.add(plastron);
 
-  // the head is a group so the eyes and neck duck with it when the brains
-  // lower it (freeze, breathe); its origin is the nape
+  // The head is a group the brains drive through head.position.y: 0.02 at
+  // sea and 0.13 ashore at rest, up to 8 cm more to breathe, 4 cm less to
+  // freeze. That number used to translate a sphere on a stub; a real neck is
+  // rooted inside the shell, so a translation would carry it up through the
+  // carapace. The group therefore pivots at the front rim and turns the
+  // brains' lift into a PITCH of the neck about that rim (updateMatrix below):
+  // the nose rises, the buried root stays put. The neck itself hangs from
+  // the opening between nuchal edge and plastron, below the rim.
+  // the neck's axis hangs 2 cm under the body midline whatever the build
+  const HEAD_PIVOT_X = 0.46, NAPE_X = 0.04, NECK_DROP = bodyY - 0.02 - headY;
   const head = new THREE.Group();
-  head.position.set(0.50, headY, 0);
+  head.position.set(HEAD_PIVOT_X, headY, 0);
   g.add(head);
+  const _hp = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hz = new THREE.Vector3(0, 0, 1);
+  head.updateMatrix = function () {
+    const lift = this.position.y - headY;
+    _hp.set(HEAD_PIVOT_X, headY, 0);
+    _hq.setFromAxisAngle(_hz, lift * 2.5);
+    this.matrix.compose(_hp, _hq, this.scale);
+    this.matrixWorldNeedsUpdate = true;
+  };
   const skull = new THREE.Mesh(headGeometry(), headMat);
+  skull.position.set(NAPE_X, NECK_DROP, 0);
   skull.castShadow = shadows;
   head.add(skull);
   const neck = new THREE.Mesh(neckGeometry(), skinMat);
+  neck.position.set(NAPE_X, NECK_DROP, 0);
   neck.castShadow = shadows;
   head.add(neck);
 
-  const eyeR = 0.014;
+  const eyeR = 0.016;
   for (const sgn of [1, -1]) {
     const at = new THREE.Vector3(), out = new THREE.Vector3();
     headRing(0.42, sgn * 1.05, at);
     out.set(0, at.y, at.z).normalize();
+    at.x += NAPE_X; at.y += NECK_DROP;
     const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 12, 9), eyeMat);
     eye.position.copy(at).addScaledVector(out, -eyeR * 0.4);
     head.add(eye);
@@ -632,30 +669,32 @@ function buildTurtleCore({ seed, swim }) {
   tail.rotation.z = -0.2;
   g.add(tail);
 
-  // the flippers: pivots at the shoulders and hips, blades along local +x so
-  // the brains' rotation.z flaps and rotation.y sweeps them
-  const flipY = bodyY - 0.08;
+  // the flippers: pivots in the bridge band at the shoulders and hips, where
+  // a real flipper comes out of the skin pocket between rim and plastron,
+  // each in a fleshy sleeve so the root reads as a limb leaving a body and
+  // not a blade hung under a shell. Blades run along local +x so the
+  // brains' rotation.z flaps and rotation.y sweeps them.
+  const flipY = bodyY - LIP * 0.5;
   const camber = swim ? 0.08 : 0.12;
-  const mk = (spec, px, pz, splay, m) => {
+  const mk = (spec, px, pz, splay, m, sleeve) => {
     const pivot = new THREE.Group();
     pivot.position.set(px, flipY, pz);
     const f = new THREE.Mesh(flipperGeometry(spec, m, camber), finMat);
     f.castShadow = shadows;
     pivot.add(f);
-    // the claw: a small horn hook on the leading edge, two thirds out
-    const s = spec.claw;
-    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.022, 7), hornMat);
-    claw.position.set(s * spec.len, -camber * s * s * spec.len + 0.002, (spec.le(s) - 0.004) * m);
-    claw.rotation.set(m * Math.PI / 2 - m * 0.35, 0, 0.5);
-    pivot.add(claw);
     pivot.rotation.y = splay * m;
     g.add(pivot);
+    const pocket = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), skinMat);
+    pocket.scale.set(sleeve[0], sleeve[1], sleeve[2]);
+    pocket.position.set(px, flipY + 0.004, pz * 0.96);
+    pocket.castShadow = shadows;
+    g.add(pocket);
     return pivot;
   };
-  const frontL = mk(FRONT, 0.30, 0.30, -0.5, 1);
-  const frontR = mk(FRONT, 0.30, -0.30, -0.5, -1);
-  const backL = mk(REAR, -0.38, 0.22, -2.35, 1);
-  const backR = mk(REAR, -0.38, -0.22, -2.35, -1);
+  const frontL = mk(FRONT, 0.30, 0.335, -0.5, 1, [0.095, 0.04, 0.075]);
+  const frontR = mk(FRONT, 0.30, -0.335, -0.5, -1, [0.095, 0.04, 0.075]);
+  const backL = mk(REAR, -0.33, 0.20, -2.35, 1, [0.07, 0.034, 0.06]);
+  const backR = mk(REAR, -0.33, -0.20, -2.35, -1, [0.07, 0.034, 0.06]);
 
   return { group: g, head, frontL, frontR, backL, backR };
 }

@@ -386,7 +386,7 @@ export const CREATURES = [
     // codes: shadows ashore, the caustic patch under water), so the adult
     // is one entry with both halves of its life on the buttons. The
     // hatchling is its own build and keeps its own entry.
-    id: 'turtleNester', label: 'green turtle', section: 'shore', env: 'beach',
+    id: 'turtleNester', label: 'green sea turtle', section: 'shore', env: 'beach',
     build() {
       const parts = buildTurtleMesh();
       const state = { anim: 'crawl', gait: 0, crawlK: 0 };
