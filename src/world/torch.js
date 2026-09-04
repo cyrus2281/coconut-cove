@@ -1,8 +1,8 @@
 // The brand you carry: a burning stick pulled from a fire (E at a campfire,
 // or at the cave's hearth once it is lit), drawn as flame.js's shared rig at
 // a hand's scale and held out ahead and to the right of the eye. Heat is the
-// whole of its state, 0 (out) to 1 (fresh): it burns down on its own over a
-// quarter of a day, the rain beats it down and drains it wherever nothing is
+// whole of its state, 0 (out) to 1 (fresh): it burns down on its own over two
+// thirds of a day, the rain beats it down and drains it wherever nothing is
 // overhead, spray in the swash sheet costs it, and water past the knee (or a
 // swim) snuffs it outright with a hiss. Its sparks are born moving with the
 // hand and hang in the air behind you as you run.
@@ -18,7 +18,7 @@
 // the player — so it can never disturb another system's stream.
 
 import * as THREE from 'three';
-import { uniforms } from '../core/env.js';
+import { uniforms, DAY_CYCLE_SECONDS } from '../core/env.js';
 import { barkTexture, huskTexture } from '../core/textures.js';
 import { standHeight, waterLevelAt, caveCeil } from './island.js';
 import { runupNow } from './swash.js';
@@ -27,7 +27,7 @@ import { promptRow, onTouchUI } from '../promptpill.js';
 import { EYE } from '../player.js';
 
 const REACH = 2.3;      // how close to a fire E reaches
-const BURN = 180;       // seconds of world time a fresh brand lasts
+const BURN = DAY_CYCLE_SECONDS * 2 / 3; // world seconds a fresh brand lasts: two thirds of a day
 const KNEE = 0.55;      // water this deep over the ground puts it out
 const SHAFT = 0.44;     // the driftwood shaft, hand to the head's foot
 const HEAD_H = 0.13;    // the wrapped head, and how far it stands above the shaft
