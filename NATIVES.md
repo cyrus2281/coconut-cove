@@ -473,7 +473,7 @@ are listed.
 - ★ **Bigeye trevally** tornado schools; bluefin trevally hunting packs;
   giant trevally; rainbow runner; ★ **dogtooth tuna** patrolling alone;
   Spanish mackerel; ★ **barracuda** schools (chevron, pickhandle).
-- **Sharks of the wall** — grey reef and silvertip; ★ **scalloped
+- **Sharks of the wall** — grey reef and silvertip; ✓ **scalloped
   hammerheads** circling a seamount from the blue; whitetips.
 - ★★ **Reef manta** (*Mobula alfredi*) at a cleaning station on a lone
   bommie, queuing and circling; a black morph is photographed there.
@@ -570,8 +570,9 @@ are listed.
   seven-eleven crabs, and the anemones, corals, sponges, fans and whips.
 - **Meadows and sand lanes** — dugong, spotted garden eels, cruising green
   turtles.
-- **Open water and the deep** — blacktip reef shark, whale shark, bigfin reef
-  squid, bottlenose dolphins, flying fish, drowned stone figures.
+- **Open water and the deep** — blacktip reef shark, whale shark, scalloped
+  hammerhead school, bigfin reef squid, bottlenose dolphins, flying fish,
+  drowned stone figures.
 - **Flora** — coconut palm, pandanus, banyan fig, tropical almond, banana,
   tree fern, taro, dune grass, reeds (plus the kapok, a kept exception).
 

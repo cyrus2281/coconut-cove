@@ -51,6 +51,7 @@ import { buildFish } from './world/fish.js';
 import { buildFlyingFish } from './world/flyingfish.js';
 import { buildDolphins } from './world/dolphins.js';
 import { buildWhaleShark } from './world/whaleshark.js';
+import { buildHammerheads } from './world/hammerheads.js';
 import { buildDugong } from './world/dugong.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
@@ -318,6 +319,12 @@ function worldPhases(w) {
       // twice a lunation, on its own seeded calendar and its own stream
       w.whaleshark = buildWhaleShark(player, sky);
       scene.add(w.whaleshark.group);
+      // and the scalloped hammerheads circle the foot of the drop-off just
+      // inside the swim fence, most days from first light to dusk, on their
+      // own seeded calendar and stream (the loop keeps clear of the deep
+      // garden and the drowned stones)
+      w.hammerheads = buildHammerheads(player, sky, [w.reef.deep, w.sculptures.site]);
+      scene.add(w.hammerheads.group);
       // and the dugong grazes the biggest seagrass meadow most days, on its
       // own seeded calendar and stream, snorting at the surface between
       // mouthfuls (it reads the meadows the reef already drew)
@@ -513,7 +520,7 @@ function disposeWorld() {
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
     world.gardeneels.group, world.kraits.group,
-    world.dolphins.group, world.whaleshark.group, world.dugong.group,
+    world.dolphins.group, world.whaleshark.group, world.hammerheads.group, world.dugong.group,
     world.squid.group,
   ]) {
     scene.remove(obj);
@@ -1079,6 +1086,7 @@ function stepFrame(dt, render = true, real = dt) {
   boat.update(t);
   world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.whaleshark.update(t, dt); // after the sky too: its calendar reads the day clock
+  world.hammerheads.update(t, dt); // likewise: in at first light, gone at dusk
   world.dugong.update(t, dt); // likewise: most days, at its seeded hour
   world.fish.update(t, dt);
   world.heron.update(t, dt); // after the fish: it reads where the schools are
@@ -1220,6 +1228,14 @@ window.__beach = {
   whaleshark: Object.assign(() => world.whaleshark.visit(), {
     state: () => world.whaleshark.state(),
     dismiss: () => world.whaleshark.dismiss(),
+  }),
+  // summon the hammerhead school onto its loop at the foot of the drop-off
+  // right now; .state() reads its calendar (and where the loop is) without
+  // summoning, .dismiss() sends it back to the deep
+  hammerheads: Object.assign(() => world.hammerheads.visit(), {
+    state: () => world.hammerheads.state(),
+    dismiss: () => world.hammerheads.dismiss(),
+    list: () => world.hammerheads.list, // the live animals: pos, size, phi
   }),
   // summon the dugong onto the biggest seagrass meadow right now; .state()
   // reads its calendar without summoning, .dismiss() sends it back out
@@ -1545,6 +1561,37 @@ window.__beach = {
     player.yaw = Math.atan2(x - c.x, z - c.z);
     player.pitch = Math.atan2(c.y - eye, Math.hypot(x - c.x, z - c.z));
     return ws.state();
+  },
+  // Hang in the water beside the hammerheads' loop, at their depth, looking
+  // along the drop-off at them (summons the school first if the loop is
+  // empty). `dist` is from the loop's centre ALONG the depth contour, not up
+  // the slope: shoreward of the loop the floor is a 5 m shelf and you would
+  // be looking down at them; beside it you are over the same deep floor and
+  // they come round toward you at eye level. The default sits just outside
+  // their standoff, so they hold their circle; swim closer and it slides away.
+  hammerheadview(dist = 27) {
+    const hh = world.hammerheads;
+    if (hh.center().mode === 'away') hh.visit();
+    const c = hh.center();
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const az = Math.atan2(c.z, c.x);
+    const offC = Math.hypot(c.x, c.z) - shoreRadius(az);
+    // inside the fence, so the teleport sticks (the clamp walks anything
+    // placed past SWIM_MAX back in)
+    const azP = az + dist / Math.hypot(c.x, c.z);
+    const r = shoreRadius(azP) + Math.min(offC, SWIM_MAX - 4);
+    const x = Math.cos(azP) * r, z = Math.sin(azP) * r;
+    // at their depth, a touch above their line (you float up from here:
+    // dive to hold it)
+    const eye = Math.max(Math.min(c.y + 0.6, uniforms.uTide.value - 0.5),
+      islandHeight(x, z) + 0.6);
+    player.pos.set(x, eye, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - c.x, z - c.z);
+    player.pitch = Math.atan2(c.y - eye, Math.hypot(x - c.x, z - c.z));
+    return hh.state();
   },
   // Float at the surface over the seagrass meadow the dugong grazes, looking
   // down at the grass (summons one first if it is away: it comes in from the

@@ -411,6 +411,15 @@ export const PAGES = [
     ],
   },
   {
+    id: 'hammerhead', name: 'scalloped hammerhead', latin: 'Sphyrna lewini', habitat: 'openwater',
+    portrait: 'hammerhead', spots: one('hammerhead', 40),
+    facts: [
+      'the notch in the middle of the hammer, with a smaller one either side, is the scallop that names it',
+      'its eyes sit on the tips of the head, so a swing of the head sweeps the whole water ahead of it',
+      'by day the schools circle seamounts and drop-offs · at dusk they scatter into deep water to hunt',
+    ],
+  },
+  {
     id: 'dolphin', name: 'bottlenose dolphin', latin: 'Tursiops aduncus', habitat: 'openwater',
     portrait: 'dolphin', spots: one('dolphin', 60),
     facts: [
