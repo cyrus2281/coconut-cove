@@ -90,7 +90,10 @@ export const PAGES = [
   },
   {
     id: 'turtle', name: 'green turtle', latin: 'Chelonia mydas', habitat: 'shore',
-    portrait: 'seaTurtle',
+    portrait: 'turtleNester',
+    // spot ids are the spotter's keys (spots.js) and the keys the record is
+    // saved under, so 'seaTurtle' stays although the viewer entry of that
+    // name was folded into the adult's
     spots: [
       { id: 'turtleNester', r: 18, label: 'nesting on the beach' },
       { id: 'hatchling', r: 11, label: 'a hatchling boil' },
@@ -427,6 +430,15 @@ export const PAGES = [
       'the largest fish alive: well past twelve metres and many tonnes',
       'a filter feeder that sieves plankton and small fish through a mouth a metre wide',
       'the pattern of spots on its back is unique, and names each animal to the people who count them',
+    ],
+  },
+  {
+    id: 'leatherback', name: 'leatherback turtle', latin: 'Dermochelys coriacea', habitat: 'openwater',
+    portrait: 'leatherback', spots: one('leatherback', 40),
+    facts: [
+      'the largest turtle alive, and the only one without a hard shell: a leathery black hide over seven ridges',
+      'it lives on jellyfish, diving past a kilometre for them, and the pink patch on its crown names each animal',
+      'the Huon coast is the western Pacific’s second-largest rookery, and they nest on islands in Kimbe Bay itself',
     ],
   },
   {
