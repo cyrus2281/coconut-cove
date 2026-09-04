@@ -617,6 +617,26 @@
     }
     #notebook.single .jbook::before { display: none; }
     #notebook.single .jbook::after { left: 0; }
+    /* the ribbon bookmark: a tab of red cloth hanging over the top of the
+       right page (the only page, on a phone), between the running header's
+       habitat and its page number. It goes away on the contents itself,
+       and stays under the turning leaf. */
+    .jribbon {
+      position: absolute; z-index: 2; top: 0;
+      left: calc(var(--pw) * 1.5 - var(--fs) * 2.6);
+      width: calc(var(--fs) * 5.2); height: calc(var(--fs) * 2.15);
+      padding: 0 0 calc(var(--fs) * 0.4); border: 0; cursor: pointer;
+      font-family: ui-monospace, Menlo, monospace; font-size: 0.6em; letter-spacing: 0.14em;
+      color: rgba(255, 240, 225, 0.92);
+      background: linear-gradient(to right, #a83326, #c4463a 48%, #a83326);
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+      transition: transform 0.2s, opacity 0.2s;
+    }
+    .jribbon:hover { transform: translateY(3px); }
+    #notebook.single .jribbon { left: calc(var(--pw) * 0.5 - var(--fs) * 2.6); }
+    #notebook.on-contents .jribbon { opacity: 0; pointer-events: none; }
+    body.touch-ui .jribbon { height: calc(var(--fs) * 2.7); }
 
     /* ---- what is written on the pages ---- */
     .jhead {

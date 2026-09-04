@@ -52,7 +52,7 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `Tab` | unfold the island map, a hand-drawn parchment survey of this island (same as the map button bottom-right; `Tab` or `esc` folds it away) |
-| `J` | **field journal**: a paper notebook of every animal you have met, one page per species, each with an ink sketch drawn from its own mesh, its name and three true facts (same as the 📓 button bottom-right; arrows or a drag turn the pages, a name in the contents jumps, `esc` or `J` closes it) |
+| `J` | **field journal**: a paper notebook of every animal you have met, one page per species, each with an ink sketch drawn from its own mesh, its name and three true facts (same as the 📓 button bottom-right; arrows or a drag turn the pages, a name in the contents jumps, the red ribbon or `C` brings you back to the contents, `esc` or `J` closes it) |
 | `P` | **postcard**: compose the view into a framed PNG and download it (same as the 📷 button top-right) |
 | `<` `>` | world speed: `1×` `2×` `4×`, each rung halving the day (same as the ⏩ pill top-middle, which cycles on click). It multiplies the world's clock, so everything quickens together and in step: the sun and the tide, the weather, the animals, a coconut mid-fall, your own stride. `<` and `>` stop at the ends; the pill wraps |
 | `M` | toggle ocean sound |
@@ -547,8 +547,9 @@ Everything is generated at startup from seeded noise — geometry, textures
   and follows you from island to island (the cast is the same on every
   seed). A landscape window gets the two-page spread, a portrait one a
   single page; pages turn with a drag, a swipe, the arrow keys or a click
-  on the outer edge, and a name in the contents riffles a few blank leaves
-  and lands on its entry.
+  on the outer edge, a name in the contents riffles a few blank leaves and
+  lands on its entry, and the red ribbon bookmark over the page (or `C`)
+  brings you straight back to the contents from anywhere in the book.
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
   zones, cay bearing, lagoon, big fig, landmarks, palms, scatter and fauna
   homes. Same seed, same island, every time — and the ⟳ / `R` button pins

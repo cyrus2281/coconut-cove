@@ -53,14 +53,22 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
     front: el('div', 'jsheet', front),
     back: el('div', 'jsheet', back),
   };
+  // the ribbon bookmark: a tab of red cloth over the top of the page on
+  // every spread but the contents, and the quick way back there from deep
+  // in the book (C and Home do the same from the keyboard)
+  const ribbon = el('button', 'jribbon', book);
+  ribbon.type = 'button';
+  ribbon.textContent = 'contents';
+  ribbon.title = 'back to the contents (C)';
+  ribbon.setAttribute('aria-label', 'back to the contents');
   const closeBtn = el('button', null, root);
   closeBtn.id = 'notebookClose';
   closeBtn.title = 'close (esc)';
   closeBtn.setAttribute('aria-label', 'close the journal');
   closeBtn.textContent = '✕';
   const hint = el('div', 'jhint', root);
-  hint.innerHTML = '<span class="kb">← → turn the page · click a name in the contents · esc or J closes</span>'
-    + '<span class="tc">swipe to turn · tap a name in the contents · tap the dim to close</span>';
+  hint.innerHTML = '<span class="kb">← → turn the page · click a name in the contents · the ribbon or C brings you back · esc or J closes</span>'
+    + '<span class="tc">swipe to turn · tap a name in the contents · the ribbon brings you back · tap the dim to close</span>';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', 'field journal');
@@ -201,6 +209,7 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
     if (it.kind === 'entry' && data.unlocked(it.id)) onVisit(it.id);
     root.classList.toggle('at-start', cur === 0);
     root.classList.toggle('at-end', cur === items.length - 1);
+    root.classList.toggle('on-contents', it.kind === 'toc'); // no ribbon on the contents
   }
 
   // ---------------------------------------------------------------- the leaf
@@ -328,7 +337,7 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   let drag = null;
   book.addEventListener('pointerdown', (e) => {
     if (!open || turning || e.button !== 0) return;
-    if (e.target.closest('a.jrow')) return;
+    if (e.target.closest('a.jrow, .jribbon')) return; // links and the ribbon are clicks, not drags
     drag = { x0: e.clientX, y0: e.clientY, mode: null, target: -1, vx: 0, lastX: e.clientX, lastT: performance.now() };
     try { book.setPointerCapture(e.pointerId); } catch (_) { /* fine */ }
   });
@@ -388,6 +397,7 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   book.addEventListener('pointerup', endDrag);
   book.addEventListener('pointercancel', () => endDrag(null));
   book.addEventListener('click', (e) => {
+    if (e.target.closest('.jribbon')) { jump(0); return; }
     const a = e.target.closest('a.jrow[data-entry]');
     if (!a) return;
     e.preventDefault();
