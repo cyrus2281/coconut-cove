@@ -39,7 +39,7 @@ const TH = 0.19;                  // half-width of the head (span fraction)
 const TS = 0.26;                  // the shoulder: where the wing's leading edge begins, behind the head
 const TR = 0.08;                  // half-width of the body's rear lobe at the tail root
 const TA = 0.24;                  // the axil: where the wing's trailing edge meets the body
-const LOBE_L = 0.5, LOBE_W = 0.145;
+const LOBE_L = 0.52, LOBE_W0 = 0.16, LOBE_T0 = 0.034;
 const LOBE_ROOT = [0.76, -0.01, 0.30];
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -52,17 +52,21 @@ const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t 
 // begin and sweep to the tips. Behind, each wing's trailing edge curves
 // forward into the body in a concave axil, and the body's own rear lobe
 // (the pelvic region) runs on back to the tail root.
+// Seen from above the wing is falcate: a near-straight leading edge swept
+// back to a tip standing at 72% of the disc's length, and a trailing edge
+// that bows FORWARD (concave) all the way from the axil to the tip, so the
+// wing narrows into a sickle instead of a bat's triangle.
 function xLE(t) {
   if (t <= TH) return XF - 0.14 * Math.pow(t / TH, 3);
   if (t <= TS) return 0.81 - 0.21 * sstep(TH, TS, t);
   const q = (t - TS) / (1 - TS);
-  return 0.60 - 1.05 * q + 0.10 * Math.sin(Math.PI * q);
+  return 0.60 - 1.02 * q + 0.03 * Math.sin(Math.PI * q);
 }
 function xTE(t) {
   if (t <= TR) return XT + 0.12 * Math.pow(t / TR, 2);
-  if (t <= TA) return -0.83 + 0.33 * Math.sqrt((t - TR) / (TA - TR)); // the concave axil
+  if (t <= TA) return -0.83 + 0.11 * Math.sqrt((t - TR) / (TA - TR)); // the concave axil
   const q = (t - TA) / (1 - TA);
-  return -0.50 + 0.05 * q - 0.10 * Math.sin(Math.PI * q);
+  return -0.72 + 0.30 * q + 0.10 * Math.sin(Math.PI * q);
 }
 // half-thickness across the span: the body core, then a thin wing
 const halfH = (t) => 0.20 * (1 - sstep(0.10, 0.40, t)) + 0.075 * Math.pow(1 - t, 1.3);
@@ -230,38 +234,48 @@ function mouthGeometry() {
 }
 
 // ------------------------------------------------------------- the lobes
-// Both lobes in one buffer, two sheets each; positions are rewritten by
-// lobeWrite for a given curl (0 = flat paddles angled down and in, the
-// feeding funnel; 1 = rolled into horns pointing forward).
-const LA = 10, LB = 8;
+// Both lobes in one buffer, each a closed loft: a fleshy paddle, broad and
+// thick where it grows out of the head's corner, thinning to a rounded tip,
+// with a lens section so its edges are fine and its middle has meat. Its
+// outer face wears the back's dark skin, its inner face the belly's white.
+// lobeWrite poses it for a given curl: 0 is the feeding funnel (paddles
+// held forward and down, faces to each other, curving in a little toward
+// the tip), 1 rolls each into the forward-pointing horn of a cruising
+// manta, the scroll tightening from an open trough at the root to a cone
+// at the tip.
+const LA = 14, LM = 12;
 const _d = new THREE.Vector3(), _e1 = new THREE.Vector3(), _e2 = new THREE.Vector3(),
-  _n = new THREE.Vector3(), _o = new THREE.Vector3();
+  _n = new THREE.Vector3(), _o = new THREE.Vector3(), _c = new THREE.Vector3(), _dir = new THREE.Vector3();
+// half-width along the paddle: broad root, gentle taper, an elliptical tip
+function lobeW(a) {
+  const tip = a < 0.7 ? 1 : Math.sqrt(Math.max(1 - ((a - 0.7) / 0.3) ** 2, 0));
+  return LOBE_W0 * (1 - 0.18 * a) * Math.max(tip, 0.03);
+}
+const lobeT = (a) => LOBE_T0 * Math.pow(1 - a, 0.9) + 0.005; // half-thickness
+
 function lobeGeometry() {
-  const V = 2 * 2 * (LA + 1) * (LB + 1);
+  const ring = LM + 1, V = 2 * (LA + 1) * ring;
   const P = new Float32Array(V * 3), UV = [], WG = [], I = [];
   let base = 0;
   for (const sd of [1, -1]) {
-    for (const sheet of [0, 1]) {
-      const first = base;
-      for (let ia = 0; ia <= LA; ia++) {
-        const a = ia / LA;
-        for (let ib = 0; ib <= LB; ib++) {
-          const b = -1 + (2 * ib) / LB;
-          // skin: the paddle's footprint on the sheet, dark on the outer face,
-          // pale on the inner one
-          const x = LOBE_ROOT[0] + LOBE_L * a, z = sd * (LOBE_ROOT[2] + b * LOBE_W * 0.5);
-          UV.push(uvU(z), uvV(x, sheet === 1));
-          WG.push(0.17, 0, 0);
-          base++;
-        }
+    const first = base;
+    for (let ia = 0; ia <= LA; ia++) {
+      const a = ia / LA;
+      // skin: sampled ahead of the lip line, so no lip paint crosses the lobe
+      const x = LOBE_ROOT[0] + 0.14 + LOBE_L * a;
+      for (let im = 0; im <= LM; im++) {
+        const phi = (im / LM) * Math.PI * 2;
+        const inward = Math.sin(phi) > 1e-6 || (im === LM);
+        const z = sd * (LOBE_ROOT[2] + Math.cos(phi) * lobeW(a) * 0.35);
+        UV.push(uvU(z), uvV(x, inward));
+        WG.push(0.17, 0, 0);
+        base++;
       }
-      for (let ia = 0; ia < LA; ia++) {
-        for (let ib = 0; ib < LB; ib++) {
-          const p = first + ia * (LB + 1) + ib, q = p + 1, r = p + LB + 1, s = r + 1;
-          // the outer sheet faces out (+z on the +z lobe), the inner in
-          const out = (sheet === 0) === (sd > 0);
-          if (out) I.push(p, r, q, q, r, s); else I.push(p, q, r, q, s, r);
-        }
+    }
+    for (let ia = 0; ia < LA; ia++) {
+      for (let im = 0; im < LM; im++) {
+        const p = first + ia * ring + im, q = p + 1, r = p + ring, s2 = r + 1;
+        I.push(p, r, q, q, r, s2);
       }
     }
   }
@@ -277,36 +291,42 @@ function lobeGeometry() {
 function lobeWrite(geo, curl) {
   const P = geo.attributes.position.array;
   const k = clamp(curl, 0, 1);
+  const step = LOBE_L / LA;
   let o = 0;
   for (const sd of [1, -1]) {
-    // the long axis lifts and straightens as the lobe rolls; the paddle's
-    // width runs up, canted in toward the mouth when it is open
-    _d.set(1, -0.30 + 0.36 * k, sd * (0.10 - 0.16 * k)).normalize();
-    _e1.set(0, 1, -sd * 0.45 * (1 - k));
+    // the root frame: the funnel paddle points forward and down and flares a
+    // little outward; the horn points forward, level, converging slightly
+    _d.set(1, -0.55 + 0.63 * k, sd * (0.18 - 0.22 * k)).normalize();
+    // the paddle's width runs up, canted a touch when it is open
+    _e1.set(0, 1, -sd * 0.25 * (1 - k));
     _e1.addScaledVector(_d, -_e1.dot(_d)).normalize();
-    _e2.crossVectors(_d, _e1).multiplyScalar(-sd); // the roll turns inward
-    const kc = k * 1.15; // a full roll is a horn about 8 cm across, not a straw
-    for (const sheet of [0, 1]) {
-      const sg = sheet === 0 ? -1 : 1; // the outer (dark) sheet sits away from the mouth
-      for (let ia = 0; ia <= LA; ia++) {
-        const a = ia / LA;
-        const w = LOBE_W * (1 - 0.3 * a);
-        const th0 = 0.007 * (1 - 0.4 * a);
-        for (let ib = 0; ib <= LB; ib++) {
-          const b = -1 + (2 * ib) / LB;
-          if (kc < 0.02) {
-            _o.copy(_e1).multiplyScalar(w * b);
-            _n.copy(_e2);
-          } else {
-            const th = b * Math.PI * kc;
-            const R = (w / (Math.PI * kc)) * (1 - 0.16 * Math.abs(th) / Math.PI);
-            _o.copy(_e1).multiplyScalar(R * Math.sin(th)).addScaledVector(_e2, R * (1 - Math.cos(th)));
-            _n.copy(_e1).multiplyScalar(-Math.sin(th)).addScaledVector(_e2, Math.cos(th));
-          }
-          P[o++] = LOBE_ROOT[0] + _d.x * LOBE_L * a + _o.x + _n.x * th0 * sg;
-          P[o++] = LOBE_ROOT[1] + _d.y * LOBE_L * a + _o.y + _n.y * th0 * sg;
-          P[o++] = sd * LOBE_ROOT[2] + _d.z * LOBE_L * a + _o.z + _n.z * th0 * sg;
+    _e2.crossVectors(_d, _e1).multiplyScalar(-sd); // toward the mouth
+    _c.set(LOBE_ROOT[0], LOBE_ROOT[1], sd * LOBE_ROOT[2]);
+    for (let ia = 0; ia <= LA; ia++) {
+      const a = ia / LA;
+      // the open paddle curves in toward the funnel's centre along its length
+      const bend = (1 - k) * 0.42 * a * a;
+      _dir.copy(_d).multiplyScalar(Math.cos(bend)).addScaledVector(_e2, Math.sin(bend));
+      if (ia) _c.addScaledVector(_dir, step);
+      const w = lobeW(a), th = lobeT(a);
+      // the scroll: an open trough at the root, a cone by the tip
+      const kc = k * (0.7 + 0.95 * a);
+      for (let im = 0; im <= LM; im++) {
+        const phi = (im / LM) * Math.PI * 2;
+        const b = Math.cos(phi);
+        const lens = Math.sin(phi) * th * (1 - 0.35 * Math.abs(b));
+        if (kc < 0.02) {
+          _o.copy(_e1).multiplyScalar(w * b);
+          _n.copy(_e2);
+        } else {
+          const thr = b * Math.PI * kc;
+          const R = (w / (Math.PI * kc)) * (1 - 0.16 * Math.abs(thr) / Math.PI);
+          _o.copy(_e1).multiplyScalar(R * Math.sin(thr)).addScaledVector(_e2, R * (1 - Math.cos(thr)));
+          _n.copy(_e1).multiplyScalar(-Math.sin(thr)).addScaledVector(_e2, Math.cos(thr));
         }
+        P[o++] = _c.x + _o.x + _n.x * lens;
+        P[o++] = _c.y + _o.y + _n.y * lens;
+        P[o++] = _c.z + _o.z + _n.z * lens;
       }
     }
   }
@@ -386,11 +406,10 @@ export function mantaSkin(patternSeed, morph = false) {
     // back and out over the wing roots, their fronts meeting on the midline
     // in a shallow Y that fades toward the tail
     ctx.save();
-    ctx.shadowColor = 'rgba(150,160,164,0.6)';
-    ctx.shadowBlur = 60;
+    ctx.filter = 'blur(22px)'; // dust, not paint: no edge anywhere on the patch
     for (const sd of [1, -1]) {
       // a soft wedge: broad over the wing root, drawn to a point behind the eye
-      ctx.fillStyle = 'rgba(146,156,160,0.38)';
+      ctx.fillStyle = 'rgba(146,156,160,0.5)';
       ctx.beginPath();
       ctx.moveTo(px(sd * 0.12), py(0.70, 0));
       ctx.quadraticCurveTo(px(sd * 0.42), py(0.30, 0), px(sd * 0.92), py(-0.12, 0));
@@ -401,11 +420,11 @@ export function mantaSkin(patternSeed, morph = false) {
     }
     // the stem of the Y, fading back along the midline
     const yg = ctx.createLinearGradient(0, py(0.72, 0), 0, py(0.0, 0));
-    yg.addColorStop(0, 'rgba(146,156,160,0.45)');
+    yg.addColorStop(0, 'rgba(146,156,160,0.55)');
     yg.addColorStop(1, 'rgba(146,156,160,0)');
     ctx.fillStyle = yg;
     ctx.fillRect(px(-0.09), py(0.72, 0), px(0.09) - px(-0.09), py(0.0, 0) - py(0.72, 0));
-    ctx.restore();
+    ctx.restore(); // drops the blur filter with the rest
     // the white underside wraps a hair over the leading edge
     ctx.lineCap = 'butt';
     ctx.strokeStyle = 'rgba(205,212,212,0.42)';
