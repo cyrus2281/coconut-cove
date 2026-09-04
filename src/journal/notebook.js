@@ -101,7 +101,7 @@ export function buildNotebook({ data, portraits, onVisit, onClose }) {
   function tocHTML(half) {
     const habs = half === 0 ? HABITATS.slice(0, 4) : HABITATS.slice(4);
     let s = head('contents', null);
-    if (half === 0) s += '<h2 class="jtitle">a field journal<br>of the cove</h2>';
+    if (half === 0) s += '<h2 class="jtitle">a field journal of the cove</h2>';
     s += '<div class="jtoc">';
     for (const [key, label] of habs) {
       s += `<h3>${esc(label)}</h3>`;

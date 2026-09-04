@@ -75,10 +75,11 @@
     #credit:hover { opacity: 1; }
     #credit svg { display: block; }
 
-    /* the guide button, always reachable, title screen included. Its own
-       corner: ⟳ owns the left one and the mute button the bottom right */
+    /* the guide button, always reachable, title screen included. It shares
+       the top-right corner with the sound toggle (rightmost) and the camera;
+       ⟳ owns the left one, the map and the journal the bottom right */
     #help {
-      position: fixed; right: 14px; top: 12px; z-index: 20;
+      position: fixed; right: 55px; top: 12px; z-index: 20;
       width: 33px; height: 33px;
       font-family: ui-monospace, Menlo, monospace;
       font-size: 15px; line-height: 1;
@@ -92,13 +93,39 @@
       -webkit-user-select: none; user-select: none;
     }
     #help:hover { background: rgba(255, 235, 200, 0.26); }
-    /* a thumb needs a bigger target than a mouse pointer does */
-    body.touch-ui #help { width: 42px; height: 42px; font-size: 18px; }
+    /* on a touchscreen the three top-right buttons draw a little smaller
+       than the thumb controls want, and grow an invisible margin instead
+       (below, with the camera's), so the target stays thumb-sized */
+    body.touch-ui #help { width: 36px; height: 36px; font-size: 16px; right: 58px; }
+
+    /* the sound toggle: the rightmost of the top-right cluster, in the same
+       round language as ? and the camera. Always up, title screen included,
+       so the surf can be hushed before you walk out into it. */
+    #mute {
+      position: fixed; right: 14px; top: 12px; z-index: 20;
+      width: 33px; height: 33px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: rgba(255, 255, 255, 0.85);
+      background: rgba(10, 25, 35, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      transition: background 0.25s;
+      -webkit-user-select: none; user-select: none;
+    }
+    #mute:hover { background: rgba(255, 235, 200, 0.26); }
+    #mute svg { display: block; }
+    #mute .off { display: none; }
+    #mute.muted .on { display: none; }
+    #mute.muted .off { display: block; }
+    body.touch-ui #mute { width: 36px; height: 36px; }
+    body.touch-ui #mute svg { width: 19px; height: 19px; }
 
     /* postcard button: the same round language as ?, parked just left of it
        (top right is the only corner no thumb control ever reaches) */
     #postcard {
-      position: fixed; right: 55px; top: 12px; z-index: 20;
+      position: fixed; right: 96px; top: 12px; z-index: 20;
       width: 33px; height: 33px;
       display: inline-flex; align-items: center; justify-content: center;
       color: rgba(255, 255, 255, 0.85);
@@ -115,8 +142,12 @@
     /* nothing to photograph from the title screen: it appears with the
        chart and the ⟳ button, once you walk out */
     #postcard.hidden { display: none; }
-    body.touch-ui #postcard { width: 42px; height: 42px; right: 64px; }
-    body.touch-ui #postcard svg { width: 23px; height: 23px; }
+    body.touch-ui #postcard { width: 36px; height: 36px; right: 102px; }
+    body.touch-ui #postcard svg { width: 20px; height: 20px; }
+    /* the thumb target the smaller buttons gave up, back as an invisible rim */
+    body.touch-ui #help::after, body.touch-ui #mute::after, body.touch-ui #postcard::after {
+      content: ''; position: absolute; inset: -7px;
+    }
 
     /* the shutter: one white blink as the frame is taken. Over everything
        but the hammock's blackout, and never in the shot itself (the card is
@@ -265,7 +296,7 @@
     #jumpBtn {
       position: absolute;
       right: calc(28px + env(safe-area-inset-right));
-      /* clear of the map / sound buttons in the HUD below (top edge 46px) */
+      /* clear of the map / journal buttons in the HUD below (top edge 46px) */
       bottom: calc(56px + env(safe-area-inset-bottom));
       width: 88px; height: 88px; border-radius: 50%;
       font-size: 15px; letter-spacing: 0.12em;
@@ -329,16 +360,16 @@
       font-family: ui-monospace, Menlo, monospace; font-size: 12px;
       color: rgba(255, 255, 255, 0.75);
     }
-    #mute, #chart, #journal {
+    #chart, #journal {
       background: rgba(10, 25, 35, 0.4); color: rgba(255, 255, 255, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px;
       width: 38px; height: 34px; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
       transition: background 0.25s;
     }
-    #mute:hover, #chart:hover, #journal:hover { background: rgba(255, 235, 200, 0.26); }
+    #chart:hover, #journal:hover { background: rgba(255, 235, 200, 0.26); }
     #chart.hidden, #journal.hidden { display: none; }
-    #mute svg, #chart svg, #journal svg { display: block; }
+    #chart svg, #journal svg { display: block; }
     /* the journal's unread mark: a red dot on the book while a page you have
        not turned to yet is still marked new */
     #journal { position: relative; }
@@ -654,7 +685,7 @@
         'Lucida Handwriting', 'Bradley Hand', cursive;
       font-weight: normal; color: var(--pen); line-height: 1.15;
     }
-    .jtitle { font-size: 1.55em; margin: 0.1em 0 0.35em; }
+    .jtitle { font-size: 1.55em; margin: 0.1em 0 0.4em; white-space: nowrap; }
     .jname { font-size: 1.75em; margin: 0 0 0.1em; }
     /* the contents list 42 animals over two pages: the rows are set tight
        so the fullest habitat column still lands inside its page */
@@ -800,6 +831,20 @@
   </button>
 
   <button id="help" title="controls (H)" aria-label="controls">?</button>
+  <button id="mute" title="toggle ocean sound (M)" aria-label="toggle ocean sound">
+    <svg class="on" width="18" height="18" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/>
+      <path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/>
+      <path d="M18.6 6.8a8 8 0 0 1 0 10.4"/>
+    </svg>
+    <svg class="off" width="18" height="18" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/>
+      <path d="M16.4 9.6l5 5"/>
+      <path d="M21.4 9.6l-5 5"/>
+    </svg>
+  </button>
 
   <button id="regen" class="hidden" title="grow a brand-new island with R (the seed goes in the URL)">
     <span class="glyph">⟳</span>new island <b>R</b>
@@ -856,20 +901,6 @@
         <rect x="5" y="3.5" width="14" height="17" rx="1.6"/>
         <path d="M8.5 3.5v17"/>
         <path d="M13.5 3.5v6l1.75-1.4L17 9.5v-6"/>
-      </svg>
-    </button>
-    <button id="mute" title="toggle ocean sound (M)">
-      <svg class="on" width="18" height="18" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/>
-        <path d="M16 9.2a4.2 4.2 0 0 1 0 5.6"/>
-        <path d="M18.6 6.8a8 8 0 0 1 0 10.4"/>
-      </svg>
-      <svg class="off" width="18" height="18" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor" stroke="none"/>
-        <path d="M16.4 9.6l5 5"/>
-        <path d="M21.4 9.6l-5 5"/>
       </svg>
     </button>
   </div>
