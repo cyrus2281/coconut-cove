@@ -199,6 +199,34 @@ The cave is the only place on the island where the ground is not a function of
   trying for four seconds is put on its hook, because a colony that never lands
   is a colony that never sleeps.
 
+## The field journal (src/journal/)
+
+- One page per SPECIES, keyed by registry id (`entries.js`), in the
+  /components rail's habitat order. A new animal needs its registry entry
+  (that is where the plate is drawn from), a page with real facts of the
+  real animal, and a spotter (`spots.js`) that walks its live positions.
+  A build that carries furniture (the tree frog's reed) names it in the
+  page's `plateSkip`, so the plate frames the animal and the furniture runs
+  off the edge; hidden helper meshes are already left out.
+  The spotter reads what the brains already expose (lists, `pos()`, named
+  meshes and instance matrices); it never asks a brain to change, and it
+  draws no seeded `rand()`, so it is gate-legal and runs at 5Hz on the
+  world clock. A renamed group or a brain that stops exposing its list
+  fails SILENTLY (the animal can no longer be found): `__beach.journal
+  .survey()` lists every spot's nearest distance and is the check.
+- Plates are drawn on demand, only while the book is open (the player is
+  parked, so the frame it costs cannot be felt), from a dynamic import of
+  the viewer registry. Never import the registry statically into main.js,
+  and never draw plates at boot or mid-game.
+- The record lives in localStorage (`cove-journal-v1`) and follows the
+  player across islands. A page is `new` until it has been turned to AND
+  the book closed; the red dot on the J button reads that state. Anything
+  that unlocks a page must go through `onSeen` so the toast bundling, the
+  stamp and the dot stay in step.
+- The book follows the guide/atlas contract: refuses while `building`,
+  asleep or over a note; parks the player, releases pointer lock, owns the
+  keyboard while open, hands the mouse back on close.
+
 ## Mesh structure
 
 - Never merge a scattered family into one island-spanning mesh: its

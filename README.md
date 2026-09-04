@@ -52,11 +52,12 @@ favorite with `http://localhost:5173/?seed=12345`.
 | `B` | hold on dry sand to build a sandcastle (~6 s, three passes) |
 | `R` | grow a brand-new island (same as the ⟳ button, seed lands in the URL) |
 | `Tab` | unfold the island map, a hand-drawn parchment survey of this island (same as the map button bottom-right; `Tab` or `esc` folds it away) |
+| `J` | **field journal**: a paper notebook of every animal you have met, one page per species, each with an ink sketch drawn from its own mesh, its name and three true facts (same as the 📓 button bottom-right; arrows or a drag turn the pages, a name in the contents jumps, the red ribbon or `C` brings you back to the contents, `esc` or `J` closes it) |
 | `P` | **postcard**: compose the view into a framed PNG and download it (same as the 📷 button top-right) |
 | `<` `>` | world speed: `1×` `2×` `4×`, each rung halving the day (same as the ⏩ pill top-middle, which cycles on click). It multiplies the world's clock, so everything quickens together and in step: the sun and the tide, the weather, the animals, a coconut mid-fall, your own stride. `<` and `>` stop at the ends; the pill wraps |
 | `M` | toggle ocean sound |
 | `H` | open the full controls guide (same as the `?` button top-right; `esc` closes it) |
-| touch | 📱 on-screen joystick + JUMP, drag the world to look (auto-enables on first touch). The stick is a throttle, not a switch: its reach off centre is your gait, from a stroll near the middle to a flat sprint with the knob against the rim (the ring lights up when it gets there). Contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The map button bottom-right unfolds the island map (tap the dim, or the pill, to fold it away); the 📷 button top-right takes a postcard; the ⏩ pill top-middle cycles the world speed |
+| touch | 📱 on-screen joystick + JUMP, drag the world to look (auto-enables on first touch). The stick is a throttle, not a switch: its reach off centre is your gait, from a stroll near the middle to a flat sprint with the knob against the rim (the ring lights up when it gets there). Contextual thumb buttons appear for the message bottle, the hammock, the rope swing and building a sandcastle (press and hold that one). On the swing, JUMP's slot becomes **LET GO** and the stick is your lean. The map button bottom-right unfolds the island map (tap the dim, or the pill, to fold it away); the 📓 button beside it opens the field journal (swipe to turn, tap a name in the contents to jump); the 📷 button top-right takes a postcard and the 🔈 button beside it toggles the sound; the ⏩ pill top-middle cycles the world speed |
 
 ## What's inside
 
@@ -524,6 +525,31 @@ Everything is generated at startup from seeded noise — geometry, textures
   on the card itself, so the island it came from travels with the picture.
   Nothing in it touches a seeded stream: the deckle rolls off its own private
   sub-seed, and the same seed still regrows the identical island.
+- **The field journal** — `J` (or the 📓 button) opens a paper notebook of
+  every animal you have met: one page per species, forty-two in all, in the
+  order a naturalist would walk them (shore, forest, cave, lagoon, reef,
+  open water). Seeing an animal writes its page: inside its own distance (a
+  dolphin reads from sixty metres, a gecko from nine), inside your view, and
+  held for half a second, so a bat flashing behind your head does not count
+  and a shape you actually noticed does. A toast says so, and sightings a
+  few seconds apart share one line (*4 new pages in the journal*). Each page
+  carries a field sketch drawn from the creature's own mesh — the viewer
+  registry builds it in a small studio, the renderer paints it once
+  offscreen, and a 2D pass turns the render into ink washes, a pen line and
+  hatching over the paper — then its name and binomial, three true facts of
+  the real animal, and a stamp of the first sighting (island, hour and sky,
+  in the postcard's words). The green turtle is one page with three tick
+  marks: nesting, the hatchling boil, at sea. The contents list every
+  habitat with dotted rows for what you have not found, so you know the cave
+  still hides two things without knowing what; a page stays marked *new*
+  until you have turned to it and closed the book, and the red dot on the
+  button stays lit while any mark remains. The record lives in your browser
+  and follows you from island to island (the cast is the same on every
+  seed). A landscape window gets the two-page spread, a portrait one a
+  single page; pages turn with a drag, a swipe, the arrow keys or a click
+  on the outer edge, a name in the contents riffles a few blank leaves and
+  lands on its entry, and the red ribbon bookmark over the page (or `C`)
+  brings you straight back to the contents from anywhere in the book.
 - **Seeded worlds** — one master seed grows the shoreline, terrain, surge
   zones, cay bearing, lagoon, big fig, landmarks, palms, scatter and fauna
   homes. Same seed, same island, every time — and the ⟳ / `R` button pins
@@ -715,6 +741,11 @@ __beach.atlas()                 // unfold the island map (atlas(false) folds it 
                                 // landmark, in world coordinates — walk to one and check
 __beach.atlasSheet({aged: 1, torn: true})  // paint a one-off sheet with the treasure-map
                                 // knobs and hand back the canvas
+__beach.journal.state()         // the field journal: what is found, what is still new
+__beach.journal.survey()        // every animal's nearest distance to the eye right now
+__beach.journal.unlock('heron') // write a page without walking ('all' fills the book)
+__beach.journal.open()          // open the notebook (.close(), .turn(n), .goto('krait'))
+__beach.journal.reset()         // clear the record (it lives in localStorage)
 __beach.snap()                  // grab the frame to window.__cap (the unfolded map
                                 // is composited in, so it catches the atlas too)
 ```
