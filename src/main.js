@@ -18,6 +18,7 @@ import { buildPond } from './world/pond.js';
 import { buildFig } from './world/fig.js';
 import { buildForest } from './world/forest.js';
 import { buildCampfire } from './world/campfire.js';
+import { buildTorch } from './world/torch.js';
 import { buildFireflies } from './world/fireflies.js';
 import { buildButterflies } from './world/butterflies.js';
 import { buildBats } from './world/bats.js';
@@ -52,7 +53,10 @@ import { buildFlyingFish } from './world/flyingfish.js';
 import { buildDolphins } from './world/dolphins.js';
 import { buildWhaleShark } from './world/whaleshark.js';
 import { buildLeatherback } from './world/leatherback.js';
+import { buildHammerheads } from './world/hammerheads.js';
 import { buildDugong } from './world/dugong.js';
+import { buildStation } from './world/station.js';
+import { buildMantas } from './world/manta.js';
 import { buildTurtle } from './world/turtle.js';
 import { buildHatchlings } from './world/hatchlings.js';
 import { buildWeather } from './world/weather.js';
@@ -194,7 +198,8 @@ function worldPhases(w) {
       // other on the beach, and it wants to know where the trunks are
       w.campfire = buildCampfire(w.palms.trees, player);
       scene.add(w.campfire.group);
-      audio.attachFires(w.campfire.fires);
+      // the cave's hearth is a fire too once somebody carries a brand in
+      audio.attachFires(w.cave.hearth ? [...w.campfire.fires, w.cave.hearth] : w.campfire.fires);
       w.fireflies = buildFireflies(player);
       scene.add(w.fireflies.group);
       w.butterflies = buildButterflies(player);
@@ -248,6 +253,11 @@ function worldPhases(w) {
       // the sand drifted against their feet wears the terrain's own material
       w.sculptures = buildSculptures(w.reef, w.terrain.children[0].material);
       scene.add(w.sculptures.group);
+      // the cleaning station: one bommie on the drop-off's upper wall with
+      // its pair of cleaner wrasse, sited off its own stream and clear of
+      // the gardens, the deep garden, the stones and the eel colonies
+      w.station = buildStation(w.reef, w.sculptures.site, w.gardeneels.colonies);
+      scene.add(w.station.group);
       // the octopuses den off the reef's cluster data, each on its own seed
       // stream: two to four of them, marching down the garden size order
       // behind the moray's (the biggest garden stays the eel's). The first
@@ -319,6 +329,12 @@ function worldPhases(w) {
       // twice a lunation, on its own seeded calendar and its own stream
       w.whaleshark = buildWhaleShark(player, sky);
       scene.add(w.whaleshark.group);
+      // and the scalloped hammerheads circle the foot of the drop-off just
+      // inside the swim fence, most days from first light to dusk, on their
+      // own seeded calendar and stream (the loop keeps clear of the deep
+      // garden, the drowned stones and the cleaning station)
+      w.hammerheads = buildHammerheads(player, sky, [w.reef.deep, w.sculptures.site, w.station.site]);
+      scene.add(w.hammerheads.group);
       // and the dugong grazes the biggest seagrass meadow most days, on its
       // own seeded calendar and stream, snorting at the surface between
       // mouthfuls (it reads the meadows the reef already drew)
@@ -329,6 +345,10 @@ function worldPhases(w) {
       // stream (it reads the drifts sealife.js already placed)
       w.leatherback = buildLeatherback(player, sky, audio, w.sealife, w.reef);
       scene.add(w.leatherback.group);
+      // and the reef mantas come in to the cleaning station most days, on
+      // their own seeded calendar and stream, each wearing its own belly
+      w.manta = buildMantas(player, sky, w.station);
+      scene.add(w.manta.group);
     } },
     { label: 'waking the birds', weight: 0.03, run() {
       w.birds = buildBirds(player, audio);
@@ -519,8 +539,8 @@ function disposeWorld() {
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
     world.gardeneels.group, world.kraits.group,
-    world.dolphins.group, world.whaleshark.group, world.dugong.group,
-    world.squid.group, world.leatherback.group,
+    world.dolphins.group, world.whaleshark.group, world.hammerheads.group, world.dugong.group,
+    world.squid.group, world.station.group, world.manta.group, world.leatherback.group,
   ]) {
     scene.remove(obj);
     disposeDeep(obj);
@@ -529,6 +549,7 @@ function disposeWorld() {
   world.maps.biomeTex.dispose();
   if (world.hammock.dispose) world.hammock.dispose(); // DOM hint + listeners
   world.bottles.dispose(); // note overlay + prompt pill + key listener
+  if (torch) torch.drop(); // the fire stays on the old island
   world.swing.dispose();
   if (player.resting) player.resting = false;
   footprints.clear();
@@ -578,6 +599,7 @@ let weather = null;
 let volcano = null;
 let underwater = null;
 let postcard = null;
+let torch = null;
 let building = true; // parks the frame loop until the first island is grown
 
 const loadingEl = document.getElementById('loading');
@@ -709,6 +731,11 @@ async function boot() {
   scene.add(underwater.group);
   underwater.attachWeather(weather.group);
 
+  // the brand you can carry from a fire: one for the session, hidden until
+  // taken (the warm pass below still compiles its flame with the rest)
+  torch = buildTorch(player, audio, () => world);
+  scene.add(torch.group);
+
   // P (or the camera button) composes the view into a real postcard and
   // downloads it. It only ever reads the world, so it can't disturb a seed.
   postcard = buildPostcard({
@@ -742,6 +769,7 @@ function surveyThisIsland() {
       fires: world.campfire.fires.map((f) => ({ where: f.where, x: f.pos.x, z: f.pos.z })),
       reefs: world.reef.clusters,
       deepReef: world.reef.deep,
+      station: world.station ? world.station.site : null,
       stones: world.sculptures.site,
       cave: world.cave.info,
       crabDen: world.coconutCrab.den,
@@ -1000,8 +1028,9 @@ window.addEventListener('keydown', (e) => {
     // whichever you're standing at: a stranded bottle outranks the hammock
     // (you can only be next to both for a step or two), then the swing
     if (!world.bottles.tryInteract()
-      && !(world.hammock.tryToggle && world.hammock.tryToggle())) {
-      world.swing.tryToggle && world.swing.tryToggle();
+      && !(world.hammock.tryToggle && world.hammock.tryToggle())
+      && !(world.swing.tryToggle && world.swing.tryToggle())) {
+      torch.tryInteract(); // last: a brand from whichever fire you stand at
     }
   }
   // B is a hold, not a press: sandcastle.js reads player.keys each frame
@@ -1074,6 +1103,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.bats.update(t, dt);
   world.flyingfoxes.update(t, dt); // after the sky: the camp reads the hour
   world.cave.update(t, dt, player, camera);
+  torch.update(t, dt); // after the cave: it writes the brand's light onto its rock
   world.coconuts.update(t, dt);
   world.bottles.update(t, dt);
   world.coconutCrab.update(t, dt); // after the nuts: it turns one where it lies
@@ -1088,8 +1118,11 @@ function stepFrame(dt, render = true, real = dt) {
   boat.update(t);
   world.dolphins.update(t, dt); // after the sky: the pod reads the sun's hour
   world.whaleshark.update(t, dt); // after the sky too: its calendar reads the day clock
+  world.hammerheads.update(t, dt); // likewise: in at first light, gone at dusk
   world.dugong.update(t, dt); // likewise: most days, at its seeded hour
   world.leatherback.update(t, dt); // after sealife: it hunts the drift it just moved
+  world.manta.update(t, dt); // likewise; it hands the station its skin to clean
+  world.station.update(t, dt, player); // after the mantas: the cleaners read their clients
   world.fish.update(t, dt);
   world.heron.update(t, dt); // after the fish: it reads where the schools are
   world.flyingfish.update(t, dt);
@@ -1231,6 +1264,14 @@ window.__beach = {
     state: () => world.whaleshark.state(),
     dismiss: () => world.whaleshark.dismiss(),
   }),
+  // summon the hammerhead school onto its loop at the foot of the drop-off
+  // right now; .state() reads its calendar (and where the loop is) without
+  // summoning, .dismiss() sends it back to the deep
+  hammerheads: Object.assign(() => world.hammerheads.visit(), {
+    state: () => world.hammerheads.state(),
+    dismiss: () => world.hammerheads.dismiss(),
+    list: () => world.hammerheads.list, // the live animals: pos, size, phi
+  }),
   // summon the dugong onto the biggest seagrass meadow right now; .state()
   // reads its calendar without summoning, .dismiss() sends it back out
   dugong: Object.assign(() => world.dugong.visit(), {
@@ -1248,7 +1289,28 @@ window.__beach = {
     center: () => world.leatherback.center(), // where it is, and its heading
     prey: () => world.leatherback.prey(),     // the jelly it is closing on
   }),
+  // summon a reef manta to the cleaning station right now (manta(2) sends a
+  // pair, the second queuing); .state() reads the calendar without
+  // summoning, .dismiss() sends them back past the drop-off
+  manta: Object.assign((n = 1) => world.manta.visit(n), {
+    state: () => world.manta.state(),
+    dismiss: () => world.manta.dismiss(),
+  }),
+  // the cleaning station: .site, .state() (the pair and its clients), .clients
+  get station() { return world.station; },
   get campfire() { return world.campfire; },
+  // the brand: brand() lights one in your hand from anywhere, brand(0) puts
+  // it out, .state() reads heat/flame/wet/tip; hearth() lights the cave's ring
+  brand: Object.assign((h = 1) => { torch.set(h); return torch.state(); }, {
+    state: () => torch.state(),
+    get rig() { return torch; },
+  }),
+  hearth: (lit = true) => {
+    const h = world.cave.hearth;
+    if (!h) return 'no hearth in this cave';
+    if (lit) h.light();
+    return { at: [+h.pos.x.toFixed(1), +h.pos.z.toFixed(1)], k: +h.fireK().toFixed(2) };
+  },
   get forest() { return world.forest; },
   get pandanus() { return world.pandanus; },
   get fireflies() { return world.fireflies; },
@@ -1588,6 +1650,37 @@ window.__beach = {
     player.pitch = Math.atan2(c.y - eye, Math.hypot(x - c.x, z - c.z));
     return lb.state();
   },
+  // Hang in the water beside the hammerheads' loop, at their depth, looking
+  // along the drop-off at them (summons the school first if the loop is
+  // empty). `dist` is from the loop's centre ALONG the depth contour, not up
+  // the slope: shoreward of the loop the floor is a 5 m shelf and you would
+  // be looking down at them; beside it you are over the same deep floor and
+  // they come round toward you at eye level. The default sits just outside
+  // their standoff, so they hold their circle; swim closer and it slides away.
+  hammerheadview(dist = 27) {
+    const hh = world.hammerheads;
+    if (hh.center().mode === 'away') hh.visit();
+    const c = hh.center();
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    const az = Math.atan2(c.z, c.x);
+    const offC = Math.hypot(c.x, c.z) - shoreRadius(az);
+    // inside the fence, so the teleport sticks (the clamp walks anything
+    // placed past SWIM_MAX back in)
+    const azP = az + dist / Math.hypot(c.x, c.z);
+    const r = shoreRadius(azP) + Math.min(offC, SWIM_MAX - 4);
+    const x = Math.cos(azP) * r, z = Math.sin(azP) * r;
+    // at their depth, a touch above their line (you float up from here:
+    // dive to hold it)
+    const eye = Math.max(Math.min(c.y + 0.6, uniforms.uTide.value - 0.5),
+      islandHeight(x, z) + 0.6);
+    player.pos.set(x, eye, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - c.x, z - c.z);
+    player.pitch = Math.atan2(c.y - eye, Math.hypot(x - c.x, z - c.z));
+    return hh.state();
+  },
   // Float at the surface over the seagrass meadow the dugong grazes, looking
   // down at the grass (summons one first if it is away: it comes in from the
   // drop-off within a minute and settles right under you).
@@ -1608,6 +1701,25 @@ window.__beach = {
     player.yaw = Math.atan2(x - c.x, z - c.z);
     player.pitch = -0.45;
     return dg.state();
+  },
+  // Hang at the surface beside the cleaning station, looking down at the
+  // bommie (summons a manta first if none is about: it comes in from the
+  // drop-off within a minute and settles over the plateau under you).
+  mantaview(dist = 5, n = 1) {
+    const mt = world.manta;
+    if (mt.center().mode === 'away') mt.visit(n);
+    const st = world.station.site;
+    overlay.classList.add('hidden');
+    player.enabled = true;
+    // shoreward of the pinnacle, so the fence current never drags the view
+    const az = Math.atan2(st.z, st.x);
+    const x = st.x - Math.cos(az) * dist, z = st.z - Math.sin(az) * dist;
+    player.pos.set(x, uniforms.uTide.value + 0.42, z);
+    player.vel.set(0, 0, 0);
+    player.swimming = true;
+    player.yaw = Math.atan2(x - st.x, z - st.z);
+    player.pitch = -0.55;
+    return mt.state();
   },
   // Go and watch the turtle's night, whichever part of it is running: she
   // gets the camera while she is ashore (stood off far enough not to freeze

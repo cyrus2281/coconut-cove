@@ -416,6 +416,29 @@ export function makeAudit(deps) {
         }
       }
     }
+    // the cleaning station: its bommie down the drop-off's upper wall, its
+    // plateau under the whale shark's belly line but well inside the fence,
+    // clear of the deep garden and the gardens, its cleaners in the water
+    {
+      const st = world.station && world.station.site;
+      if (!st) fails.push('no cleaning station');
+      else {
+        const d = Math.hypot(st.x, st.z) - shoreRadius(Math.atan2(st.z, st.x));
+        notes.station = { offshoreM: Math.round(d), sandDepth: +(-st.hmin).toFixed(1), plateauDepth: +(-st.top).toFixed(1), bommieM: +st.h.toFixed(1) };
+        if (st.hmin > -7.8 || st.hmin < -11.5) fails.push('cleaning station off the drop-off wall');
+        if (st.top > -4.6) fails.push('cleaning station plateau in the whale shark\'s way');
+        if (st.top < st.hmin + 3) fails.push('cleaning station bommie buried');
+        if (d + st.loop.r > SWIM_MAX) fails.push('cleaning station beyond the swim fence');
+        const dg = world.reef.deep;
+        if (dg && Math.hypot(st.x - dg.x, st.z - dg.z) < dg.r + st.r) fails.push('cleaning station inside the deep garden');
+        if (world.reef.clusters.some((c) => Math.hypot(st.x - c.x, st.z - c.z) < c.r + st.r)) fails.push('cleaning station inside a coral garden');
+        for (const w of world.station.wrasse.list) {
+          const p = w.pos;
+          if (![p.x, p.y, p.z].every(Number.isFinite)) { fails.push('cleaner wrasse NaN'); break; }
+          if (p.y > uniforms.uTide.value) { fails.push('cleaner wrasse out of the water'); break; }
+        }
+      }
+    }
     // the squid line: over a garden with water enough to hang a metre or two
     // under the surface, inside the fence, every animal in the water
     {

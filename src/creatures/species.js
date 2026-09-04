@@ -442,7 +442,87 @@ export function speciesLibrary() {
         rough: 0.42, clearcoat: 0.5, freq: 6, headAmp: 0.01, tailPow: 3, tailAmp: 0.07,
         pennant: { l: 0.6, y0: 0.05 },
       }),
+
+    // Labroides dimidiatus, the bluestreak cleaner wrasse: the pair that
+    // keeps the cleaning station (world/station.js). Built by its own
+    // factory below so the station can grow one without painting the whole
+    // library; the viewer reaches it through the library like every other.
+    cleanerWrasse: cleanerWrasseAsset(),
   };
+}
+
+// ------------------------------------------------- the cleaner wrasse
+// A finger-length cigar of a fish, pointed at the snout: pale blue-white
+// forward, royal blue aft, and the one black stripe that runs from the tip
+// of the snout through the eye and widens all the way down the body until
+// it fills most of the tail. The tail itself is black in the middle with
+// blue margins, the long low dorsal carries a dark seam. Every mark is off
+// the reference photo, in body u (0 nose, 1 tail root) and girth v (0 belly,
+// 1 back).
+export function cleanerWrasseAsset() {
+  const geoOpts = {
+    len: 0.10, height: 0.024, width: 0.012, peak: 0.42, blunt: 0.95, peduncle: 0.36,
+    slices: 22, ring: 12, snoutDroop: 0.12,
+    eyeBulge: { u: 0.1, v: 0.62, k: 0.22 }, gillFlare: { u: 0.2, k: 0.05 },
+    caudal: { type: 'truncate', l: 0.22, h: 0.55 },
+    dorsal: { h: 0.3, u0: 0.2, u1: 0.86 }, anal: { h: 0.24, u0: 0.5, u1: 0.86 },
+    pect: { l: 0.16, h: 0.35 }, pelvic: { l: 0.08, h: 0.3, u: 0.36 },
+  };
+  const geo = fishGeometry(geoOpts);
+  const { map, bump } = fishTexture((h) => {
+    const c = h.ctx, W = h.W, H = h.H;
+    h.base([[0, '#d6e4ec'], [0.5, '#dbe7ee'], [1, '#c9dce7']]);
+    // the blue takes over behind mid-body, back and belly alike
+    const g = c.createLinearGradient(W * 0.3, 0, W * 0.95, 0);
+    g.addColorStop(0, 'rgba(72,124,218,0)');
+    g.addColorStop(0.55, 'rgba(72,124,218,0.8)');
+    g.addColorStop(1, 'rgba(48,92,200,0.96)');
+    c.fillStyle = g;
+    c.fillRect(W * 0.3, 0, W * 0.7, H);
+    // a faint straw wash over the crown of the head
+    const y = c.createLinearGradient(0, H * 0.7, 0, H);
+    y.addColorStop(0, 'rgba(230,214,150,0)');
+    y.addColorStop(1, 'rgba(230,214,150,0.35)');
+    c.fillStyle = y;
+    c.fillRect(0, H * 0.7, W * 0.3, H * 0.3);
+    h.scales({ rows: 9, size: 0.7, light: 0.06, dark: 0.05, from: 0.14 });
+    // the stripe: a hair at the snout, most of the tail root by the end
+    // (canvas y = v * H, v 0 belly)
+    c.fillStyle = '#0c0e13';
+    c.beginPath();
+    c.moveTo(0, H * 0.57);
+    c.lineTo(W * 0.1, H * 0.55);
+    c.quadraticCurveTo(W * 0.45, H * 0.5, W * 0.72, H * 0.4);
+    c.lineTo(W, H * 0.3);
+    c.lineTo(W, H * 0.86);
+    c.lineTo(W * 0.72, H * 0.75);
+    c.quadraticCurveTo(W * 0.45, H * 0.68, W * 0.1, H * 0.66);
+    c.lineTo(0, H * 0.63);
+    c.closePath();
+    c.fill();
+    h.shade(0.45);
+    h.gill(0.19, 0.35);
+    h.mouth(0.035, 0.42, 0.03);
+    h.eye(0.085, 0.61, 0.07, '#3a2e18');
+  }, { W: 512, H: 256, finColor: '#9cc2ea', rayColor: 'rgba(20,40,90,0.3)' });
+  // the fins share one strip: a black seam down its middle is the tail's
+  // black centre band, and the dark line the dorsal really carries
+  tintFinStrip(map, (ctx, x, y, w, hh) => {
+    const g = ctx.createLinearGradient(0, y, 0, y + hh);
+    g.addColorStop(0, 'rgba(12,14,19,0)');
+    g.addColorStop(0.36, 'rgba(12,14,19,0)');
+    g.addColorStop(0.44, 'rgba(12,14,19,0.9)');
+    g.addColorStop(0.56, 'rgba(12,14,19,0.9)');
+    g.addColorStop(0.64, 'rgba(12,14,19,0)');
+    g.addColorStop(1, 'rgba(12,14,19,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, hh);
+  });
+  const mat = fishMaterial({
+    map, bump, name: 'cleanerWrasse', len: geoOpts.len,
+    rough: 0.4, clearcoat: 0.55, freq: 8, tailAmp: 0.14,
+  });
+  return { geo, mat, len: geoOpts.len };
 }
 
 // ---------------------------------------------------------- the idol's fins

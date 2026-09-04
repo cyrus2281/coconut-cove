@@ -23,6 +23,7 @@ export class OceanAudio {
     this.player = null;
     this.crowns = [];
     this.fires = [];
+    this.brand = null;
     this._ctlT = -1e9; // last control-rate update (see update())
   }
 
@@ -42,11 +43,20 @@ export class OceanAudio {
     this.fires = pos ? [{ pos, fireK: fireK || (() => 1) }] : [];
   }
 
-  // the fire you are standing at is the one you hear
+  // the brand you carry (torch.js): the same shape as a fire, but it is in
+  // your hand, so while it burns it is the fire you hear
+  attachBrand(brand) {
+    this.brand = brand || null;
+  }
+
+  // the fire you are standing at is the one you hear — a burning one: a cold
+  // hearth two steps away must not silence the campfire on the beach
   _nearestFire() {
+    if (this.brand && this.brand.fireK() > 0.01) return this.brand;
     if (this.fires.length < 2 || !this.player) return this.fires[0];
     let best = this.fires[0], bd = Infinity;
     for (const f of this.fires) {
+      if (f.fireK() <= 0.01) continue;
       const d = Math.hypot(f.pos.x - this.player.pos.x, f.pos.z - this.player.pos.z);
       if (d < bd) { bd = d; best = f; }
     }
@@ -834,6 +844,36 @@ export class OceanAudio {
 
   // A frog-sized body taking the pond: a soft knuckle of noise closing over,
   // with the little rising blip a trapped bubble makes. Much smaller and
+  // A brand going out in water: the hiss of steam off a hot coal. White
+  // noise (the pink bed has no top end) through a lowpass that falls from
+  // bright to dull as the coal cools, a fast attack and a long tail, and a
+  // second, smaller sputter behind it. Not positional: it is in your hand.
+  hiss(k = 1) {
+    if (!this.master || this.muted) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const burst = (at, amp, dur, f0, f1) => {
+      const s = ctx.createBufferSource();
+      s.buffer = this.whiteBuf;
+      s.loop = true;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 0.6;
+      lp.frequency.setValueAtTime(f0, at);
+      lp.frequency.exponentialRampToValueAtTime(f1, at + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(amp, at + 0.012);
+      g.gain.exponentialRampToValueAtTime(amp * 0.35, at + dur * 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      s.connect(lp).connect(g).connect(this.fx);
+      s.start(at, Math.random() * 0.8);
+      s.stop(at + dur + 0.05);
+    };
+    burst(now, 0.13 * k, 0.9, 7200, 700);
+    burst(now + 0.16, 0.05 * k, 0.5, 3800, 500);
+  }
+
   // rounder than splash(), and positional where splash() is not.
   plop(x, z, size = 0.5) {
     if (!this.master || this.muted) return;
