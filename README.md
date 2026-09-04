@@ -13,7 +13,8 @@ the frogs (the code's own field guide points at New Guinea), the strand
 forest, down to the active stratovolcano smoking on the horizon (the cove
 sits in an island arc) and the near-equatorial weather that squalls and
 thunders but never spins up a cyclone. [`NATIVES.md`](NATIVES.md) keeps the
-wishlist of natives the island hasn't grown yet.
+short list of natives to grow next, and under it a zone-by-zone survey of
+everything that really lives on and around these islands.
 
 Created by [Cyrus Mobini](https://github.com/cyrus2281) ·
 [github.com/cyrus2281/coconut-cove](https://github.com/cyrus2281/coconut-cove)

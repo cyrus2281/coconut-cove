@@ -12,9 +12,12 @@ it names. The measured analysis behind the performance rules is PR #22.
   volcanic arc, near enough the equator that tropical cyclones never form
   (which is why the weather roster tops out at thunderstorms). Every new
   animal or plant must be native to those seas and shores — check the real
-  range before building the asset. `NATIVES.md` keeps the wishlist of
-  natives not yet built; `src/creatures/frog.js` shows the pattern of
-  anchoring an asset to a real species.
+  range before building the asset. `NATIVES.md` keeps the short list of
+  natives to build next and, below it, a zone-by-zone survey of everything
+  range-checked as living on these islands (with the checked-and-failed
+  list, so the same wrong animal is not proposed twice);
+  `src/creatures/frog.js` shows the pattern of anchoring an asset to a real
+  species.
 - Deliberate exceptions, kept on purpose — do not "fix" them: the olm in
   the cave pool (a mythic touch; the real animal is European), the
   glowworms (Australia/New Zealand), the yellow tang (mid-Pacific) and the
