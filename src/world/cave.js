@@ -34,6 +34,7 @@ import {
   caveRockTextures, glowDotTexture, foamTexture, bigLeafTexture, fernFrondTexture,
 } from '../core/textures.js';
 import { tube, buildCrab } from '../creatures/crab.js';
+import { flameRig } from './flame.js';
 import { buildOlmMesh } from '../creatures/olm.js';
 import { buildCricketMesh } from '../creatures/cricket.js';
 
@@ -176,8 +177,11 @@ function drawnCeil(noise, x, z, ceil) {
 // One limestone material for every cave surface. aDark dims the albedo (so the
 // shape still reads under the sky's ambient instead of going flat black) and
 // adds the faintest cool self-glow, and uCaveGlow pours the glowworms' light
-// onto whatever is near them. Vertex colours carry the local staining: guano
-// under the roost, wet dark around the pool.
+// onto whatever is near them. uWarm is the same lamp model in fire's colour,
+// two slots: the hearth (0) and the brand you carry (1) — the cave's only
+// light that MOVES, and it moves with no light in the scene (one would
+// recompile every material on the island). Vertex colours carry the local
+// staining: guano under the roost, wet dark around the pool.
 function caveRockMaterial() {
   const { map, normalMap, roughnessMap } = caveRockTextures();
   const mat = new THREE.MeshStandardMaterial({
@@ -195,8 +199,11 @@ function caveRockMaterial() {
     side: THREE.DoubleSide,
   });
   const glow = { value: new THREE.Vector4(0, -999, 0, 0) };
+  const warm = { value: [new THREE.Vector4(0, -999, 0, 0), new THREE.Vector4(0, -999, 0, 0)] };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uCaveGlow = glow;
+    shader.uniforms.uWarm = warm;
+    shader.uniforms.uNightF = uniforms.uNightF;
     shader.vertexShader = `
       attribute float aDark;
       varying float vDark;
@@ -209,6 +216,8 @@ function caveRockMaterial() {
     );
     shader.fragmentShader = `
       uniform vec4 uCaveGlow;
+      uniform vec4 uWarm[2];
+      uniform float uNightF;
       varying float vDark;
       varying vec3 vCaveW;
       vec3 caveAlbedo;
@@ -296,11 +305,25 @@ function caveRockMaterial() {
            float gLam = 0.25 + 0.75 * clamp(dot(wN, gv / max(gd, 1e-3)), 0.0, 1.0);
            totalEmissiveRadiance += vec3(0.18, 0.60, 0.53) * uCaveGlow.w
              * gk * gk * gLam * (0.25 + 0.75 * vDark) * (0.35 + 0.65 * caveAlbedo);
+           // fire: the hearth (0) and the carried brand (1), the same lamp in
+           // fire's own colour. A brand reaches less far than a colony on the
+           // ceiling; and the dark weighting lifts at NIGHT as well as in the
+           // deep, so a torch carried up to the mouth lights the arch rather
+           // than dying where the baked dark runs out.
+           float warmDark = 0.25 + 0.75 * max(vDark, uNightF);
+           for (int i = 0; i < 2; i++) {
+             vec3 wv = uWarm[i].xyz - vCaveW;
+             float wd = length(wv);
+             float wk = 1.0 - smoothstep(0.0, i == 0 ? 7.5 : 7.0, wd);
+             float wLam = 0.25 + 0.75 * clamp(dot(wN, wv / max(wd, 1e-3)), 0.0, 1.0);
+             totalEmissiveRadiance += vec3(1.0, 0.50, 0.17) * uWarm[i].w
+               * wk * wk * wLam * warmDark * (0.35 + 0.65 * caveAlbedo);
+           }
          }`
       );
   };
-  mat.customProgramCacheKey = () => 'cove-caverock-v2';
-  return { mat, glow };
+  mat.customProgramCacheKey = () => 'cove-caverock-v3';
+  return { mat, glow, warm };
 }
 
 // A geometry joins the cave's dark by carrying aDark and a white vertex colour.
@@ -986,11 +1009,11 @@ export function buildCave(terrainMat, audio) {
   const group = new THREE.Group();
   group.name = 'cave';
   const C = caveInfo();
-  if (!C) return { group, update() {}, info: null };
+  if (!C) return { group, update() {}, info: null, insideness: () => 0, setWarm() {}, hearth: null };
 
   const rand = mulberry32(subSeed('cave'));
   const noise = new Simplex2(subSeed('caveNoise'));
-  const { mat: rockMat, glow } = caveRockMaterial();
+  const { mat: rockMat, glow, warm } = caveRockMaterial();
 
   // ---- the shell ----
   const { gTop, gBot, rim } = buildShell(C, noise, rockMat);
@@ -1228,7 +1251,30 @@ export function buildCave(terrainMat, audio) {
 
   // ---- the green lip of the arch, and the people who came before ----
   buildThreshold(C, rand, group, noise);
-  buildTraces(C, rand, group, rockMat, noise);
+  const traces = buildTraces(C, rand, group, rockMat, noise);
+
+  // ---- the hearth: the cold ring, waiting for somebody to carry fire in ----
+  // Lit from a brand (torch.js), it burns for the rest of the island: the
+  // shared flame rig at four-fifths size, no light in the scene, its glow on
+  // the rock through warm slot 0. Sparks die at the ceiling and the smoke
+  // pools under it; there is no wind in here to lean either.
+  let hearth = null;
+  if (traces) {
+    const rig = flameRig({ scale: 0.8, embers: 28, smoke: 4 });
+    const heart = new THREE.Vector3(traces.x, traces.floor + 0.02, traces.z);
+    rig.flames.position.copy(heart);
+    rig.flames.name = 'caveHearthFlames';
+    rig.embers.name = 'caveHearthEmbers';
+    rig.smokes.name = 'caveHearthSmoke';
+    rig.flames.visible = rig.embers.visible = rig.smokes.visible = false;
+    group.add(rig.flames, rig.embers, rig.smokes);
+    hearth = {
+      heart, rig,
+      ceil: drawnCeil(noise, traces.x, traces.z, traces.ceil),
+      heat: 0, // 0 cold → 1 burning (set by light(), never decays)
+      k: 0,    // drawn: catches over a second, then holds
+    };
+  }
 
   // ---- the life ----
   const crickets = buildCrickets(C, rand);
@@ -1287,6 +1333,7 @@ export function buildCave(terrainMat, audio) {
       if (crickets) crickets.mesh.visible = false;
       if (crab) crab.group.visible = false;
       if (olm) olm.group.visible = false;
+      if (hearth) hearth.rig.flames.visible = hearth.rig.embers.visible = hearth.rig.smokes.visible = false;
       glow.value.w = 0;
       return;
     }
@@ -1318,6 +1365,25 @@ export function buildCave(terrainMat, audio) {
       worms.colorAttr.needsUpdate = true;
       worms.lines.material.opacity = 0.42 * bright;
       glow.value.set(bx, by - 0.6, bz, 0.30 * bright);
+    }
+
+    // ---- the hearth ----
+    if (hearth) {
+      const h = hearth;
+      h.k += (h.heat - h.k) * Math.min(dt * 1.2, 1);
+      const on = h.k > 0.02;
+      h.rig.flames.visible = h.rig.embers.visible = h.rig.smokes.visible = on;
+      if (on) {
+        // the campfires' flicker, so the two fires you can stand at agree
+        const fl = 0.72 + 0.28 * Math.sin(t * 11.3 + Math.sin(t * 7.1) * 2.2)
+          + 0.12 * Math.sin(t * 23.7);
+        h.rig.update(t, dt, h.k, h.heart, {
+          ceil: h.ceil, wind: 0, smokeGate: Math.min(h.k * 6, 1),
+        });
+        warm.value[0].set(h.heart.x, h.heart.y + 0.45, h.heart.z, h.k * fl * 0.9);
+      } else {
+        warm.value[0].w = 0;
+      }
     }
 
     // ---- drips ----
@@ -1374,6 +1440,20 @@ export function buildCave(terrainMat, audio) {
     // it, and so does the chart's "you are here"
     insideness: () => camIn,
     colonies,
+    // the brand's light on the rock (warm slot 1): world position + 0..1.
+    // torch.js writes it every frame, zero included — a slot left set keeps
+    // glowing after the brand is out
+    setWarm(x, y, z, k) { warm.value[1].set(x, y, z, k); },
+    // the cold ring as a fire the brand can light and, once lit, be taken
+    // from: the same shape the campfires expose (pos, fireK, where), so the
+    // ear's fire list and the brand's reach test take it as one of them
+    hearth: hearth ? {
+      pos: hearth.heart,
+      where: 'cave',
+      fireK: () => hearth.k,
+      lit: () => hearth.heat > 0.5,
+      light() { hearth.heat = 1; },
+    } : null,
   };
 }
 
@@ -1763,7 +1843,7 @@ function buildTraces(C, rand, group, rockMat, noise) {
     site = { x, z, floor: r.floor, ceil: r.ceil };
     break;
   }
-  if (!site) return;
+  if (!site) return null;
 
   // the fire ring
   {
@@ -1811,7 +1891,7 @@ function buildTraces(C, rand, group, rockMat, noise) {
     char.name = 'caveCharcoal';
     group.add(char);
   }
-
+  return site;
 }
 
 // -------------------------------------------------------- the /components bench
@@ -1838,7 +1918,7 @@ export function caveSpecimens(rand, reseedWorld, kind) {
   if (!ch) return { group, setDark() {}, tick() {} };
 
   const noise = new Simplex2(subSeed('caveNoise'));
-  const { mat: rockMat, glow } = caveRockMaterial();
+  const { mat: rockMat, glow, warm } = caveRockMaterial();
   const room = caveRoom(ch.x, ch.z);
   // everything is built where the cave really put it, then slid to the origin
   const slide = new THREE.Group();

@@ -40,6 +40,9 @@ import {
   KELP_TINTS, LETTUCE_TINTS, WHIP_TINTS,
 } from '../world/reef.js';
 import { figureMesh } from '../world/sculptures.js';
+import { buildBommie } from '../creatures/bommie.js';
+import { cleanerWrasseAsset } from '../creatures/species.js';
+import { wigAttribute } from '../creatures/fishcraft.js';
 import {
   spiralShellGeometry, scallopGeometry, clamGeometry, starfishGeometry,
   shellMaterial, starfishMaterial, SHELL_TINTS, pebbleAssets,
@@ -779,6 +782,55 @@ export const PROPS = [
           mantle.scale.z = 0.55 * Math.max(state.open * 1.6, 0.05);
           mantle.visible = state.open > 0.1;
         },
+      };
+    },
+  },
+  {
+    // the cleaning station's bommie with its pair of cleaner wrasse dancing
+    // over the crown (world/station.js sites the real one down the wall)
+    id: 'bommie', label: 'cleaning station', section: 'seafloor', env: 'water',
+    build(rand) {
+      const bm = buildBommie(Math.floor(rand() * 4294967296) >>> 0, {
+        height: 4.6 + rand() * 0.8, radius: 1.8 + rand() * 0.3,
+      });
+      const root = new THREE.Group();
+      root.add(bm.group);
+      const asset = cleanerWrasseAsset();
+      const geo = wigAttribute(asset.geo.clone(), 2, rand);
+      const wig = geo.getAttribute('aWig');
+      const inst = new THREE.InstancedMesh(geo, asset.mat, 2);
+      inst.frustumCulled = false;
+      root.add(inst);
+      const homes = [[0.45, bm.top + 0.42, 0.25], [-0.35, bm.top + 0.62, -0.3]];
+      const ph = [rand() * 6, rand() * 6];
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(),
+        v = new THREE.Vector3(), sc = new THREE.Vector3(1.15, 1.15, 1.15);
+      const state = { anim: 'dance' };
+      return {
+        object: root,
+        anims: [
+          { id: 'dance', label: 'cleaners dancing' },
+          { id: 'still', label: 'quiet' },
+        ],
+        state,
+        tick(t, dt) {
+          const eager = state.anim === 'dance';
+          for (let i = 0; i < 2; i++) {
+            const [hx, hy, hz] = homes[i], p = ph[i];
+            const x = hx + Math.sin(t * 0.45 + p) * 0.35, z = hz + Math.cos(t * 0.31 + p * 1.3) * 0.3;
+            const y = hy + Math.sin(t * (eager ? 2.3 : 0.7) * Math.PI * 2 + p) * (eager ? 0.13 : 0.05);
+            const vx = Math.cos(t * 0.45 + p) * 0.16, vz = -Math.sin(t * 0.31 + p * 1.3) * 0.09;
+            e.set(0, Math.atan2(-vz, vx), Math.sin(t * (eager ? 2.3 : 0.7) * Math.PI * 2 + p) * (eager ? 0.5 : 0.15));
+            q.setFromEuler(e);
+            v.set(x, y, z);
+            m.compose(v, q, sc);
+            inst.setMatrixAt(i, m);
+            wig.setY(i, eager ? 0.9 : 0.6);
+          }
+          wig.needsUpdate = true;
+          inst.instanceMatrix.needsUpdate = true;
+        },
+        dispose: [geo],
       };
     },
   },

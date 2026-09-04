@@ -1,9 +1,8 @@
 // Two driftwood campfires: one on the dry sand of the arrival beach, one
 // beside the summit cairn at the top of the climb. Same rig both times —
-// teepee logs and a stone ring are static; the flames are two crossed
-// shader quads (scrolling noise shaped into tongues), embers ride the wind
-// as additive points, smoke puffs drift off downwind, and a warm point light
-// flickers over the sand. A squall beats a fire down to embers and smoke; it
+// teepee logs and a stone ring are static; the flames, embers and smoke are
+// flame.js's shared rig (the brand you carry and the cave's hearth are the
+// same rig at other sizes), and a warm point light flickers over the sand. A squall beats a fire down to embers and smoke; it
 // recovers when the rain moves on. The crackle lives in audio.js and follows
 // whichever fire you are standing at.
 //
@@ -20,44 +19,9 @@ import {
 } from './island.js';
 import { figBase } from './fig.js';
 import { cairnPos, wreckPos } from './scatter.js';
-import { foamTexture, cloudTexture, barkTexture } from '../core/textures.js';
+import { barkTexture } from '../core/textures.js';
+import { flameRig } from './flame.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-
-const FLAME_VERT = /* glsl */`
-uniform float uTime;
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  vec3 p = position;
-  // tongues lean and lick sideways more toward their tips
-  p.x += sin(uTime * 9.0 + p.y * 5.0) * 0.05 * uv.y;
-  p.z += sin(uTime * 7.3 + p.y * 4.0 + 1.7) * 0.04 * uv.y;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}
-`;
-
-const FLAME_FRAG = /* glsl */`
-uniform float uTime;
-uniform float uFireK;
-uniform sampler2D uNoise;
-varying vec2 vUv;
-void main() {
-  if (uFireK <= 0.02) discard;
-  vec2 uv = vUv;
-  float n1 = texture2D(uNoise, vec2(uv.x * 1.7, uv.y * 1.1 - uTime * 0.55)).r;
-  float n2 = texture2D(uNoise, vec2(uv.x * 2.9 + 0.37, uv.y * 2.1 - uTime * 0.93)).r;
-  float m = n1 * 0.7 + n2 * 0.55;
-  float xd = abs(uv.x - 0.5) * 2.0;
-  // tongue mask: wide at the base, pinched and raggedy at the top; the hard
-  // top fade keeps strong noise from spawning orphan wisps at the quad rim
-  float flame = m * 1.45 - xd * (0.5 + uv.y * 1.7) - uv.y * 0.32 - 0.18;
-  float topFade = 1.0 - smoothstep(0.55, 0.92, uv.y);
-  flame = clamp(flame * 1.7, 0.0, 1.0) * topFade * uFireK;
-  if (flame < 0.02) discard;
-  vec3 col = mix(vec3(1.0, 0.23, 0.02), vec3(1.0, 0.88, 0.42), pow(flame, 1.7));
-  gl_FragColor = vec4(col * flame * 2.4, flame);
-}
-`;
 
 // A flat dry shelf near the cairn, not under the fig.
 function summitSite(rand) {
@@ -194,74 +158,10 @@ function fireRig(rand, site, where) {
   stoneMesh.receiveShadow = true;
   group.add(stoneMesh);
 
-  // ---- flames: two crossed quads + a smaller hot core ----
-  const noiseTex = foamTexture();
-  noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping;
-  const flameMat = new THREE.ShaderMaterial({
-    vertexShader: FLAME_VERT,
-    fragmentShader: FLAME_FRAG,
-    uniforms: {
-      uTime: uniforms.uTime,
-      uFireK: { value: 1 },
-      uNoise: { value: noiseTex },
-    },
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  });
-  const flames = new THREE.Group();
-  const quad = (w, h, yaw) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 1, 6), flameMat);
-    m.position.set(S.x, S.y + h / 2 + 0.1, S.z);
-    m.rotation.y = yaw;
-    flames.add(m);
-  };
-  quad(0.95, 1.25, 0);
-  quad(0.95, 1.25, Math.PI / 2);
-  quad(0.6, 0.85, Math.PI / 4);
-  group.add(flames);
-
-  // ---- embers: a small pool of additive points, moved on the CPU ----
-  const N_EMB = 42;
-  const embGeo = new THREE.BufferGeometry();
-  const embPos = new Float32Array(N_EMB * 3);
-  const embCol = new Float32Array(N_EMB * 3);
-  embGeo.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
-  embGeo.setAttribute('color', new THREE.BufferAttribute(embCol, 3));
-  const embers = [];
-  for (let i = 0; i < N_EMB; i++) {
-    embers.push({ age: 1e9, life: 1, vx: 0, vy: 0, vz: 0, x: S.x, y: S.y, z: S.z });
-    embPos[i * 3] = S.x; embPos[i * 3 + 1] = S.y; embPos[i * 3 + 2] = S.z;
-  }
-  const embMesh = new THREE.Points(embGeo, new THREE.PointsMaterial({
-    size: 2.6,
-    sizeAttenuation: false,
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  }));
-  embMesh.frustumCulled = false;
-  group.add(embMesh);
-
-  // ---- smoke: soft sprites cycling upward ----
-  const smokeTex = cloudTexture(73);
-  const smokes = [];
-  for (let i = 0; i < 4; i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: smokeTex,
-      color: 0x777777,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    }));
-    sp.position.copy(S);
-    scaleSprite(sp, 0.5);
-    group.add(sp);
-    smokes.push({ sprite: sp, age: i * 1.1, life: 4.2 });
-  }
-  function scaleSprite(sp, s) { sp.scale.set(s, s, 1); }
+  // ---- flames, embers, smoke: the shared rig, at campfire size ----
+  const rig = flameRig({ scale: 1, embers: 42, smoke: 4 });
+  rig.flames.position.copy(S);
+  group.add(rig.flames, rig.embers, rig.smokes);
 
   // ---- light ----
   const light = new THREE.PointLight(0xff9a3c, 0, 16, 2);
@@ -270,6 +170,7 @@ function fireRig(rand, site, where) {
 
   // ---- live state ----
   let fireK = 1;
+  let lent = false; // the light is in somebody's hand (see lend below)
 
   function update(t, dt, near = true) {
     const storm = uniforms.uStorm.value;
@@ -277,77 +178,32 @@ function fireRig(rand, site, where) {
     // rain beats the flames down; lingering soak keeps them shy afterwards
     const target = Math.max(0.06, 1 - storm * 1.05 - wet * 0.25);
     fireK += (target - fireK) * Math.min(dt * 0.8, 1);
-    flameMat.uniforms.uFireK.value = fireK;
 
     // flicker
     const fl = 0.72 + 0.28 * Math.sin(t * 11.3 + Math.sin(t * 7.1) * 2.2)
       + 0.12 * Math.sin(t * 23.7);
     const night = uniforms.uNightF.value;
-    light.intensity = fireK * fl * (1.1 + night * 2.1);
+    if (!lent) light.intensity = fireK * fl * (1.1 + night * 2.1);
 
-    // embers: centimetre sparks, invisible past the gate — the far fire keeps
-    // its flames, light and smoke, but stops simulating and re-uploading two
-    // particle buffers a frame for sparks nobody can resolve
-    if (!near) return updateSmoke(t, dt);
-    const wind = uniforms.uWindDir.value, windAmp = uniforms.uWindAmp.value;
-    for (const e of embers) {
-      e.age += dt;
-      if (e.age > e.life) {
-        if (fireK > 0.3 && Math.random() < 0.5) {
-          e.age = 0;
-          e.life = 0.9 + Math.random() * 1.4;
-          e.x = S.x + (Math.random() - 0.5) * 0.3;
-          e.y = S.y + 0.25 + Math.random() * 0.3;
-          e.z = S.z + (Math.random() - 0.5) * 0.3;
-          e.vx = (Math.random() - 0.5) * 0.4;
-          e.vy = 0.9 + Math.random() * 0.9;
-          e.vz = (Math.random() - 0.5) * 0.4;
-        } else {
-          continue;
-        }
-      }
-      e.vx += wind.x * windAmp * dt * 0.9 + (Math.random() - 0.5) * dt * 2.4;
-      e.vz += wind.y * windAmp * dt * 0.9 + (Math.random() - 0.5) * dt * 2.4;
-      e.vy -= dt * 0.35; // embers slow as they cool
-      e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt;
-    }
-    for (let i = 0; i < N_EMB; i++) {
-      const e = embers[i];
-      const alive = e.age < e.life;
-      embPos[i * 3] = e.x; embPos[i * 3 + 1] = e.y; embPos[i * 3 + 2] = e.z;
-      const k = alive ? Math.pow(1 - e.age / e.life, 1.4) * fireK : 0;
-      embCol[i * 3] = k; embCol[i * 3 + 1] = k * 0.42; embCol[i * 3 + 2] = k * 0.08;
-    }
-    embGeo.attributes.position.needsUpdate = true;
-    embGeo.attributes.color.needsUpdate = true;
-
-    updateSmoke(t, dt);
+    // sparks only with someone there to see them; the smoke always runs
+    rig.update(t, dt, fireK, S, { near });
   }
 
-  // smoke runs regardless of distance: a rising column off the other camp
-  // is visible from across the bay in a way a spark never is
-  function updateSmoke(t, dt) {
-    const storm = uniforms.uStorm.value;
-    const wind = uniforms.uWindDir.value, windAmp = uniforms.uWindAmp.value;
-    // smoke: thicker while rain is quenching the fire
-    const smokeK = 0.10 + (1 - fireK) * 0.16 + storm * 0.06;
-    for (const s of smokes) {
-      s.age += dt;
-      if (s.age > s.life) {
-        s.age = 0;
-        s.life = 3.6 + Math.random() * 1.6;
-        s.sprite.position.set(S.x, S.y + 0.5, S.z);
-      }
-      const k = s.age / s.life;
-      s.sprite.position.y += dt * (0.55 - k * 0.2);
-      s.sprite.position.x += wind.x * windAmp * dt * 0.5;
-      s.sprite.position.z += wind.y * windAmp * dt * 0.5;
-      scaleSprite(s.sprite, 0.5 + k * 2.4);
-      s.sprite.material.opacity = Math.sin(Math.min(k, 1) * Math.PI) * smokeK;
-    }
-  }
-
-  return { group, where, update, pos: S.clone(), fireK: () => fireK };
+  return {
+    group, where, update, pos: S.clone(), fireK: () => fireK,
+    // Lend the fire's point light to the brand you carry (torch.js). A fire
+    // more than its light's reach away loses nothing by it, and the scene
+    // keeps its light count — a NEW PointLight would recompile every material
+    // on the island. The borrower drives position, distance and intensity
+    // until reclaim() puts the lamp back over the logs.
+    lend() { lent = true; return light; },
+    reclaim() {
+      lent = false;
+      light.position.set(S.x, S.y + 0.7, S.z);
+      light.distance = 16;
+    },
+    lent: () => lent,
+  };
 }
 
 export function buildCampfire(trees = [], player = null) {

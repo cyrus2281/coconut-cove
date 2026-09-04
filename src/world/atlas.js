@@ -149,6 +149,8 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   }
   reefs.forEach((c, i) => add('reef', c, i === 0 ? 'coral' : '', { r: c.r }));
   if (deep) add('deepgarden', deep, 'the deep garden', { r: deep.r });
+  // the cleaning station's bommie: a fixed, seeded pinnacle on the wall
+  add('station', live.station, 'cleaning station');
   // the drowned stones: a survey marks a ruin, however quietly
   if (stones) add('stones', stones, 'old stones', { r: stones.r });
   // fauna, but only the ones whose home the seed actually fixes: the pod
@@ -443,6 +445,33 @@ const GLYPH = {
     ctx.lineTo(-s * 0.68, s * 0.38);
     ctx.moveTo(s * 0.5, s * 0.75);
     ctx.lineTo(s * 0.7, s * 0.42);
+    ctx.stroke();
+  },
+  station(ctx, s) {
+    // a lone pinnacle with a coral tuft on its crown, and the diamond of a
+    // manta hanging over it: the station as a diver would sketch it
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.55, s * 0.9);
+    ctx.quadraticCurveTo(-s * 0.3, s * 0.4, -s * 0.22, -s * 0.05);
+    ctx.lineTo(s * 0.2, -s * 0.05);
+    ctx.quadraticCurveTo(s * 0.3, s * 0.4, s * 0.55, s * 0.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.16, -s * 0.05);
+    ctx.lineTo(-s * 0.2, -s * 0.24);
+    ctx.moveTo(0, -s * 0.05);
+    ctx.lineTo(s * 0.02, -s * 0.3);
+    ctx.moveTo(s * 0.14, -s * 0.05);
+    ctx.lineTo(s * 0.2, -s * 0.22);
+    ctx.stroke();
+    ctx.beginPath(); // the manta: wingtips out, a short tail behind
+    ctx.moveTo(-s * 0.95, -s * 0.5);
+    ctx.quadraticCurveTo(-s * 0.3, -s * 0.72, 0, -s * 0.9);
+    ctx.quadraticCurveTo(s * 0.3, -s * 0.72, s * 0.95, -s * 0.5);
+    ctx.quadraticCurveTo(s * 0.3, -s * 0.5, 0, -s * 0.42);
+    ctx.quadraticCurveTo(-s * 0.3, -s * 0.5, -s * 0.95, -s * 0.5);
+    ctx.moveTo(0, -s * 0.42);
+    ctx.lineTo(s * 0.06, -s * 0.1);
     ctx.stroke();
   },
   stones(ctx, s) {
@@ -1004,13 +1033,13 @@ export function drawAtlas(canvas, opts = {}) {
   const hits = (b) => taken.some((t) => !(b[2] < t[0] || b[0] > t[2] || b[3] < t[1] || b[1] > t[3]));
   const SCALED = {
     summit: 1.5, peak: 1.15, reef: 0.72, deepgarden: 1.05, cay: 1.0, pond: 0,
-    trailhead: 0.6, cave: 1.25, aven: 0.85, stones: 0.95,
+    trailhead: 0.6, cave: 1.25, aven: 0.85, stones: 0.95, station: 0.95,
   };
   // who gets to keep their true spot when two glyphs want the same paper
   const PRIORITY = [
     'summit', 'peak', 'cay', 'pond', 'cave', 'aven', 'camp', 'fig', 'cairn',
     'wreck', 'lookout', 'trailhead', 'parrots', 'flyingfoxes', 'bats', 'crab', 'gecko',
-    'monitor', 'stones', 'deepgarden', 'reef',
+    'monitor', 'stones', 'station', 'deepgarden', 'reef',
   ];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
