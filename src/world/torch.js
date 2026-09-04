@@ -30,8 +30,11 @@ const REACH = 2.3;      // how close to a fire E reaches
 const BURN = 180;       // seconds of world time a fresh brand lasts
 const KNEE = 0.55;      // water this deep over the ground puts it out
 const STICK = 0.42;     // length of the brand
-// where the hand holds it, from the eye: ahead, right, and below
-const HOLD = { fwd: 0.66, right: 0.36, down: 0.44 };
+const LEAN = 0.62;      // how far the stick leans ahead of the hand (rad)
+// where the hand holds it, from the eye: ahead, right, and below. Low enough
+// that the flame sits in the lower third of the view rather than on the
+// horizon, where it would fight everything you look at.
+const HOLD = { fwd: 0.66, right: 0.40, down: 0.64 };
 
 export function buildTorch(player, audio, getWorld) {
   const root = new THREE.Group();
@@ -56,7 +59,8 @@ export function buildTorch(player, audio, getWorld) {
   hand.add(stick, head);
 
   // ---- the flame: the shared rig at a hand's scale, no smoke in your face ----
-  const rig = flameRig({ scale: 0.27, embers: 16, smoke: 0 });
+  const rig = flameRig({ scale: 0.27, embers: 16, smoke: 0, slim: 0.55 });
+  rig.flames.rotation.order = 'YXZ';
   root.add(hand, rig.flames, rig.embers);
   root.visible = false;
 
@@ -66,7 +70,8 @@ export function buildTorch(player, audio, getWorld) {
   let wetK = 0;   // rain reaching the brand, smoothed
   let yawS = 0;   // the hand's yaw, lagging the eye's
   const target = new THREE.Vector3();
-  const tip = new THREE.Vector3();   // the flame's heart, world space
+  const tip = new THREE.Vector3();   // the charred head, world space
+  const heart = new THREE.Vector3(); // the flame's heart: sunk into the head
   const vel = new THREE.Vector3();   // the tip's velocity (for the sparks)
   const lastTip = new THREE.Vector3();
   const _f = new THREE.Vector3(), _r = new THREE.Vector3();
@@ -182,7 +187,7 @@ export function buildTorch(player, audio, getWorld) {
     const fl = 0.78 + 0.22 * Math.sin(t * 11.3 + Math.sin(t * 7.1) * 2.2)
       + 0.08 * Math.sin(t * 23.7);
     k = shape * (1 - wetK * 0.8) * fl;
-    headMat.emissiveIntensity = k * 0.9;
+    headMat.emissiveIntensity = k * 0.5;
 
     // ---- where the hand is ----
     // forward (-sy, 0, -cy) and right (cy, 0, -sy) of the eye; the hand
@@ -200,10 +205,15 @@ export function buildTorch(player, audio, getWorld) {
     let dyaw = p.yaw - yawS;
     dyaw -= Math.round(dyaw / (Math.PI * 2)) * Math.PI * 2;
     yawS += dyaw * (1 - Math.exp(-dt * 12));
-    hand.rotation.set(-0.5, yawS, 0.12); // leans ahead, a touch outward
+    hand.rotation.set(-LEAN, yawS, 0.12); // leans ahead, a touch outward
     hand.updateMatrixWorld(true);
     tip.set(0, STICK, 0).applyMatrix4(hand.matrixWorld);
-    rig.flames.position.copy(tip);
+    // the flame grows out of the head, not off its top: its heart is sunk a
+    // little way down the stick, and it leans part of the way with it (fire
+    // rises, but the tongues come off the wood at the wood's angle)
+    heart.set(0, STICK - 0.07, 0).applyMatrix4(hand.matrixWorld);
+    rig.flames.position.copy(heart);
+    rig.flames.rotation.set(-LEAN * 0.4, yawS, 0.12 * 0.4);
     if (wasOut) lastTip.copy(tip);
     vel.subVectors(tip, lastTip).divideScalar(Math.max(dt, 1e-3));
     lastTip.copy(tip);

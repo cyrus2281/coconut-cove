@@ -56,8 +56,10 @@ void main() {
 }
 `;
 
-// scale: 1 is a campfire. embers/smoke: pool sizes (0 for none).
-export function flameRig({ scale = 1, embers: N_EMB = 42, smoke: N_SMOKE = 4 } = {}) {
+// scale: 1 is a campfire. embers/smoke: pool sizes (0 for none). slim: the
+// tongues' width against their height — a campfire's come off a bed of logs
+// (1), a brand's off a single charred head (about half).
+export function flameRig({ scale = 1, embers: N_EMB = 42, smoke: N_SMOKE = 4, slim = 1 } = {}) {
   // ---- flames: two crossed quads + a smaller hot core ----
   const noiseTex = foamTexture();
   noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping;
@@ -77,7 +79,7 @@ export function flameRig({ scale = 1, embers: N_EMB = 42, smoke: N_SMOKE = 4 } =
   });
   const flames = new THREE.Group();
   const quad = (w, h, yaw) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w * scale, h * scale, 1, 6), material);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w * scale * slim, h * scale, 1, 6), material);
     m.position.set(0, (h / 2 + 0.1) * scale, 0);
     m.rotation.y = yaw;
     flames.add(m);
