@@ -27,7 +27,7 @@
 
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
-import { uwAttach, uwPatch, UW_WPOS_VERT, UW_FRAG_DECL, UW_CAUSTIC_FRAG } from '../world/underwater.js';
+import { uwAttach, UW_WPOS_VERT, UW_FRAG_DECL, UW_CAUSTIC_FRAG } from '../world/underwater.js';
 
 export const MANTA_SPAN = 3.6;    // wingtip to wingtip, metres, at scale 1
 const HW = MANTA_SPAN / 2;
@@ -186,19 +186,31 @@ function bodyGeometry() {
   return g;
 }
 
-// the mouth scoop: a half-tube of painted interior behind the lips, closing
-// the head's cavity so a parted mouth looks into a throat and not through
-// the animal. Rim at x0, axis along z, ends tapering shut.
+// the mouth: a pocket lining the inside of the head from lip to throat. Its
+// rim sits exactly on the lip line (where the shell's two sheets meet), and
+// it carries aWing like the shell so the same shader parts it with the lips:
+// the roof rises with the upper lip, the floor drops with the lower, the
+// throat stays. Across the mouth it is a slot, deepest at the middle and
+// pinching shut at the corners under the lobe roots.
 function mouthGeometry() {
-  const NA = 10, NZ = 16, x0 = 0.78, R = 0.11;
-  const P = [], UV = [], I = [];
+  const NZ = 22, NA = 16, ZW = 0.355, DEPTH = 0.5;
+  const P = [], UV = [], WG = [], I = [];
   for (let i = 0; i <= NZ; i++) {
-    const z = -0.40 + (i / NZ) * 0.80;
-    const r = R * Math.sqrt(Math.max(1 - (z / 0.40) ** 2, 0.015));
+    const z = -ZW + (i / NZ) * 2 * ZW;
+    const t = Math.abs(z) / HW;
+    const le = xLE(t), te = xTE(t);
+    const open = Math.sqrt(Math.max(1 - (z / ZW) ** 2, 0));
     for (let k = 0; k <= NA; k++) {
       const th = (k / NA) * Math.PI;
-      P.push(x0 - r * 1.35 * Math.sin(th), r * Math.cos(th), z);
+      const x = le - Math.pow(Math.sin(th), 0.75) * DEPTH * open;
+      const c = clamp((le - x) / Math.max(le - te, 1e-4), 0, 1);
+      const h = halfH(t) * foil(c);
+      const inset = 0.012 * Math.min(c * 30, 1); // flush at the rim, inside the sheets behind it
+      const yT = h * kTop(t) - inset, yB = -h * kBot(t) + inset;
+      const f = (1 - Math.cos(th)) / 2;
+      P.push(x, yT + (yB - yT) * f, z);
       UV.push(k / NA, i / NZ);
+      WG.push(t, c, clamp(Math.cos(th) * 1.5, -1, 1));
     }
   }
   for (let i = 0; i < NZ; i++) {
@@ -210,8 +222,10 @@ function mouthGeometry() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+  g.setAttribute('aWing', new THREE.Float32BufferAttribute(WG, 3));
   g.setIndex(I);
   g.computeVertexNormals();
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.7, 0, 0), 0.7);
   return g;
 }
 
@@ -538,15 +552,17 @@ export function mantaSkin(patternSeed, morph = false) {
     ctx.restore();
   }
 
-  // the mouth's pale lips (alfredi's mouth is pale, birostris's is dark)
-  if (!morph) {
-    ctx.fillStyle = 'rgba(214,216,208,0.6)';
-    ctx.fillRect(px(-0.32), py(0.96, 1), px(0.32) - px(-0.32), py(0.86, 1) - py(0.96, 1));
-    ctx.fillRect(px(-0.32), py(0.96, 0) - 4, px(0.32) - px(-0.32), py(0.90, 0) - py(0.96, 0) + 4);
-  } else {
-    ctx.fillStyle = 'rgba(120,124,120,0.5)';
-    ctx.fillRect(px(-0.32), py(0.96, 1), px(0.32) - px(-0.32), py(0.90, 1) - py(0.96, 1));
+  // the upper lip: the belly's white wraps a hair over the mouth's edge
+  // (alfredi's mouth is pale, birostris's is dark), no more than a hair
+  ctx.strokeStyle = morph ? 'rgba(120,124,120,0.4)' : 'rgba(214,216,208,0.6)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const t = -TH + (i / 24) * 2 * TH;
+    const X = px(HW * t), Y = py(xLE(Math.abs(t)), 0) + 1;
+    if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
   }
+  ctx.stroke();
 
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -554,25 +570,53 @@ export function mantaSkin(patternSeed, morph = false) {
   return t;
 }
 
-// the inside of the mouth: pale wet tissue at the lips shading to a dark
-// throat, the gill arches standing as soft ribs across the back (u runs
-// upper lip → lower lip, v across)
+// the inside of the mouth (u runs upper lip → throat → lower lip, v across):
+// pale wet tissue at both lips, the roof a shade darker than the floor, a
+// dark throat, and the gill arches standing in it as five soft bars a side
 function mouthSkin(morph) {
-  const W = 128, H = 64;
+  const W = 256, H = 128;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, W, 0);
-  const lip = morph ? '#6a6e6c' : '#b7bcb5';
-  g.addColorStop(0, lip);
-  g.addColorStop(0.2, morph ? '#3c4040' : '#8d938e');
-  g.addColorStop(0.5, '#2c3031');
-  g.addColorStop(0.8, morph ? '#3c4040' : '#8d938e');
-  g.addColorStop(1, lip);
+  const k = morph ? 0.62 : 1;
+  const col = (r, gg, b) => `rgb(${Math.round(r * k)},${Math.round(gg * k)},${Math.round(b * k)})`;
+  g.addColorStop(0, col(205, 209, 202));
+  g.addColorStop(0.18, col(150, 154, 150));
+  g.addColorStop(0.42, col(72, 76, 76));
+  g.addColorStop(0.58, col(72, 76, 76));
+  g.addColorStop(0.82, col(176, 180, 172));
+  g.addColorStop(1, col(210, 214, 206));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(200,204,196,0.22)';
-  for (let i = 0; i < 9; i++) ctx.fillRect(W * 0.3, (i / 9) * H + 2, W * 0.4, 2.5);
+  // the corners close in shadow
+  for (const [x0, x1] of [[0, H * 0.22], [H, H * 0.78]]) {
+    const cg = ctx.createLinearGradient(0, x0, 0, x1);
+    cg.addColorStop(0, 'rgba(20,22,22,0.55)');
+    cg.addColorStop(1, 'rgba(20,22,22,0)');
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, Math.min(x0, x1), W, Math.abs(x1 - x0));
+  }
+  // the arches: bars from roof to floor, a side each, bowing toward the middle
+  ctx.lineCap = 'round';
+  for (const sd of [1, -1]) {
+    for (let j = 0; j < 5; j++) {
+      const v = H * (0.5 + sd * (0.11 + j * 0.075));
+      const bow = sd * (6 + j * 2);
+      ctx.strokeStyle = 'rgba(28,31,31,0.55)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.30, v);
+      ctx.quadraticCurveTo(W * 0.5, v - bow, W * 0.70, v);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(${Math.round(150 * k)},${Math.round(154 * k)},${Math.round(150 * k)},0.7)`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.31, v + sd);
+      ctx.quadraticCurveTo(W * 0.5, v - bow + sd, W * 0.69, v + sd);
+      ctx.stroke();
+    }
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -605,7 +649,7 @@ void mantaDeform(in vec3 p, in vec3 w, out vec3 d, out float gz) {
     + 5.0 * pow(tt, 4.0) * up * uAmp * 0.28;
   gz = dEdt * sgn / ${HW.toFixed(3)};
   // the lips part
-  float lip = smoothstep(0.55, 0.9, p.x) * (1.0 - smoothstep(0.24, 0.34, abs(p.z)));
+  float lip = smoothstep(0.55, 0.9, p.x) * (1.0 - smoothstep(0.29, 0.345, abs(p.z)));
   dy += w.z * uGape * 0.12 * lip;
   // the tail trails the beat
   if (p.x < ${XT.toFixed(3)}) {
@@ -617,10 +661,10 @@ void mantaDeform(in vec3 p, in vec3 w, out vec3 d, out float gz) {
 }
 `;
 
-function bodyMaterial(map, U) {
+function bodyMaterial(map, U, { bump = true, roughness = 0.58 } = {}) {
   const mat = new THREE.MeshPhysicalMaterial({
-    map, bumpMap: grainTexture(), bumpScale: 0.0035,
-    roughness: 0.58, metalness: 0, clearcoat: 0.28, clearcoatRoughness: 0.55,
+    map, bumpMap: bump ? grainTexture() : null, bumpScale: 0.0035,
+    roughness, metalness: 0, clearcoat: 0.28, clearcoatRoughness: 0.55,
     // a thin shell: the parted lips look into it and the lobes are sheets
     side: THREE.DoubleSide,
   });
@@ -675,10 +719,8 @@ export function buildMantaMesh({ patternSeed = 2281, morph = false } = {}) {
   lobes.name = 'manta-lobes';
   group.add(lobes);
 
-  const mouth = new THREE.Mesh(mouthGeometry(), uwPatch(new THREE.MeshPhysicalMaterial({
-    map: mouthSkin(morph), roughness: 0.7, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.4,
-    side: THREE.DoubleSide,
-  }), 'manta-mouth'));
+  // the lining rides the same shader as the shell so its rim stays on the lips
+  const mouth = new THREE.Mesh(mouthGeometry(), bodyMaterial(mouthSkin(morph), U, { bump: false, roughness: 0.7 }));
   mouth.name = 'manta-mouth';
   group.add(mouth);
 
