@@ -167,7 +167,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   add('crab', live.crabDen, 'robber crab');
   add('gecko', live.geckoRock, 'lizard rock');
   add('monitor', live.monitorDen, 'monitor burrow');
-  add('boa', live.boaDen, 'boa hollow');
+  add('boa', live.boaDen, ''); // the glyph alone: the pond's corner is lettered enough
 
   // where the path leaves the sand
   const first = ti.paths[0] && ti.paths[0].pts[0];

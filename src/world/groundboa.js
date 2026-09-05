@@ -31,7 +31,7 @@ import {
 import { figBase } from './fig.js';
 import { MeshData } from './palms.js';
 import { reedClump, reedMaterial } from './scatter.js';
-import { buildBoa, boaCoil } from '../creatures/boa.js';
+import { buildBoa, boaCoil, boaCoilR0 } from '../creatures/boa.js';
 import { Trail } from '../creatures/krait.js';
 
 const CRAWL = 0.08;     // m/s: a heavy animal in no hurry
@@ -186,7 +186,7 @@ export function buildGroundBoa(player, frogs, audio) {
   // the rim, so the rim point is where the walk starts
   function coilAround(cx, cz, yaw, feetY) {
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const R0 = 0.125 * size;
+    const R0 = boaCoilR0(size);
     const px = Math.sin(yaw) * dir, pz = Math.cos(yaw) * dir;
     return boaCoil(cx - px * R0, cz - pz * R0, yaw, size, (x, z) => groundAt(x, z, feetY), R, dir);
   }

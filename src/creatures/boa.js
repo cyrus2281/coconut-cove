@@ -23,16 +23,17 @@ export const BOA_LEN = 0.8;          // nose to tail tip, metres, at size 1
 const NS = 96, NR = 18;              // fewer slices than the krait (it is short), more ring for the girth
 
 // ------------------------------------------------------------- body profiles
-// Fractions of the length. Head widest a third of the way back, twice the
-// neck's width; the trunk swells to nearly seven per cent of the length
-// across (a 0.8 m animal 5.4 cm through) and holds it; the tail is the last
-// tenth, tapering hard to a blunt tip.
+// Fractions of the length. Head widest a third of the way back, nearly
+// twice the neck's width; the trunk swells gradually to a little over five
+// per cent of the length across (a 0.8 m animal 4.5 cm through) around the
+// middle and tapers as gradually away; the tail is the last tenth, closing
+// to a blunt tip.
 const halfW = curve([[0, 0.004], [0.008, 0.012], [0.022, 0.017], [0.040, 0.019], [0.056, 0.0168],
-  [0.072, 0.0108], [0.11, 0.012], [0.20, 0.023], [0.34, 0.033], [0.55, 0.034], [0.72, 0.030],
-  [0.84, 0.022], [0.90, 0.014], [0.95, 0.0085], [0.985, 0.004], [1, 0.0015]]);
+  [0.072, 0.0108], [0.11, 0.0125], [0.20, 0.019], [0.34, 0.0255], [0.50, 0.028], [0.62, 0.0275],
+  [0.74, 0.024], [0.84, 0.018], [0.90, 0.0125], [0.95, 0.0078], [0.985, 0.0038], [1, 0.0015]]);
 const halfH = curve([[0, 0.0035], [0.008, 0.008], [0.022, 0.0105], [0.040, 0.0115], [0.056, 0.0112],
-  [0.072, 0.0100], [0.11, 0.0118], [0.20, 0.022], [0.34, 0.031], [0.55, 0.032], [0.72, 0.029],
-  [0.84, 0.021], [0.90, 0.0135], [0.95, 0.008], [0.985, 0.0038], [1, 0.0015]]);
+  [0.072, 0.0100], [0.11, 0.0122], [0.20, 0.018], [0.34, 0.024], [0.50, 0.0265], [0.62, 0.026],
+  [0.74, 0.023], [0.84, 0.0172], [0.90, 0.012], [0.95, 0.0074], [0.985, 0.0036], [1, 0.0015]]);
 // a flat-topped, squarish skull over a flat belly; the trunk rounder on top
 const nTopC = curve([[0, 2.4], [0.03, 3.2], [0.06, 3.0], [0.10, 2.4], [0.3, 2.3], [1, 2.2]]);
 const nBotC = curve([[0, 2.6], [0.04, 3.4], [0.10, 3.0], [0.3, 3.2], [0.85, 3.0], [1, 2.4]]);
@@ -334,9 +335,10 @@ export const boaWidth = (size = 1) => 2 * halfW(0.5) * BOA_LEN * size;
 // the coils touch, the head ending at the centre where it rests up on them.
 // `ground(x, z)` gives the belly's height; `R` is the half-height it lies at.
 // Returns the points to push (or lay) and the coil's centre and radius.
+export const boaCoilR0 = (size = 1) => 0.115 * size; // the coil's outer radius
 export function boaCoil(x, z, yaw, size, ground, R, dir = 1) {
   const BW = boaWidth(size);
-  const R0 = 0.125 * size, RMIN = 0.045 * size, k = (0.88 * BW) / (Math.PI * 2);
+  const R0 = boaCoilR0(size), RMIN = 0.042 * size, k = (0.88 * BW) / (Math.PI * 2);
   const dirX = Math.cos(yaw), dirZ = -Math.sin(yaw);
   const px = -dirZ * dir, pz = dirX * dir;
   const cx = x + px * R0, cz = z + pz * R0;

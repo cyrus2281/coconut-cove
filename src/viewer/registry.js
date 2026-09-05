@@ -36,7 +36,7 @@ import {
 } from '../creatures/gardeneel.js';
 import { buildShark } from '../creatures/shark.js';
 import { buildKrait, Trail } from '../creatures/krait.js';
-import { buildBoa, boaCoil, BOA_MORPHS } from '../creatures/boa.js';
+import { buildBoa, boaCoil, boaCoilR0, BOA_MORPHS } from '../creatures/boa.js';
 import { boaLitter } from '../world/groundboa.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { hammerheadGeometry, hammerheadMaterial, poseAttribute } from '../creatures/hammerhead.js';
@@ -944,7 +944,7 @@ export const CREATURES = [
           trail.reset(head.x, head.y, head.z, 1, 0, 0, L);
           wave.amp = 0.6; wave.waves = 1.5; wave.lift = 0.012 * size;
         } else if (from === null || from === 'crawl') {
-          const R0 = 0.125 * size;
+          const R0 = boaCoilR0(size);
           const c = boaCoil(0, -R0, 0, size, () => 0, R, 1);
           const p0 = c.pts[0];
           trail.reset(p0.x, p0.y, p0.z, 1, 0, 0, L);
