@@ -136,6 +136,7 @@ const SPOTTERS = {
   treefrog: (w, hit) => frogsOf(w, 'whitelip', hit),
   marshfrog: (w, hit) => frogsOf(w, 'crabeater', hit),
   chubbyfrog: (w, hit) => frogsOf(w, 'chubby', hit),
+  groundboa: (w, hit) => { if (w.groundboa && w.groundboa.den) { const p = w.groundboa.pos(); hit(p.x, p.y, p.z); } },
   bat: (w, hit) => { for (const b of w.bats.colony) if (hit(b.x, b.y, b.z)) return; },
   olm: (w, hit, B) => {
     if (!B.olm || !B.olm.visible) return;

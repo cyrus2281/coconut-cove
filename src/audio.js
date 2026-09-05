@@ -874,6 +874,39 @@ export class OceanAudio {
     burst(now + 0.16, 0.05 * k, 0.5, 3800, 500);
   }
 
+  // A ground boa's hiss: one long breathy exhale, nothing like the brand's
+  // steam. White noise through a bandpass parked in the 2 to 5 kHz a snake's
+  // glottis makes, swelling over a third of a second and dying over a full
+  // one; positional like the frogs and short-legged, it carries ten metres.
+  hissAt(x, z, k = 1) {
+    if (!this.master || this.muted) return;
+    const { pan, dist } = this._spatial(x, z);
+    if (dist > 14) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const amp = 0.09 * k / (1 + dist * 0.35);
+    const dur = 1.1 + Math.random() * 0.5;
+    const s = ctx.createBufferSource();
+    s.buffer = this.whiteBuf;
+    s.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(2600, now);
+    bp.frequency.linearRampToValueAtTime(4200, now + dur * 0.35);
+    bp.frequency.exponentialRampToValueAtTime(1900, now + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(amp, now + dur * 0.3);
+    g.gain.setValueAtTime(amp, now + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    const out = ctx.createStereoPanner();
+    out.pan.value = pan;
+    s.connect(bp).connect(g).connect(out).connect(this.fx);
+    s.start(now, Math.random() * 0.8);
+    s.stop(now + dur + 0.05);
+  }
+
   // rounder than splash(), and positional where splash() is not.
   plop(x, z, size = 0.5) {
     if (!this.master || this.muted) return;

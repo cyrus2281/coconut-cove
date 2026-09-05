@@ -36,6 +36,8 @@ import {
 } from '../creatures/gardeneel.js';
 import { buildShark } from '../creatures/shark.js';
 import { buildKrait, Trail } from '../creatures/krait.js';
+import { buildBoa, boaCoil, boaCoilR0, BOA_MORPHS } from '../creatures/boa.js';
+import { boaLitter } from '../world/groundboa.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { hammerheadGeometry, hammerheadMaterial, poseAttribute } from '../creatures/hammerhead.js';
 import { buildDugongMesh } from '../creatures/dugong.js';
@@ -906,6 +908,87 @@ export const CREATURES = [
             (1 + 0.3 * state.puff) * (1 + 0.05 * sacK),
             1 + 0.12 * state.puff
           );
+        },
+      };
+    },
+  },
+  {
+    id: 'groundboa', label: 'New Guinea ground boa', section: 'interior', env: 'beach',
+    // the hide, the scale bump and the eye are session-shared per morph; the
+    // hull, the eyes and the tongue rebuild per view, so the viewer may drop them
+    shared: true,
+    build(rand) {
+      const size = 0.88 + rand() * 0.24;
+      const morph = BOA_MORPHS[Math.floor(rand() * BOA_MORPHS.length)];
+      const rig = buildBoa(size, morph);
+      const root = new THREE.Group();
+      root.add(rig.group);
+      const L = rig.len, R = rig.extent.down;
+      const trail = new Trail(220);
+      // the leaf litter it lies in; the journal's plate frames the snake
+      root.add(boaLitter(rand, 0, 0, () => 0, 0.45));
+      const wave = { amp: 0, waves: 1.5, phase: 0, lift: 0, tongue: 0, girth: 1 };
+      const state = { anim: 'coil', was: null, u: 0, hold: 0, tongueT: 2 };
+      const head = new THREE.Vector3(), prev = new THREE.Vector3();
+      // the crawl: the head threads a slow figure of eight over the leaves,
+      // at the brain's heavy pace; coil and puff: the brain's spiral, laid
+      // all at once round the litter's middle, then a resting head
+      const crawlAt = (u, out) => out.set(0.5 * Math.sin(u), R, 0.3 * Math.sin(2 * u));
+      // the crawl lays a fresh straight body to thread; coil and puff share
+      // one coil, laid once and kept while the poses swap between them
+      const enter = (anim, from) => {
+        if (anim === 'crawl') {
+          state.u = 0;
+          crawlAt(0, head);
+          prev.copy(head);
+          trail.reset(head.x, head.y, head.z, 1, 0, 0, L);
+          wave.amp = 0.6; wave.waves = 1.5; wave.lift = 0.012 * size;
+        } else if (from === null || from === 'crawl') {
+          const R0 = boaCoilR0(size);
+          const c = boaCoil(0, -R0, 0, size, () => 0, R, 1);
+          const p0 = c.pts[0];
+          trail.reset(p0.x, p0.y, p0.z, 1, 0, 0, L);
+          trail.lay(c.pts);
+          wave.amp = 0; wave.waves = 1.6;
+        }
+      };
+      return {
+        object: root,
+        anims: [
+          { id: 'coil', label: 'coiled in the litter' },
+          { id: 'crawl', label: 'crawl' },
+          { id: 'puff', label: 'puff up' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== state.was) { enter(state.anim, state.was); state.was = state.anim; }
+          const a = state.anim;
+          const coilLift = 2 * R * 0.9;
+          if (a === 'crawl') {
+            state.u += dt * 0.16;
+            crawlAt(state.u, head);
+            // the brain's phase rule: wavelengths times the way made, over the length
+            const spd = head.distanceTo(prev) / Math.max(dt, 1e-4);
+            prev.copy(head);
+            wave.phase += dt * (Math.PI * 2 * 1.5 * spd * 1.9 / L);
+            trail.push(head.x, head.y, head.z);
+            wave.girth += (1 - wave.girth) * Math.min(dt * 0.7, 1);
+          } else if (a === 'puff') {
+            state.u += dt;
+            wave.girth += (1.3 - wave.girth) * Math.min(dt * 1.6, 1);
+            wave.lift = coilLift + 0.02 * size + 0.003 * Math.sin(state.u * 0.8);
+          } else {
+            state.u += dt;
+            wave.girth += (1 - wave.girth) * Math.min(dt * 0.7, 1);
+            wave.lift = coilLift + 0.002 * Math.sin(state.u * 0.25);
+          }
+          if (a === 'puff') wave.tongue = 0;
+          else {
+            state.tongueT -= dt;
+            if (state.tongueT <= 0) { state.hold = 0.5 * (a === 'crawl' ? 1 : 2); state.tongueT = (a === 'crawl' ? 1.5 : 4) + Math.random() * 5; }
+            if (state.hold > 0) { state.hold -= dt; wave.tongue = Math.abs(Math.sin(state.hold / 0.5 * Math.PI)); } else wave.tongue = 0;
+          }
+          rig.update(trail, wave);
         },
       };
     },

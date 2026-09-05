@@ -228,7 +228,8 @@ are listed.
 
 ## The forest floor (and the night shift)
 
-- ✓ Coconut crab, ✓ mangrove monitor, ✓ fireflies, ✓ three frogs.
+- ✓ Coconut crab, ✓ mangrove monitor, ✓ fireflies, ✓ three frogs, ✓ New Guinea
+  ground boa.
 - ★ **Melanesian scrubfowl** — see Part 1.
 - **Northern pademelon** (*Thylogale browni*) — a small forest wallaby
   thumping through the undergrowth on New Britain and New Ireland (an ancient
@@ -237,8 +238,9 @@ are listed.
 - **Rats** — Bismarck giant rat (endemic), black-tailed mosaic-tailed rat.
 - ★ **Bismarck ringed python** (*Bothrochilus boa*) — juveniles ringed orange
   and black, adults iridescent dark; "often found in piles of coconut husks".
-  Also the Pacific ground boa and the viper-like **New Guinea ground boa**
-  (*Candoia aspera*) that ambushes frogs; amethystine python (Bismarck
+  Also the Pacific ground boa and ✓ the viper-like **New Guinea ground boa**
+  (*Candoia aspera*) that ambushes frogs (coiled on the pond's bank);
+  amethystine python (Bismarck
   records deserve a second check); brown tree snake *(likely)*. There are
   **no venomous land snakes** on these islands.
 - **Finsch's monitor** (*Varanus finschi*) — a second monitor, of rocky
@@ -260,7 +262,8 @@ are listed.
 
 ## The pond and its reeds
 
-- ✓ White-lipped tree frog, crab-eating frog, banded bullfrog.
+- ✓ White-lipped tree frog, crab-eating frog, banded bullfrog; ✓ New Guinea
+  ground boa coiled in the litter on the bank.
 - **Pond birds** — Pacific black duck, Australian reed warbler singing in
   the tall grass, white-browed crake, buff-banded rail, rufous night-heron,
   black bittern, little pied cormorant, great egret.
@@ -557,7 +560,7 @@ are listed.
   banded sea krait hauled out.
 - **Forest and interior** — eclectus parrots, great flying fox camp,
   butterflies, fireflies, white-lipped tree frog, crab-eating frog, banded
-  bullfrog.
+  bullfrog, New Guinea ground boa.
 - **Cave** — dusk bats, cave crickets, pale crab (plus the olm and glowworms,
   kept exceptions).
 - **Shallows** — silversides, bluespotted ribbontail ray, moon jellies.

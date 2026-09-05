@@ -167,6 +167,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   add('crab', live.crabDen, 'robber crab');
   add('gecko', live.geckoRock, 'lizard rock');
   add('monitor', live.monitorDen, 'monitor burrow');
+  add('boa', live.boaDen, ''); // the glyph alone: the pond's corner is lettered enough
 
   // where the path leaves the sand
   const first = ti.paths[0] && ti.paths[0].pts[0];
@@ -600,6 +601,23 @@ const GLYPH = {
       ctx.lineTo(u * s + s * 0.26, -s * 0.28);
       ctx.stroke();
     }
+  },
+  boa(ctx, s) {
+    // a ground boa from above: a fat coil winding in, the head lifting off
+    // the outer turn to look
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60, th = t * Math.PI * 3.6, r = s * (0.3 + 0.6 * (1 - t));
+      const x = Math.cos(th) * r, y = Math.sin(th) * r * 0.85;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.beginPath(); // the neck comes off the rim and ends in the wedge of the head
+    ctx.moveTo(s * 0.9, 0);
+    ctx.quadraticCurveTo(s * 1.18, -s * 0.12, s * 1.08, -s * 0.44);
+    ctx.lineTo(s * 0.78, -s * 0.62);
+    ctx.lineTo(s * 0.9, -s * 0.3);
+    ctx.stroke();
   },
   trailhead(ctx, s) {
     ctx.beginPath();
@@ -1039,7 +1057,7 @@ export function drawAtlas(canvas, opts = {}) {
   const PRIORITY = [
     'summit', 'peak', 'cay', 'pond', 'cave', 'aven', 'camp', 'fig', 'cairn',
     'wreck', 'lookout', 'trailhead', 'parrots', 'flyingfoxes', 'bats', 'crab', 'gecko',
-    'monitor', 'stones', 'station', 'deepgarden', 'reef',
+    'monitor', 'boa', 'stones', 'station', 'deepgarden', 'reef',
   ];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

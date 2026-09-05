@@ -229,6 +229,17 @@ Everything is generated at startup from seeded noise — geometry, textures
   coming and it turns and strides into the undergrowth and down its burrow,
   where it waits until you have gone. After dark it is in the burrow whatever
   you do.
+- **The New Guinea ground boa** — one per island, denned in a hollow of leaf
+  litter on the pond's bank where the frogs are: a short, wrist-thick,
+  viper-built boa (brick red, orange-brown, grey or chocolate, a ragged
+  zigzag of darker saddles down the back, a pale speckled belly, a dark
+  streak behind each small slit-pupilled eye), coiled and half hidden by
+  day, the pattern the only tell. After dark it shifts its ambush along the
+  bank in a slow heavy crawl, tongue flicking, and settles nearest where the
+  frogs are calling. Walk up and it freezes; closer and it swells and
+  hisses; press it and it withdraws slowly into its reeds, head last. It
+  never strikes and never hurries: the real animal is harmless
+  (`__beach.boaview()` stands you off it).
 - **Hermit crabs** — one to three of them live on the drift line, each
   wearing a real beach shell: the same spiral the scatter litters the wrack
   with, tinted from the same palette. They amble slowly, because they are
@@ -791,6 +802,7 @@ __beach.crabden()               // stand off the coconut crab in its forest den
 __beach.parrotroost()           // stand under the parrots and send them across
 __beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
 __beach.monitorden()            // stand off the mangrove monitor (.monitor.spook() / .summon())
+__beach.boaview()               // stand off the ground boa on the pond's bank (.groundboa.force('shift' | 'puff' | 'hide'))
 __beach.postcard()              // compose the view into a postcard and download it
 __beach.postcard({save:false})  // ...leave it on window.__card instead, no file
 __beach.snorkel()               // float at the surface over a coral garden
