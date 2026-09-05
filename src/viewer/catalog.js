@@ -122,7 +122,6 @@ const ALIASES = {
   turtle: ['turtleNester', 'hatchling', 'leatherback'],
   green: ['turtleNester', 'hatchling'],
   chelonia: ['turtleNester', 'hatchling'],
-  'sea turtle': ['turtleNester', 'leatherback'],
   dermochelys: ['leatherback'],
   luth: ['leatherback'],
   'jelly eater': ['leatherback'],

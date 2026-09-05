@@ -591,7 +591,7 @@ Everything is generated at startup from seeded noise — geometry, textures
   offscreen, and a 2D pass turns the render into ink washes, a pen line and
   hatching over the paper — then its name and binomial, three true facts of
   the real animal, and a stamp of the first sighting (island, hour and sky,
-  in the postcard's words). The green turtle is one page with three tick
+  in the postcard's words). The green sea turtle is one page with three tick
   marks: nesting, the hatchling boil, at sea. The contents list every
   habitat with dotted rows for what you have not found, so you know the cave
   still hides two things without knowing what; a page stays marked *new*
@@ -617,7 +617,7 @@ where they live rather than by when they were written:
 - **Creatures** — by habitat. The **shore**: crested tern, ghost crab, hermit crab
   (amble / tuck in / moving house, the last one staged between the shell it is
   leaving and the one it is moving into), the gecko on its boulder, and both
-  ends of the turtle's night — the adult green turtle (crawl / dig / rest ashore,
+  ends of the turtle's night — the adult green sea turtle (crawl / dig / rest ashore,
   swim / spooked / breathe at sea) and a hatchling
   out of the nest. **Forest & interior**: the eclectus pair — emerald cock,
   scarlet hen — flying the same instanced cards the canopy sees, the great

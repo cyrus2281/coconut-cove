@@ -116,7 +116,7 @@ are listed.
 ## The beach and drift line
 
 - ✓ Crested tern, Pacific reef heron, ghost crab, hermit crabs, coconut crab,
-  mangrove monitor, nesting green turtle and hatchlings, sea krait hauled out.
+  mangrove monitor, nesting green sea turtle and hatchlings, sea krait hauled out.
 - **Beach stone-curlew** (*Esacus magnirostris*) — 55 cm of wader that lays a
   single egg just above the high-tide line and wails at night.
 - **Migratory shorebirds** (September to April) — Pacific golden plover,
@@ -553,7 +553,7 @@ are listed.
 # Already here and correct
 
 - **Shore** — crested tern, Pacific reef heron, ghost crab, hermit crabs,
-  coconut crab, mangrove monitor, gecko, nesting green turtle and hatchlings,
+  coconut crab, mangrove monitor, gecko, nesting green sea turtle and hatchlings,
   banded sea krait hauled out.
 - **Forest and interior** — eclectus parrots, great flying fox camp,
   butterflies, fireflies, white-lipped tree frog, crab-eating frog, banded

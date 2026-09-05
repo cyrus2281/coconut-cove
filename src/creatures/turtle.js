@@ -1,10 +1,27 @@
 // The green turtle as an asset, in three builds: the beach nester (turtle.js
 // drives her crutching crawl), the open-water swimmer (sealife.js drives the
 // cruising), and the hatchlings her nest lets go two or three nights later
-// (hatchlings.js drives the boil). The first two share one anatomy: a carapace whose scutes are real
-// geometry ridges aligned with the painted shell (growth rings, seams, a
-// matching bump map), a seamed plastron, a reticulated head with lidded
-// eyes, and swept flipper paddles skinned with leading-edge plates.
+// (hatchlings.js drives the boil). The first two share one anatomy in two
+// dress codes (shadows ashore, the underwater caustic patch at sea):
+//
+//   * a lofted heart-shaped carapace, low-domed and smooth, ending in a real
+//     rim: the shell overhangs a narrower plastron and the bridge between
+//     them is a sloped band, the way the flippers emerge from under a real
+//     shell. The scutes are painted, not modelled (an adult green's shell is
+//     smooth): five vertebrals down the spine, four costals a side, a ring
+//     of marginals and the nuchal at the front, laid out in the shell's own
+//     plan coordinates so the seams land on the rim wherever the rim is,
+//     each scute with the radiating sunburst streaks that name the species;
+//   * a lofted head, small for the body, blunt and rounded, in a mosaic of
+//     large head scales with pale seams, two big prefrontals over the snout,
+//     a dark beak line; the neck a short folded sleeve;
+//   * lofted paddle flippers, long and tapered in front, broad and rounded
+//     behind, cambered, scaled in big plates along the leading edge and a
+//     fine reticulation elsewhere, with the single claw on each.
+//
+// Nose +x, origin under the shell's centre, like every swimmer here. The
+// brains drive the parts by name: head.position.y, and rotation.z / .y of
+// the four flipper pivots (frontL, frontR, backL, backR).
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -12,288 +29,546 @@ import { mulberry32 } from '../core/rng.js';
 import { uniforms } from '../core/env.js';
 import { uwPatch } from '../world/underwater.js';
 
-const COLS = 5, ROWS = 4; // the scute grid, shared by paint and geometry
+export const TURTLE_CL = 1.0;        // carapace length, metres (a Kimbe green)
+const CL = TURTLE_CL;
+const WMAX = 0.40;                   // half-width at the widest
+const HMAX = 0.19;                   // dome over the rim: most of the depth is shell
+const DMAX = 0.055;                  // plastron under the bridge: nearly flat
+const LIP = 0.035;                   // the bridge: rim to plastron edge
+const PW = 0.86;                     // plastron half-width as a share of the rim's
+const HL = 0.20;                     // head, nose to nape
+const HEAD_W = 0.080, HEAD_H = 0.062, HEAD_D = 0.056, HEAD_N = 2.3;
 
-// smooth per-cell plateau: 1 mid-scute, 0 in the seams
-function scuteMask(u, v) {
-  const cu = (u * COLS) % 1, cv = (v * ROWS) % 1;
-  const du = Math.min(cu, 1 - cu) * 2, dv = Math.min(cv, 1 - cv) * 2;
-  const s = (x) => THREE.MathUtils.smoothstep(x, 0.14, 0.5);
-  return s(du) * s(dv);
-}
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const frac = (x) => x - Math.floor(x);
 
-// ---------------------------------------------------------------- skins
-function shellTextures(seed) {
-  const S = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-  const b = document.createElement('canvas');
-  b.width = b.height = S;
-  const bctx = b.getContext('2d');
-  const rand = mulberry32(seed);
-
-  // seam bed: dark olive under everything
-  ctx.fillStyle = '#2a3a20';
-  ctx.fillRect(0, 0, S, S);
-  bctx.fillStyle = '#585858';
-  bctx.fillRect(0, 0, S, S);
-
-  const cw = S / COLS, ch = S / ROWS;
-  for (let row = 0; row < ROWS; row++) {
-    for (let col = 0; col < COLS; col++) {
-      const cx = (col + 0.5) * cw, cy = (row + 0.5) * ch;
-      const rx = cw * 0.46, ry = ch * 0.46;
-      // each scute: an octagon filling its cell (seams stay on the grid,
-      // so the geometry ridges line up), radial olive gradient
-      const base = 74 + rand() * 30, gr = 92 + rand() * 26, bl = 50 + rand() * 18;
-      const g = ctx.createRadialGradient(cx - rx * 0.2, cy - ry * 0.25, 2, cx, cy, Math.max(rx, ry) * 1.2);
-      g.addColorStop(0, `rgb(${(base * 1.25) | 0},${(gr * 1.2) | 0},${(bl * 1.15) | 0})`);
-      g.addColorStop(0.7, `rgb(${base | 0},${gr | 0},${bl | 0})`);
-      g.addColorStop(1, `rgb(${(base * 0.62) | 0},${(gr * 0.66) | 0},${(bl * 0.6) | 0})`);
-      const poly = (ctx2, k) => {
-        ctx2.beginPath();
-        for (let i = 0; i <= 8; i++) {
-          const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-          const wob = 0.92 + 0.08 * Math.cos(a * 2);
-          const x = cx + Math.cos(a) * rx * k * wob;
-          const y = cy + Math.sin(a) * ry * k * wob;
-          if (i) ctx2.lineTo(x, y); else ctx2.moveTo(x, y);
-        }
-        ctx2.closePath();
-      };
-      ctx.fillStyle = g;
-      poly(ctx, 1);
-      ctx.fill();
-      // growth rings
-      ctx.lineWidth = 1.6;
-      for (let ring = 0.82; ring > 0.2; ring -= 0.17) {
-        ctx.strokeStyle = `rgba(20,30,14,${0.16 + (0.82 - ring) * 0.1})`;
-        poly(ctx, ring);
-        ctx.stroke();
-      }
-      // radiating streaks (green turtles carry a sunburst per scute)
-      ctx.strokeStyle = 'rgba(210,190,120,0.14)';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 7; i++) {
-        const a = rand() * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * rx * 0.15, cy + Math.sin(a) * ry * 0.15);
-        ctx.lineTo(cx + Math.cos(a) * rx * 0.85, cy + Math.sin(a) * ry * 0.85);
-        ctx.stroke();
-      }
-      // bump plateau
-      const bg = bctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(rx, ry) * 1.15);
-      bg.addColorStop(0, '#e8e8e8');
-      bg.addColorStop(0.75, '#c8c8c8');
-      bg.addColorStop(1, '#3a3a3a');
-      bctx.fillStyle = bg;
-      poly(bctx, 1);
-      bctx.fill();
+// monotone cubic hermite through [[x,y],...] (shark.js's curve helper)
+function curve(pts) {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), n = xs.length, m = new Array(n);
+  for (let i = 0; i < n; i++) {
+    if (i === 0) m[i] = (ys[1] - ys[0]) / (xs[1] - xs[0]);
+    else if (i === n - 1) m[i] = (ys[n - 1] - ys[n - 2]) / (xs[n - 1] - xs[n - 2]);
+    else m[i] = (ys[i + 1] - ys[i - 1]) / (xs[i + 1] - xs[i - 1]);
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const d = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+    if (d === 0) { m[i] = 0; m[i + 1] = 0; } else {
+      const a = m[i] / d, b = m[i + 1] / d, s = Math.hypot(a, b);
+      if (s > 3) { m[i] = (3 * a / s) * d; m[i + 1] = (3 * b / s) * d; }
     }
   }
-  // ambient rim darkening toward the shell edge (the UVs are a plan
-  // projection, so the edge is the circle inscribed in the canvas)
-  const rim = ctx.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.52);
-  rim.addColorStop(0, 'rgba(14,20,10,0)');
-  rim.addColorStop(0.72, 'rgba(14,20,10,0.12)');
-  rim.addColorStop(1, 'rgba(14,20,10,0.6)');
-  ctx.fillStyle = rim;
-  ctx.fillRect(0, 0, S, S);
-
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
-  const bump = new THREE.CanvasTexture(b);
-  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
-  return { map, bump };
+  return function (x) {
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 0;
+    while (x > xs[i + 1]) i++;
+    const h = xs[i + 1] - xs[i], t = (x - xs[i]) / h;
+    const t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i]
+      + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1];
+  };
 }
 
-// skin: olive field broken into plated scales by pale seams
-function skinTexture(seed, tone = [95, 108, 72]) {
-  const S = 128;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-  const rand = mulberry32(seed);
-  ctx.fillStyle = `rgb(${tone[0]},${tone[1]},${tone[2]})`;
-  ctx.fillRect(0, 0, S, S);
-  // plated scales: jittered rounded tiles with cream seams
-  for (let y = 0; y < 8; y++) {
-    for (let x = 0; x < 8; x++) {
-      const cx = (x + 0.5 + (rand() - 0.5) * 0.3) * S / 8;
-      const cy = (y + 0.5 + (rand() - 0.5) * 0.3) * S / 8;
-      const r = S / 8 * (0.38 + rand() * 0.14);
-      const k = 0.82 + rand() * 0.35;
-      ctx.fillStyle = `rgba(${(tone[0] * k) | 0},${(tone[1] * k) | 0},${(tone[2] * k) | 0},0.9)`;
-      ctx.beginPath();
-      for (let i = 0; i <= 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + (x + y) * 0.5;
-        if (i) ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.9);
-        else ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.9);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(214,206,160,0.35)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
+// a small integer hash, for per-scute and per-scale variation
+function hash2(a, b) {
+  let h = (a * 374761393 + b * 668265263 + 0x9e3779b1) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+// smooth value noise on the hash lattice, for the mottle under the scutes
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy;
+}
+
+// --------------------------------------------------------------- lofting
+// A grid of NS+1 stations by NR+1 ring points (leatherback.js's loft): the
+// winding is settled after the fact against an outward direction, so no
+// loft here can come out inside out however its axes are laid.
+const _p = new THREE.Vector3(), _o = new THREE.Vector3(), _n = new THREE.Vector3();
+function loft(NS, NR, at, uv, outward) {
+  const count = (NS + 1) * (NR + 1);
+  const pos = new Float32Array(count * 3), uvs = new Float32Array(count * 2);
+  const u2 = new THREE.Vector2();
+  for (let i = 0; i <= NS; i++) {
+    for (let k = 0; k <= NR; k++) {
+      const vi = i * (NR + 1) + k;
+      at(i, k, _p);
+      pos[vi * 3] = _p.x; pos[vi * 3 + 1] = _p.y; pos[vi * 3 + 2] = _p.z;
+      uv(i, k, u2);
+      uvs[vi * 2] = u2.x; uvs[vi * 2 + 1] = u2.y;
     }
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  const nIdx = NS * NR * 6;
+  const idx = count > 65535 ? new Uint32Array(nIdx) : new Uint16Array(nIdx);
+  let w = 0;
+  for (let i = 0; i < NS; i++) {
+    for (let k = 0; k < NR; k++) {
+      const a = i * (NR + 1) + k, b = a + 1, c = a + NR + 1, d = c + 1;
+      idx[w++] = a; idx[w++] = c; idx[w++] = b;
+      idx[w++] = b; idx[w++] = c; idx[w++] = d;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  if (outward) {
+    const nrm = geo.attributes.normal;
+    let dot = 0;
+    for (let i = 0; i <= NS; i++) {
+      for (let k = 0; k <= NR; k++) {
+        const vi = i * (NR + 1) + k;
+        _p.fromArray(pos, vi * 3);
+        _n.fromArray(nrm.array, vi * 3);
+        outward(_p, i, _o);
+        dot += _n.dot(_o);
+      }
+    }
+    if (dot < 0) {
+      for (let f = 0; f < nIdx; f += 3) { const t = idx[f + 1]; idx[f + 1] = idx[f + 2]; idx[f + 2] = t; }
+      geo.index.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+  }
+  return geo;
 }
 
-// plastron: pale cream with the transverse seam pairs
-function plastronTexture() {
-  const S = 128;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, S);
-  g.addColorStop(0, '#e8dfb8');
-  g.addColorStop(0.5, '#efe7c6');
-  g.addColorStop(1, '#dfd4ac');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, S, S);
-  ctx.strokeStyle = 'rgba(120,104,64,0.4)';
-  ctx.lineWidth = 2;
-  for (const y of [0.2, 0.38, 0.56, 0.74]) {
-    ctx.beginPath();
-    ctx.moveTo(0, S * y);
-    ctx.quadraticCurveTo(S * 0.5, S * (y + 0.05), S, S * y);
-    ctx.stroke();
-  }
-  ctx.beginPath(); // midline seam
-  ctx.moveTo(S * 0.5, 0);
-  ctx.lineTo(S * 0.5, S);
-  ctx.stroke();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+// ----------------------------------------------------------- the shell
+// plan half-width, dome and plastron depth along the body, u = 0 at the
+// nuchal edge, 1 at the rear. The front edge is a broad shallow arc (the
+// first station is already half the width), the widest point sits just
+// forward of the middle, and the rear rounds off: a heart seen from above
+const wProf = curve([[0, 0], [0.015, 0.50], [0.05, 0.72], [0.14, 0.90], [0.30, 0.99], [0.42, 1.0], [0.58, 0.94], [0.74, 0.78], [0.86, 0.56], [0.95, 0.28], [1, 0]]);
+// the nuchal edge sits up over the neck, and the plastron is already deep
+// under the shoulders: between them is the opening the neck comes out of
+const hProf = curve([[0, 0.18], [0.02, 0.36], [0.08, 0.56], [0.2, 0.82], [0.40, 1.0], [0.6, 0.93], [0.78, 0.70], [0.92, 0.38], [1, 0]]);
+const dProf = curve([[0, 0.45], [0.04, 0.70], [0.12, 0.90], [0.35, 1.0], [0.6, 0.95], [0.8, 0.72], [0.93, 0.35], [1, 0]]);
+const lipProf = curve([[0, 0], [0.05, 0.5], [0.15, 1], [0.85, 1], [0.95, 0.4], [1, 0]]);
+const NS_B = 56, NR_B = 36;
+// a low arch, flatter over the spine than an ellipse
+const arch = (s) => (Math.sqrt(Math.max(1 - s * s, 0)) * (1 - 0.18 * (1 - s * s))) / 0.82;
 
-// flipper: reticulated field with a row of big plates on the leading edge
-function flipperTexture(seed, tone = [82, 96, 62]) {
-  const S = 128;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-  const rand = mulberry32(seed);
-  ctx.fillStyle = `rgb(${tone[0]},${tone[1]},${tone[2]})`;
-  ctx.fillRect(0, 0, S, S);
-  // fine reticulation
-  for (let i = 0; i < 90; i++) {
-    const x = rand() * S, y = rand() * S, r = 3 + rand() * 6;
-    ctx.strokeStyle = 'rgba(206,198,150,0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  // large plates along the leading edge (v = 0 edge)
-  for (let i = 0; i < 6; i++) {
-    const x = (i + 0.5) * S / 6;
-    ctx.fillStyle = `rgba(${tone[0] * 1.2 | 0},${tone[1] * 1.15 | 0},${tone[2] * 1.1 | 0},0.85)`;
-    ctx.strokeStyle = 'rgba(214,206,160,0.5)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(x, S * 0.12, S / 6 * 0.42, S * 0.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  // darker trailing edge
-  const g = ctx.createLinearGradient(0, 0, 0, S);
-  g.addColorStop(0, 'rgba(20,26,12,0)');
-  g.addColorStop(0.75, 'rgba(20,26,12,0)');
-  g.addColorStop(1, 'rgba(20,26,12,0.4)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, S, S);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-// ------------------------------------------------------------- geometry
-// carapace: a dome seen in plan — the UVs project straight down, so the
-// painted scute grid never pinches at the pole and the displaced plateaus
-// line up exactly (central scutes run the spine, costals flank them)
 function carapaceGeometry() {
-  const geo = new THREE.SphereGeometry(1, 44, 26);
-  const p = geo.attributes.position;
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const u = x * 0.5 + 0.5, v = z * 0.5 + 0.5; // plan projection
-    const mask = y > -0.05 ? scuteMask(u, v) : 0; // only the dome is scuted
-    const r = 1 + mask * 0.055;
-    x *= r; y *= r; z *= r;
-    // flare the rim just above the equator, tuck below
-    const flare = Math.exp(-Math.pow((y - 0.06) / 0.16, 2)) * 0.05;
-    x *= 1 + flare; z *= 1 + flare;
-    p.setXYZ(i, x, y, z);
-    uv.setXY(i, u, v);
-  }
-  geo.computeVertexNormals();
-  return geo;
+  return loft(NS_B, NR_B, (i, k, out) => {
+    const u = i / NS_B, s = -1 + 2 * (k / NR_B);
+    const W = WMAX * wProf(u);
+    out.set(CL * 0.5 - CL * u, HMAX * hProf(u) * arch(s), s * W);
+  }, (i, k, out) => out.set(i / NS_B, k / NR_B),
+  (p, i, out) => out.set(0, 1, 0));
 }
 
-// head: a sphere pulled into a snout with a beak line
+// the underside: the bridge slopes in from the rim to a narrower plastron,
+// which is nearly flat with a gentle belly
+function plastronGeometry() {
+  return loft(NS_B, NR_B, (i, k, out) => {
+    const u = i / NS_B, s = -1 + 2 * (k / NR_B), a = Math.abs(s);
+    const W = WMAX * wProf(u), lip = LIP * lipProf(u);
+    let y;
+    if (a > PW) y = -lip * (1 - (a - PW) / (1 - PW));
+    else y = -lip - DMAX * dProf(u) * Math.pow(1 - (s / PW) * (s / PW), 0.45); // a flat floor, not a belly
+    out.set(CL * 0.5 - CL * u, y, s * W);
+  }, (i, k, out) => out.set(i / NS_B, k / NR_B),
+  (p, i, out) => out.set(0, -1, 0));
+}
+
+// ----------------------------------------------------------- the head
+// nose at t = 0, nape at t = 1: blunt and rounded, the snout drooping a
+// little into the beak
+// the profiles close to a point at t = 0: an open first ring is a hole in the
+// beak the sky shows through
+const hw = curve([[0, 0], [0.015, 0.26], [0.05, 0.48], [0.15, 0.72], [0.35, 0.90], [0.6, 1.0], [0.85, 0.98], [1, 0.92]]);
+const hh = curve([[0, 0], [0.015, 0.30], [0.06, 0.50], [0.18, 0.72], [0.4, 0.92], [0.65, 1.0], [0.85, 0.97], [1, 0.90]]);
+const hd = curve([[0, 0], [0.015, 0.28], [0.06, 0.55], [0.2, 0.80], [0.45, 0.96], [0.7, 1.0], [1, 0.90]]);
+const NS_H = 32, NR_H = 28;
+function headRing(t, th, out) {
+  const w = HEAD_W * hw(t), h = HEAD_H * hh(t), d = HEAD_D * hd(t);
+  const c = Math.cos(th), s = Math.sin(th), e = 2 / HEAD_N;
+  const y = (c >= 0 ? h : d) * Math.sign(c) * Math.pow(Math.abs(c), e);
+  const z = w * Math.sign(s) * Math.pow(Math.abs(s), e);
+  return out.set(HL * (1 - t), y - 0.012 * Math.pow(1 - t, 3), z);
+}
 function headGeometry() {
-  const geo = new THREE.SphereGeometry(1, 18, 14);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    // +x is forward: taper the snout and drop it into a beak
-    const fw = Math.max(x, 0);
-    y *= 1 - fw * 0.28;
-    z *= 1 - fw * 0.34;
-    y -= fw * fw * 0.14;
-    p.setXYZ(i, x, y, z);
-  }
-  geo.computeVertexNormals();
-  return geo;
+  return loft(NS_H, NR_H, (i, k, out) => {
+    headRing(i / NS_H, -Math.PI + 2 * Math.PI * (k / NR_H), out);
+  }, (i, k, out) => out.set(i / NS_H, k / NR_H), // v 0.5 is the crown, 0 and 1 the throat
+  (p, i, out) => out.set(0, p.y, p.z).normalize());
 }
 
-// flipper planform (shared): swept paddle, cambered toward the tip.
-// m mirrors for the other side; camber differs beach vs sea.
-function flipperGeo(len, wid, rear, m, camber) {
-  const s = new THREE.Shape();
-  const L = len, W = wid * m;
-  s.moveTo(0.02, -W * 0.30);
-  if (rear) {
-    s.bezierCurveTo(L * 0.35, -W * 0.62, L * 0.85, -W * 0.55, L * 1.0, -W * 0.05);
-    s.bezierCurveTo(L * 0.95, W * 0.42, L * 0.45, W * 0.52, 0.02, W * 0.30);
-  } else {
-    s.bezierCurveTo(L * 0.30, -W * 0.55, L * 0.72, -W * 0.48, L * 1.0, -W * 0.10);
-    s.bezierCurveTo(L * 0.88, W * 0.18, L * 0.60, W * 0.36, L * 0.30, W * 0.44);
-    s.bezierCurveTo(L * 0.16, W * 0.47, L * 0.05, W * 0.36, 0.02, W * 0.28);
+// the neck: a thick root buried in the shoulders easing onto the nape ring
+const NS_N = 10, NR_N = 20;
+function neckGeometry() {
+  const x0 = -0.17, x1 = 0.004;
+  const nape = new THREE.Vector3();
+  return loft(NS_N, NR_N, (i, k, out) => {
+    const t = i / NS_N, th = -Math.PI + (k / NR_N) * Math.PI * 2;
+    const c = Math.cos(th), s = Math.sin(th), e = 2 / 2.2;
+    const k2 = sstep(0, 1, t);
+    const rw = 0.090 + (HEAD_W * hw(1) - 0.090) * k2;
+    const rh = c >= 0 ? 0.064 + (HEAD_H * hh(1) - 0.064) * k2 : 0.058 + (HEAD_D * hd(1) - 0.058) * k2;
+    headRing(1, th, nape);
+    out.set(x0 + (x1 - x0) * t,
+      rh * Math.sign(c) * Math.pow(Math.abs(c), e) - 0.012 * (1 - t),
+      rw * Math.sign(s) * Math.pow(Math.abs(s), e));
+    out.y += (nape.y - out.y) * Math.pow(k2, 4);
+    out.z += (nape.z - out.z) * Math.pow(k2, 4);
+  }, (i, k, out) => out.set(0.55 + 0.4 * (i / NS_N), k / NR_N),
+  (p, i, out) => out.set(0, p.y, p.z).normalize());
+}
+
+function tailGeometry() {
+  const NST = 6, NRT = 10, len = 0.16;
+  return loft(NST, NRT, (i, k, out) => {
+    const t = i / NST, th = (k / NRT) * Math.PI * 2;
+    const r = 0.028 * Math.pow(1 - t, 0.8) + 0.002;
+    out.set(-t * len, Math.cos(th) * r * 0.8 - t * 0.02, Math.sin(th) * r);
+  }, (i, k, out) => out.set(0.1 + 0.3 * (i / NST), 0.5 + k / NRT),
+  (p, i, out) => out.set(0, p.y, p.z).normalize());
+}
+
+// -------------------------------------------------------- the flippers
+// Lofted paddles along +x (root to tip), +y up, +z aft; `m` mirrors the
+// chord for the other side. The front is the long tapered oar of a green
+// turtle, the rear its broad rounded rudder.
+const FRONT = {
+  len: 0.50, NS: 18, NR: 14,
+  chord: curve([[0, 0.17], [0.12, 0.22], [0.3, 0.21], [0.5, 0.17], [0.7, 0.125], [0.86, 0.075], [0.95, 0.035], [1, 0.003]]),
+  le: curve([[0, -0.06], [0.4, -0.07], [0.7, -0.04], [0.9, 0.01], [1, 0.05]]),
+  th: curve([[0, 0.020], [0.3, 0.015], [0.6, 0.009], [0.9, 0.004], [1, 0.001]]),
+};
+const REAR = {
+  len: 0.26, NS: 10, NR: 12,
+  chord: curve([[0, 0.12], [0.2, 0.17], [0.5, 0.17], [0.75, 0.14], [0.9, 0.08], [1, 0.003]]),
+  le: curve([[0, -0.05], [0.5, -0.07], [1, 0.01]]),
+  th: curve([[0, 0.016], [0.5, 0.010], [1, 0.001]]),
+};
+function flipperGeometry(spec, m, camber) {
+  const { len, NS, NR } = spec;
+  return loft(NS, NR, (i, k, out) => {
+    const s = i / NS, a = (k / NR) * Math.PI * 2;
+    const cx = -Math.cos(a);                      // -1 leading edge, +1 trailing
+    const taper = 0.18 + 0.82 * Math.pow((1 - cx) * 0.5, 0.6);
+    const y = Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.75) * spec.th(s) * taper;
+    const z = (spec.le(s) + (cx + 1) * 0.5 * spec.chord(s)) * m;
+    out.set(s * len, y - camber * s * s * len, z);
+  }, (i, k, out) => out.set(i / NS, k / NR), (p, i, out) => out.set(0, p.y, p.z * m).normalize());
+}
+
+// --------------------------------------------------------------- hides
+function canvas(W, H) {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  return [c, c.getContext('2d')];
+}
+function tex(c, srgb) {
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.flipY = false; // painted in uv space: canvas y grows with v
+  t.anisotropy = 4;
+  return t;
+}
+
+// the shell, painted in its own plan coordinates: u nose to tail, v left
+// rim to right rim. Every pixel is classified into its scute (nuchal,
+// vertebral, costal or marginal), coloured from that scute's own draw and
+// streaked with the sunburst radiating from the scute's rear outer corner;
+// the seams are pale lines with a groove in the bump map. A hard-shelled
+// turtle's scutes are the pattern, so this is where the realism lives.
+const UV = [0.07, 0.26, 0.45, 0.64, 0.82, 1.0];   // vertebral seams along u
+const UC = [0.07, 0.31, 0.54, 0.77, 1.0];         // costal seams
+const NMARG = 12;                                  // marginals a side
+const MARG_S = 0.80;                               // costal/marginal boundary
+function shellTextures(seed) {
+  const W = 768, H = 384;
+  const [c, ctx] = canvas(W, H);
+  const [b, bctx] = canvas(W, H);
+  const rand = mulberry32(seed);
+  // this shell's palette: olive to brown to amber, with its own lean
+  const lean = rand(), nz0 = rand() * 100;
+  // one shell tone (olive to brown by this animal's lean), the scutes leaning
+  // a little toward one of four casts of it
+  const shellCol = [92 + lean * 22, 90 + lean * 6, 54];
+  const casts = [
+    [82, 98, 56],       // olive
+    [110, 86, 50],      // brown
+    [134, 112, 62],     // amber
+    [66, 72, 46],       // dark olive
+  ];
+  const base = casts.map((c) => c.map((v, i) => shellCol[i] * 0.6 + v * 0.4));
+  const img = ctx.createImageData(W, H), bimg = bctx.createImageData(W, H);
+  const d = img.data, bd = bimg.data;
+  // per-scute draws, keyed by (kind, index, side)
+  const scute = (kind, ix, side) => {
+    const h0 = hash2(seed + kind * 1000 + ix * 7, side + 3), h1 = hash2(seed + kind * 1000 + ix * 7, side + 11);
+    const h2 = hash2(seed + kind * 1000 + ix * 7, side + 19), h3 = hash2(seed + kind * 1000 + ix * 7, side + 27);
+    return { col: base[Math.floor(h0 * 3.999)], tone: 0.92 + h1 * 0.16, p1: h2 * 6.283, p2: h3 * 6.283 };
+  };
+  const svAt = (u) => { // the vertebral half-width scallops: hexagonal scutes
+    let i = 0;
+    while (i < UV.length - 2 && u > UV[i + 1]) i++;
+    const f = clamp((u - UV[i]) / (UV[i + 1] - UV[i]), 0, 1);
+    return 0.185 + 0.08 * Math.pow(1 - Math.abs(2 * f - 1), 0.85); // straight-edged hexagons
+  };
+  for (let y = 0; y < H; y++) {
+    const v = (y + 0.5) / H, s = (v - 0.5) * 2, a = Math.abs(s), side = s < 0 ? 0 : 1;
+    for (let x = 0; x < W; x++) {
+      const u = (x + 0.5) / W;
+      // ---- classify ----
+      let kind, ix, u0, u1, s0, s1, dSeam;
+      if (a > MARG_S) {
+        kind = 3; ix = Math.min(Math.floor(u * NMARG), NMARG - 1);
+        u0 = ix / NMARG; u1 = (ix + 1) / NMARG; s0 = MARG_S; s1 = 1.0;
+        dSeam = Math.min((u - u0) * W, (u1 - u) * W, (a - s0) * H * 0.5);
+      } else if (u < UV[0]) {
+        kind = 0; ix = 0; u0 = 0; u1 = UV[0]; s0 = 0; s1 = MARG_S;
+        dSeam = Math.min((u1 - u) * W, (s1 - a) * H * 0.5);
+      } else if (a < svAt(u)) {
+        kind = 1;
+        ix = 0; while (ix < UV.length - 2 && u > UV[ix + 1]) ix++;
+        u0 = UV[ix]; u1 = UV[ix + 1]; s0 = 0; s1 = svAt(u);
+        dSeam = Math.min((u - u0) * W, (u1 - u) * W, (s1 - a) * H * 0.5);
+      } else {
+        kind = 2;
+        ix = 0; while (ix < UC.length - 2 && u > UC[ix + 1]) ix++;
+        u0 = UC[ix]; u1 = UC[ix + 1]; s0 = svAt(u); s1 = MARG_S;
+        dSeam = Math.min((u - u0) * W, (u1 - u) * W, (a - s0) * H * 0.5, (s1 - a) * H * 0.5);
+      }
+      const sc = scute(kind, ix, kind === 1 || kind === 0 ? 0 : side);
+      // ---- the sunburst: rays from the scute's rear outer corner ----
+      const fu = u1 - (u1 - u0) * 0.12, fs = kind === 1 || kind === 0 ? 0.04 : s1 - (s1 - s0) * 0.18;
+      const dx = (u - fu) * W, dy = (a - fs) * H * 0.5;
+      const ang = Math.atan2(dy, dx), r = Math.hypot(dx, dy);
+      // fine flame streaks, their widths wandering, broadening away from the
+      // focus; a slow mottle under everything so no scute is a flat card
+      const rays = clamp(0.55 * Math.sin(ang * 19 + sc.p1) + 0.30 * Math.sin(ang * 41 + sc.p2)
+        + 0.25 * Math.sin(ang * 5 + sc.p1 * 2) - 0.30, 0, 1) * 1.4;
+      const streak = Math.min(rays, 1) * sstep(2, 22, r) * (kind === 3 ? 0.55 : 1);
+      const mottle = 0.6 * vnoise(u * 9 + nz0, a * 5 + nz0) + 0.4 * vnoise(u * 23 + nz0, a * 12);
+      const fleck = clamp(Math.sin(ang * 7 + sc.p2) * Math.sin(r * 0.21 + sc.p1) - 0.74, 0, 1) * 2.5;
+      const grain = (hash2(x, y) - 0.5) * 0.07;
+      let k = sc.tone * (0.82 + 0.36 * mottle) * (1 - 0.42 * streak) * (1 + grain) + 0.16 * Math.min(fleck, 1);
+      let rr = sc.col[0] * k, gg = sc.col[1] * k, bb = sc.col[2] * k;
+      // ---- seams: a thin pale line, a faint worn edge beside it ----
+      const seam = (1 - sstep(0.4, 1.5, dSeam)) * 0.62;
+      const edge = (1 - sstep(1.5, 6, dSeam)) * 0.12;
+      rr = rr * (1 - edge) * (1 - seam) + 202 * seam;
+      gg = gg * (1 - edge) * (1 - seam) + 190 * seam;
+      bb = bb * (1 - edge) * (1 - seam) + 150 * seam;
+      // ---- the rim darkens toward the edge of the plan ----
+      const rim = sstep(0.86, 1.0, a) * 0.35 + sstep(0.93, 1.0, u) * 0.3 + sstep(0.04, 0, u) * 0.3;
+      rr *= 1 - rim; gg *= 1 - rim; bb *= 1 - rim;
+      const o = (y * W + x) * 4;
+      d[o] = rr; d[o + 1] = gg; d[o + 2] = bb; d[o + 3] = 255;
+      // bump: each scute a shallow dome, the seams a groove, fine grain
+      const bump = 112 + 34 * sstep(0, 7, dSeam) + grain * 60;
+      bd[o] = bd[o + 1] = bd[o + 2] = bump; bd[o + 3] = 255;
+    }
   }
-  s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.016, bevelEnabled: false, curveSegments: 7 });
-  // remap the shape's UVs to 0..1 so the flipper skin lands right:
-  // u along the limb, v leading edge (0) → trailing edge (1)
-  const uvA = geo.attributes.uv;
-  let mnU = Infinity, mxU = -Infinity, mnV = Infinity, mxV = -Infinity;
-  for (let i = 0; i < uvA.count; i++) {
-    mnU = Math.min(mnU, uvA.getX(i)); mxU = Math.max(mxU, uvA.getX(i));
-    mnV = Math.min(mnV, uvA.getY(i)); mxV = Math.max(mxV, uvA.getY(i));
+  ctx.putImageData(img, 0, 0);
+  bctx.putImageData(bimg, 0, 0);
+  return { map: tex(c, true), bump: tex(b, false) };
+}
+
+// the plastron: cream-yellow, the paired plastral seams and the midline,
+// and the bridge as a darker band with its four inframarginals
+function plastronTexture(seed) {
+  const W = 512, H = 256;
+  const [c, ctx] = canvas(W, H);
+  const rand = mulberry32(seed + 5);
+  const g = ctx.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(0, '#d9cfa8');
+  g.addColorStop(0.4, '#e6dcb4');
+  g.addColorStop(1, '#d6caa0');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) { // soft grey-olive blotching toward the edges
+    const x = rand() * W, y = rand() < 0.5 ? rand() * H * 0.3 : H - rand() * H * 0.3;
+    const r = 8 + rand() * 26;
+    const sp = ctx.createRadialGradient(x, y, 0, x, y, r);
+    sp.addColorStop(0, 'rgba(120,118,86,0.22)');
+    sp.addColorStop(1, 'rgba(120,118,86,0)');
+    ctx.fillStyle = sp;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  for (let i = 0; i < uvA.count; i++) {
-    uvA.setXY(i,
-      (uvA.getX(i) - mnU) / Math.max(mxU - mnU, 1e-6),
-      (uvA.getY(i) - mnV) / Math.max(mxV - mnV, 1e-6));
+  // the bridge band each side, and its seams
+  const bw = (1 - PW) * 0.5 * H;
+  for (const [y0, y1] of [[0, bw], [H - bw, H]]) {
+    ctx.fillStyle = 'rgba(178,164,116,0.9)';
+    ctx.fillRect(0, y0, W, y1 - y0);
+    ctx.strokeStyle = 'rgba(96,86,56,0.45)';
+    ctx.lineWidth = 2;
+    for (const u of [0.18, 0.36, 0.55, 0.74]) {
+      ctx.beginPath(); ctx.moveTo(u * W, y0); ctx.lineTo(u * W, y1); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(0, y0 === 0 ? y1 : y0); ctx.lineTo(W, y0 === 0 ? y1 : y0); ctx.stroke();
   }
-  geo.rotateX(Math.PI / 2);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const k = p.getX(i) / len;
-    p.setY(i, p.getY(i) - k * k * len * camber);
+  ctx.strokeStyle = 'rgba(110,98,62,0.42)';
+  ctx.lineWidth = 2;
+  for (const u of [0.10, 0.25, 0.41, 0.57, 0.73, 0.87]) { // the six plastral seam pairs
+    ctx.beginPath();
+    ctx.moveTo(u * W, bw);
+    ctx.quadraticCurveTo((u + 0.03) * W, H * 0.5, u * W, H - bw);
+    ctx.stroke();
   }
-  geo.computeVertexNormals();
-  return geo;
+  ctx.beginPath(); // midline
+  ctx.moveTo(0, H * 0.5); ctx.lineTo(W, H * 0.5); ctx.stroke();
+  return tex(c, true);
+}
+
+// A scale mosaic, per pixel: jittered cells with pale seams, the cell grid
+// given in rows (so plates can be big along one edge and fine along the
+// other) and wrapping in v where the surface does. `tone(u, v)` returns
+// the base colour under the mosaic.
+function mosaic(ctx, W, H, seed, rows, cols, seamW, tone, wrapV) {
+  const img = ctx.createImageData(W, H), d = img.data;
+  const nR = rows.length - 1;
+  const rowOf = (v) => { let r = 0; while (r < nR - 1 && v > rows[r + 1]) r++; return r; };
+  const seedOf = (r, cidx) => {
+    // wrap rows if the surface wraps, clamp otherwise
+    let rr = r, off = 0;
+    if (wrapV) { if (rr < 0) { rr += nR; off = -1; } else if (rr >= nR) { rr -= nR; off = 1; } } else rr = clamp(rr, 0, nR - 1);
+    const cc = ((cidx % cols) + cols) % cols;
+    const jx = hash2(seed + rr * 31, cc * 17 + 1), jy = hash2(seed + rr * 31, cc * 17 + 5);
+    const x = ((cc + 0.2 + 0.6 * jx) / cols) * W;
+    const y = (rows[rr] + (rows[rr + 1] - rows[rr]) * (0.2 + 0.6 * jy) + off) * H;
+    return [x, y, rr, cc];
+  };
+  for (let y = 0; y < H; y++) {
+    const v = (y + 0.5) / H, r0 = rowOf(v);
+    for (let x = 0; x < W; x++) {
+      const u = (x + 0.5) / W, c0 = Math.floor(u * cols);
+      let d1 = Infinity, d2 = Infinity, k1 = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const [sx, sy, rr, cc] = seedOf(r0 + dr, c0 + dc);
+          const dist = Math.hypot(x - sx, y - sy);
+          if (dist < d1) { d2 = d1; d1 = dist; k1 = rr * 977 + cc; } else if (dist < d2) d2 = dist;
+        }
+      }
+      const seam = 1 - sstep(seamW * 0.5, seamW * 1.5, d2 - d1);
+      const cellK = 0.86 + 0.28 * hash2(seed + k1, 3);
+      const grain = 1 + (hash2(x, y) - 0.5) * 0.08;
+      const [tr, tg, tb] = tone(u, v);
+      const o = (y * W + x) * 4;
+      d[o] = (tr * cellK * grain) * (1 - seam) + 208 * seam;
+      d[o + 1] = (tg * cellK * grain) * (1 - seam) + 198 * seam;
+      d[o + 2] = (tb * cellK * grain) * (1 - seam) + 156 * seam;
+      d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// the head: big scales over the crown and sides in a coarse mosaic, the two
+// prefrontals over the snout, a pale throat, the dark beak line
+function headTexture(seed) {
+  const W = 512, H = 256;
+  const [c, ctx] = canvas(W, H);
+  const rows = [0, 0.09, 0.2, 0.32, 0.43, 0.5, 0.57, 0.68, 0.8, 0.91, 1];
+  mosaic(ctx, W, H, seed + 9, rows, 9, 2.0, (u, v) => {
+    const throat = sstep(0.32, 0.48, Math.abs(v - 0.5));
+    const snout = sstep(0.3, 0.0, u) * 0.12;
+    return [
+      (96 + snout * 40) * (1 - throat) + 206 * throat,
+      (104 + snout * 30) * (1 - throat) + 196 * throat,
+      (70 + snout * 20) * (1 - throat) + 152 * throat,
+    ];
+  }, true);
+  // the prefrontals: one pair of large scales on top of the snout, between
+  // the eyes, and the beak line down each side to the corner of the mouth
+  ctx.strokeStyle = 'rgba(214,204,168,0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.06, H * 0.5); ctx.lineTo(W * 0.40, H * 0.5);
+  ctx.moveTo(W * 0.40, H * 0.36); ctx.lineTo(W * 0.40, H * 0.64);
+  ctx.moveTo(W * 0.06, H * 0.40); ctx.quadraticCurveTo(W * 0.24, H * 0.30, W * 0.40, H * 0.36);
+  ctx.moveTo(W * 0.06, H * 0.60); ctx.quadraticCurveTo(W * 0.24, H * 0.70, W * 0.40, H * 0.64);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(22,20,14,0.9)';
+  ctx.lineWidth = 3;
+  for (const sgn of [1, -1]) {
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const t = (i / 20) * 0.42;
+      const th = 1.55 + 0.45 * Math.pow(t / 0.42, 0.7) + 0.35 * (1 - t / 0.42) * (1 - t / 0.42);
+      const x = t * W, y = (0.5 + sgn * th / (Math.PI * 2)) * H;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // the tip of the snout is the loft's pole, where every mosaic seam meets:
+  // paint it as one dark horn cap so no pale star sits on the beak
+  const cap = ctx.createLinearGradient(0, 0, W * 0.05, 0);
+  cap.addColorStop(0, 'rgba(70,74,50,1)');
+  cap.addColorStop(0.6, 'rgba(70,74,50,0.85)');
+  cap.addColorStop(1, 'rgba(70,74,50,0)');
+  ctx.fillStyle = cap;
+  ctx.fillRect(0, 0, W * 0.05, H);
+  // nostrils: two dark pits just back from the tip of the snout
+  ctx.fillStyle = 'rgba(20,18,12,0.9)';
+  for (const sgn of [1, -1]) {
+    ctx.beginPath();
+    ctx.ellipse(W * 0.035, (0.5 + sgn * 0.045) * H, 3, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return tex(c, true);
+}
+
+// the flipper: big plates along the leading edge (v 0 and 1) thinning to a
+// fine reticulation toward the trailing edge, olive above, paler below
+function flipperTexture(seed) {
+  const W = 512, H = 256;
+  const [c, ctx] = canvas(W, H);
+  const rows = [0, 0.08, 0.17, 0.27, 0.36, 0.44, 0.5, 0.56, 0.64, 0.73, 0.83, 0.92, 1];
+  mosaic(ctx, W, H, seed + 13, rows, 14, 1.6, (u, v) => {
+    const under = sstep(0.5, 0.6, v) * (1 - sstep(0.9, 1.0, v));
+    const tip = sstep(0.55, 1.0, u) * 0.12;
+    return [
+      (84 - tip * 30) * (1 - under) + 176 * under,
+      (98 - tip * 30) * (1 - under) + 168 * under,
+      (62 - tip * 20) * (1 - under) + 124 * under,
+    ];
+  }, true);
+  // the single claw: a small dark horn on the leading edge (v 0 and 1),
+  // a little past halfway out; the tiny cone it used to be stuck out of the
+  // blade like a pin
+  ctx.fillStyle = 'rgba(40,34,24,0.95)';
+  for (const y of [0, H]) {
+    ctx.beginPath();
+    ctx.moveTo(W * 0.545, y - 5); ctx.lineTo(W * 0.575, y - 5); ctx.lineTo(W * 0.58, y); ctx.lineTo(W * 0.575, y + 5); ctx.lineTo(W * 0.545, y + 5);
+    ctx.closePath(); ctx.fill();
+  }
+  // the trailing edge darkens
+  const g = ctx.createLinearGradient(0, H * 0.35, 0, H * 0.5);
+  g.addColorStop(0, 'rgba(26,30,16,0)');
+  g.addColorStop(1, 'rgba(26,30,16,0.35)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, H * 0.35, W, H * 0.15);
+  return tex(c, true);
+}
+
+// neck and tail skin: a fine reticulation over olive, with the throat pale
+function skinTexture(seed) {
+  const W = 256, H = 256;
+  const [c, ctx] = canvas(W, H);
+  const rows = []; for (let i = 0; i <= 12; i++) rows.push(i / 12);
+  mosaic(ctx, W, H, seed + 21, rows, 12, 1.8, (u, v) => {
+    const throat = sstep(0.3, 0.47, Math.abs(v - 0.5));
+    return [92 * (1 - throat) + 200 * throat, 100 * (1 - throat) + 190 * throat, 68 * (1 - throat) + 148 * throat];
+  }, true);
+  // the neck folds: soft transverse creases
+  ctx.strokeStyle = 'rgba(30,32,18,0.35)';
+  for (let i = 0; i < 6; i++) {
+    const x = W * (0.56 + 0.07 * i);
+    ctx.lineWidth = 2 + (i % 2);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.bezierCurveTo(x + 5, H * 0.3, x - 5, H * 0.7, x, H); ctx.stroke();
+  }
+  return tex(c, true);
 }
 
 // ------------------------------------------------------------ assembly
@@ -302,103 +577,129 @@ function flipperGeo(len, wid, rear, m, camber) {
 function buildTurtleCore({ seed, swim }) {
   // one shader program per part across all turtles: the seed only changes
   // textures (uniforms), never the shader code, so the cache key stays flat
-  const patch = swim
-    ? (mat, name) => uwPatch(mat, name)
-    : (mat) => mat;
+  const patch = swim ? (mat, name) => uwPatch(mat, name) : (mat) => mat;
   const shadows = !swim;
 
-  const { map: shellMap, bump: shellBump } = shellTextures(seed);
-  const shellMat = patch(new THREE.MeshStandardMaterial({
-    map: shellMap, bumpMap: shellBump, bumpScale: 0.02, roughness: 0.46,
+  const shell = shellTextures(seed);
+  const wet = { metalness: 0, clearcoat: swim ? 0.3 : 0.18, clearcoatRoughness: 0.5 };
+  const shellMat = patch(new THREE.MeshPhysicalMaterial({
+    map: shell.map, bumpMap: shell.bump, bumpScale: 0.004, roughness: 0.48, ...wet,
   }), 'seaturtle-shell');
-  const skinMat = patch(new THREE.MeshStandardMaterial({
-    map: skinTexture(seed + 7), roughness: 0.72,
-  }), 'seaturtle-skin');
-  const plastronMat = patch(new THREE.MeshStandardMaterial({
-    map: plastronTexture(), roughness: 0.6,
+  const plastronMat = patch(new THREE.MeshPhysicalMaterial({
+    map: plastronTexture(seed), roughness: 0.6, ...wet, clearcoat: 0.12,
   }), 'seaturtle-plastron');
-  const flipMat = patch(new THREE.MeshStandardMaterial({
-    map: flipperTexture(seed + 13), roughness: 0.62, side: THREE.DoubleSide,
-  }), 'seaturtle-flip');
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 0.2 });
+  const headMat = patch(new THREE.MeshPhysicalMaterial({
+    map: headTexture(seed), roughness: 0.62, ...wet, clearcoat: 0.15,
+  }), 'seaturtle-head');
+  const skinMat = patch(new THREE.MeshPhysicalMaterial({
+    map: skinTexture(seed), roughness: 0.66, ...wet, clearcoat: 0.12,
+  }), 'seaturtle-skin');
+  const finMat = patch(new THREE.MeshPhysicalMaterial({
+    map: flipperTexture(seed), roughness: 0.58, ...wet, clearcoat: 0.15, side: THREE.DoubleSide,
+  }), 'seaturtle-fin');
+  const eyeMat = patch(new THREE.MeshPhysicalMaterial({
+    color: 0x0c0a08, roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05,
+  }), 'seaturtle-eye');
 
   const g = new THREE.Group();
-  const shellY = swim ? 0.05 : 0.17;
-  const beltY = swim ? -0.03 : 0.09;
-
-  const shell = new THREE.Mesh(carapaceGeometry(), shellMat);
-  shell.scale.set(swim ? 0.5 : 0.48, swim ? 0.18 : 0.17, swim ? 0.4 : 0.38);
-  shell.position.y = shellY;
-  shell.castShadow = shadows;
-  g.add(shell);
-
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), plastronMat);
-  belly.scale.set(swim ? 0.44 : 0.42, swim ? 0.11 : 0.1, swim ? 0.35 : 0.33);
-  belly.position.y = beltY;
-  g.add(belly);
-
+  // the brains read head.position.y as an absolute (0.02 at sea, 0.13 ashore),
+  // so the body midline sits a centimetre under the head's rest height: ashore
+  // that puts the plastron a hair above the sand she is placed on
   const headY = swim ? 0.02 : 0.13;
-  // the head is a group so the eyes and lids duck with it when the brains
-  // lower it (freeze, breathe)
+  // ashore she is placed 5.5 cm over the sand: the body midline sits so the
+  // plastron rests a hair above it; at sea the midline is near the origin
+  const bodyY = swim ? headY - 0.01 : headY - 0.05;
+
+  const carapace = new THREE.Mesh(carapaceGeometry(), shellMat);
+  carapace.position.y = bodyY;
+  carapace.castShadow = shadows;
+  g.add(carapace);
+  const plastron = new THREE.Mesh(plastronGeometry(), plastronMat);
+  plastron.position.y = bodyY;
+  g.add(plastron);
+
+  // The head is a group the brains drive through head.position.y: 0.02 at
+  // sea and 0.13 ashore at rest, up to 8 cm more to breathe, 4 cm less to
+  // freeze. That number used to translate a sphere on a stub; a real neck is
+  // rooted inside the shell, so a translation would carry it up through the
+  // carapace. The group therefore pivots at the front rim and turns the
+  // brains' lift into a PITCH of the neck about that rim (updateMatrix below):
+  // the nose rises, the buried root stays put. The neck itself hangs from
+  // the opening between nuchal edge and plastron, below the rim.
+  // the neck's axis hangs 2 cm under the body midline whatever the build
+  const HEAD_PIVOT_X = 0.46, NAPE_X = 0.04, NECK_DROP = bodyY - 0.02 - headY;
   const head = new THREE.Group();
-  head.position.set(swim ? 0.58 : 0.56, headY, 0);
+  head.position.set(HEAD_PIVOT_X, headY, 0);
   g.add(head);
-  const skull = new THREE.Mesh(headGeometry(), skinMat);
-  skull.scale.set((swim ? 0.115 : 0.11) * 1.35, swim ? 0.115 : 0.11, swim ? 0.115 : 0.11);
+  const _hp = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hz = new THREE.Vector3(0, 0, 1);
+  head.updateMatrix = function () {
+    const lift = this.position.y - headY;
+    _hp.set(HEAD_PIVOT_X, headY, 0);
+    _hq.setFromAxisAngle(_hz, lift * 2.5);
+    this.matrix.compose(_hp, _hq, this.scale);
+    this.matrixWorldNeedsUpdate = true;
+  };
+  const skull = new THREE.Mesh(headGeometry(), headMat);
+  skull.position.set(NAPE_X, NECK_DROP, 0);
   skull.castShadow = shadows;
   head.add(skull);
-
-  // neck: a short skin sleeve from the shell mouth to the skull
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.16, 12), skinMat);
-  neck.rotation.z = Math.PI / 2 - 0.12;
-  neck.position.set(swim ? -0.12 : -0.12, -0.005, 0);
+  const neck = new THREE.Mesh(neckGeometry(), skinMat);
+  neck.position.set(NAPE_X, NECK_DROP, 0);
+  neck.castShadow = shadows;
   head.add(neck);
 
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 7), eyeMat);
-    eye.position.set(0.075, 0.028, 0.077 * s);
+  const eyeR = 0.016;
+  for (const sgn of [1, -1]) {
+    const at = new THREE.Vector3(), out = new THREE.Vector3();
+    headRing(0.42, sgn * 1.05, at);
+    out.set(0, at.y, at.z).normalize();
+    at.x += NAPE_X; at.y += NECK_DROP;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 12, 9), eyeMat);
+    eye.position.copy(at).addScaledVector(out, -eyeR * 0.4);
     head.add(eye);
-    // lid ridge over each eye
-    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 5, 8, Math.PI), skinMat);
-    lid.position.set(0.075, 0.032, 0.077 * s);
-    lid.rotation.set(Math.PI / 2 + s * 0.5, 0, 0.2);
+    const lid = new THREE.Mesh(new THREE.TorusGeometry(eyeR * 1.08, eyeR * 0.28, 6, 14), skinMat);
+    lid.position.copy(at).addScaledVector(out, -eyeR * 0.3);
+    lid.lookAt(lid.position.clone().add(out));
+    lid.scale.set(1.15, 0.9, 1);
     head.add(lid);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.004, 5, 4),
-      new THREE.MeshBasicMaterial({ color: 0xfff4dc }));
-    glint.position.set(0.083, 0.034, 0.083 * s);
-    head.add(glint);
   }
 
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 8), skinMat);
-  tail.rotation.z = Math.PI / 2;
-  tail.position.set(swim ? -0.52 : -0.5, swim ? -0.01 : 0.1, 0);
+  const tail = new THREE.Mesh(tailGeometry(), skinMat);
+  tail.position.set(-0.43, bodyY - 0.05, 0);
+  tail.rotation.z = -0.2;
   g.add(tail);
 
-  const flipY = swim ? -0.02 : 0.09;
-  const camber = swim ? 0.1 : 0.16;
-  const mk = (px, pz, splay, rear, m) => {
+  // the flippers: pivots in the bridge band at the shoulders and hips, where
+  // a real flipper comes out of the skin pocket between rim and plastron,
+  // each in a fleshy sleeve so the root reads as a limb leaving a body and
+  // not a blade hung under a shell. Blades run along local +x so the
+  // brains' rotation.z flaps and rotation.y sweeps them.
+  const flipY = bodyY - LIP * 0.5;
+  const camber = swim ? 0.08 : 0.12;
+  const mk = (spec, px, pz, splay, m, sleeve) => {
     const pivot = new THREE.Group();
     pivot.position.set(px, flipY, pz);
-    const f = new THREE.Mesh(
-      flipperGeo(rear ? (swim ? 0.26 : 0.24) : (swim ? 0.52 : 0.46), swim ? 0.32 : 0.30, rear, m, camber),
-      flipMat);
+    const f = new THREE.Mesh(flipperGeometry(spec, m, camber), finMat);
     f.castShadow = shadows;
     pivot.add(f);
     pivot.rotation.y = splay * m;
     g.add(pivot);
+    const pocket = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), skinMat);
+    pocket.scale.set(sleeve[0], sleeve[1], sleeve[2]);
+    pocket.position.set(px, flipY + 0.004, pz * 0.96);
+    pocket.castShadow = shadows;
+    g.add(pocket);
     return pivot;
   };
-  const frontX = swim ? 0.3 : 0.30, frontZ = swim ? 0.32 : 0.30;
-  const backX = swim ? -0.4 : -0.38, backZ = swim ? 0.24 : 0.22;
-  const frontL = mk(frontX, frontZ, swim ? -0.5 : -0.55, false, 1);
-  const frontR = mk(frontX, -frontZ, swim ? -0.5 : -0.55, false, -1);
-  const backL = mk(backX, backZ, -2.35, true, 1);
-  const backR = mk(backX, -backZ, -2.35, true, -1);
+  const frontL = mk(FRONT, 0.30, 0.335, -0.5, 1, [0.095, 0.04, 0.075]);
+  const frontR = mk(FRONT, 0.30, -0.335, -0.5, -1, [0.095, 0.04, 0.075]);
+  const backL = mk(REAR, -0.33, 0.20, -2.35, 1, [0.07, 0.034, 0.06]);
+  const backR = mk(REAR, -0.33, -0.20, -2.35, -1, [0.07, 0.034, 0.06]);
 
   return { group: g, head, frontL, frontR, backL, backR };
 }
 
-// The beach nester. Casts shadows; sits tall on her plastron for the crawl.
+// The beach nester. Casts shadows; sits on her plastron for the crawl.
 export function buildTurtleMesh() {
   return buildTurtleCore({ seed: 77, swim: false });
 }
