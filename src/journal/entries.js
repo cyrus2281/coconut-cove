@@ -181,6 +181,16 @@ export const PAGES = [
       'harmless and slow: pressed, it freezes, swells and hisses · its young are born live, not hatched',
     ],
   },
+  {
+    id: 'python', name: 'Bismarck ringed python', latin: 'Bothrochilus boa', habitat: 'interior',
+    // the plate frames the snake; the husk pile it lies in runs off the page
+    portrait: 'python', plateSkip: ['huskpile'], spots: one('python', 9),
+    facts: [
+      'a slender python of New Britain and New Ireland, up to two metres, glossy black with a rainbow sheen',
+      'the young are a different animal: bright orange ringed in black, darkening with every shed',
+      'a snake of coconut plantations, so often found in piles of husks that the guides say so · harmless, it never strikes',
+    ],
+  },
 
   // ----------------------------------------------------------------- cave
   {

@@ -168,6 +168,7 @@ export function surveyIsland({ maps = null, live = {}, seed = getSeed(), grid = 
   add('gecko', live.geckoRock, 'lizard rock');
   add('monitor', live.monitorDen, 'monitor burrow');
   add('boa', live.boaDen, ''); // the glyph alone: the pond's corner is lettered enough
+  add('python', live.pythonDen, 'husk pile');
 
   // where the path leaves the sand
   const first = ti.paths[0] && ti.paths[0].pts[0];
@@ -619,6 +620,25 @@ const GLYPH = {
     ctx.lineTo(s * 0.9, -s * 0.3);
     ctx.stroke();
   },
+  python(ctx, s) {
+    // a ringed python from above: a long slow S of a body drawn out of the
+    // heap, the head a small oval at the end of it, and two split husks
+    // lying beside the coil it came out of
+    ctx.beginPath();
+    ctx.moveTo(-s * 1.2, s * 0.55);
+    ctx.bezierCurveTo(-s * 0.7, -s * 0.2, -s * 0.2, s * 0.9, s * 0.3, s * 0.15);
+    ctx.bezierCurveTo(s * 0.6, -s * 0.3, s * 0.9, -s * 0.2, s * 1.1, -s * 0.5);
+    ctx.stroke();
+    ctx.beginPath(); // the head
+    ctx.ellipse(s * 1.17, -s * 0.6, s * 0.13, s * 0.085, -0.9, 0, Math.PI * 2);
+    ctx.stroke();
+    for (const [hx, hy, rot] of [[-s * 0.95, -s * 0.5, 0.4], [-s * 0.45, -s * 0.72, -0.5]]) {
+      ctx.beginPath(); // a split husk: half a bowl
+      ctx.ellipse(hx, hy, s * 0.24, s * 0.15, rot, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  },
   trailhead(ctx, s) {
     ctx.beginPath();
     ctx.moveTo(-s * 0.55, s * 0.55);
@@ -1057,7 +1077,7 @@ export function drawAtlas(canvas, opts = {}) {
   const PRIORITY = [
     'summit', 'peak', 'cay', 'pond', 'cave', 'aven', 'camp', 'fig', 'cairn',
     'wreck', 'lookout', 'trailhead', 'parrots', 'flyingfoxes', 'bats', 'crab', 'gecko',
-    'monitor', 'boa', 'stones', 'station', 'deepgarden', 'reef',
+    'monitor', 'boa', 'python', 'stones', 'station', 'deepgarden', 'reef',
   ];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
