@@ -51,7 +51,7 @@ const WAYS = {
   adult: {
     back: [0x17, 0x12, 0x10], flank: [0x28, 0x1e, 0x18], low: [0x56, 0x44, 0x34],
     belly: [0xcf, 0xc2, 0xa4], mottle: [0x3a, 0x2c, 0x22], lip: [0x9a, 0x8a, 0x70],
-    ring: [0x24, 0x1c, 0x17], iris: [0x3c, 0x2c, 0x1a],
+    ring: [0x10, 0x0c, 0x0a], trace: [0x4e, 0x36, 0x24], iris: [0x3c, 0x2c, 0x1a],
   },
   juvenile: {
     back: [0xd4, 0x5e, 0x14], flank: [0xe2, 0x80, 0x34], low: [0xe8, 0xa8, 0x62],
@@ -103,8 +103,10 @@ function paintSkin(way) {
 
   // the rings: 34 to 38 of them from the nape to the tail, each about as
   // wide as the orange between, a hair different every time. The adult keeps
-  // the same rings as a ghost of its youth: a few per cent darker, visible
-  // only where the light catches the flank.
+  // the same rings as faint traces of its youth, the way some real adults
+  // do: the rings a shade blacker than the ground and the gaps between them
+  // a shade warmer, the ghost of the orange, plainest low on the flank and
+  // gone over the ridge.
   const NB = 36, U0 = 0.052, U1 = 0.985;
   const SP = (U1 - U0) / NB;
   const rings = [];
@@ -147,7 +149,14 @@ function paintSkin(way) {
         dark = Math.max(dark, e * reach);
       }
       if (juvenile) col = mix(col, M.ring, dark * 0.96);
-      else col = mix(col, M.ring, dark * 0.35 * smoothstep(0.08, 0.3, a)); // the ghost of the rings
+      else {
+        // the traces: on the flank only, fading toward the belly plates and
+        // over the back, and only along the trunk (the neck and tail are plain)
+        const flank = smoothstep(0.06, 0.16, a) * (1 - 0.7 * smoothstep(0.30, 0.46, a))
+          * smoothstep(0.05, 0.14, u) * (1 - smoothstep(0.84, 0.94, u));
+        col = mix(col, M.trace, (1 - dark) * 0.30 * flank);
+        col = mix(col, M.ring, dark * 0.55 * flank);
+      }
       // the adult's black is not one black: under flat light the scales read
       // blue-purple here, green-bronze there, the oily look the film then
       // sharpens where the light rakes it
