@@ -229,15 +229,16 @@ are listed.
 ## The forest floor (and the night shift)
 
 - ✓ Coconut crab, ✓ mangrove monitor, ✓ fireflies, ✓ three frogs, ✓ New Guinea
-  ground boa.
+  ground boa, ✓ Bismarck ringed python.
 - ★ **Melanesian scrubfowl** — see Part 1.
 - **Northern pademelon** (*Thylogale browni*) — a small forest wallaby
   thumping through the undergrowth on New Britain and New Ireland (an ancient
   introduction, fossils on both islands).
 - **Feral pig** — carried in by Lapita people 3,000 years ago; rooting.
 - **Rats** — Bismarck giant rat (endemic), black-tailed mosaic-tailed rat.
-- ★ **Bismarck ringed python** (*Bothrochilus boa*) — juveniles ringed orange
-  and black, adults iridescent dark; "often found in piles of coconut husks".
+- ✓ **Bismarck ringed python** (*Bothrochilus boa*) — juveniles ringed orange
+  and black, adults iridescent dark; "often found in piles of coconut husks"
+  (denned in a husk pile in the palm grove, out on the grove floor at night).
   Also the Pacific ground boa and ✓ the viper-like **New Guinea ground boa**
   (*Candoia aspera*) that ambushes frogs (coiled on the pond's bank);
   amethystine python (Bismarck
@@ -560,7 +561,8 @@ are listed.
   banded sea krait hauled out.
 - **Forest and interior** — eclectus parrots, great flying fox camp,
   butterflies, fireflies, white-lipped tree frog, crab-eating frog, banded
-  bullfrog, New Guinea ground boa.
+  bullfrog, New Guinea ground boa, Bismarck ringed python (in the palm
+  grove's husk pile).
 - **Cave** — dusk bats, cave crickets, pale crab (plus the olm and glowworms,
   kept exceptions).
 - **Shallows** — silversides, bluespotted ribbontail ray, moon jellies.

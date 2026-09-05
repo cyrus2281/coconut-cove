@@ -333,6 +333,27 @@ export function makeAudit(deps) {
         }
       }
     }
+    // the ringed python: one per grove, its husk pile on level dry ground
+    // under the palms, never in the water, never far from home
+    const py = world.python;
+    if (py) {
+      if (!py.den) fails.push('palms with no python');
+      else {
+        const p = py.pos();
+        const dd = Math.hypot(p.x - py.den.x, p.z - py.den.z);
+        notes.python = { toTrunkM: +py.den.toTrunk.toFixed(1), nutsNear: py.den.nuts, denH: +py.den.h.toFixed(2), state: p.state, fromDenM: +dd.toFixed(1) };
+        if (![p.x, p.y, p.z].every(Number.isFinite)) fails.push('python NaN');
+        else {
+          if (py.den.toTrunk > 4.5 || py.den.toTrunk < 1.0) fails.push('python den ' + py.den.toTrunk.toFixed(1) + ' m from the nearest palm');
+          if (py.den.h < uniforms.uTide.value + 0.5) fails.push('python den in the swash');
+          if (islandNormal(py.den.x, py.den.z).y < 0.86) fails.push('python den on a slope');
+          if (lagoonFreeboard(py.den.x, py.den.z) < 0.5) fails.push('python den in the pond');
+          if (dd > 30) fails.push('python strayed from its grove');
+          if (islandHeight(p.x, p.z) < uniforms.uTide.value + 0.1) fails.push('python in the water');
+          if (p.y < islandHeight(p.x, p.z) - 0.05) fails.push('python under the ground');
+        }
+      }
+    }
     // hermits live on the wrack line: sand, dry, and never so far up the
     // beach that they have left it (they carry a house, they cannot outrun
     // a wave, so the band is pinned above the local run-up)

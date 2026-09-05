@@ -47,6 +47,7 @@ import { buildGeckos } from './world/gecko.js';
 import { buildMonitor } from './world/monitor.js';
 import { buildFrogs } from './world/frogs.js';
 import { buildGroundBoa } from './world/groundboa.js';
+import { buildRingedPython } from './world/python.js';
 import { buildHermits } from './world/hermits.js';
 import { buildBoat } from './world/boat.js';
 import { buildFish } from './world/fish.js';
@@ -240,6 +241,13 @@ function worldPhases(w) {
       scene.add(w.groundboa.group);
       w.hermits = buildHermits(player, footprints);
       scene.add(w.hermits.group);
+      // the ringed python dens in a husk pile under the palms: it wants the
+      // grove, the fallen nuts, and to keep clear of the camp, the hammock
+      // and the robber crab
+      w.python = buildRingedPython(player, w.palms, w.coconuts, sky, {
+        fires: w.campfire.fires, hammock: w.hammock, crabDen: w.coconutCrab.den, forest: w.forest,
+      });
+      scene.add(w.python.group);
     } },
     { label: 'seeding the reef', weight: 0.09, run() {
       w.fish = buildFish(player);
@@ -539,7 +547,7 @@ function disposeWorld() {
     world.coconuts.group, world.bottles.group, world.hammock.group,
     world.crabs.group,
     world.coconutCrab.group, world.parrots.group, world.flyingfoxes.group, world.gecko.group, world.monitor.group,
-    world.frogs.group, world.groundboa.group, world.hermits.group, world.fish.group, world.flyingfish.group,
+    world.frogs.group, world.groundboa.group, world.python.group, world.hermits.group, world.fish.group, world.flyingfish.group,
     world.birds.group, world.heron.group, world.turtles.group, world.hatchlings.group,
     world.reef.group, world.sealife.group, world.octopus.group, world.sculptures.group,
     world.lobsters.group, world.lionfish.group, world.cucumbers.group, world.seacrabs.group,
@@ -655,6 +663,8 @@ function rebuildShadowTrackers() {
   // the ground boa's root is parked at its head every frame; its reeds and
   // litter ride along in the sum but never move
   roots(world.groundboa.group);
+  // the ringed python's root likewise; its husk pile rides along, unmoving
+  roots(world.python.group);
   // the sea kraits' roots are parked at their heads every frame: they cast
   // whenever they lie out on sunlit rock or sand (their crevice stones ride
   // along in the sum, but stones never move)
@@ -783,6 +793,7 @@ function surveyThisIsland() {
       crabDen: world.coconutCrab.den,
       geckoRock: world.gecko.rock,
       boaDen: world.groundboa.den,
+      pythonDen: world.python.den,
       monitorDen: world.monitor.den,
       parrotRoost: world.parrots.center,
       foxCamp: world.flyingfoxes.camp,
@@ -1121,6 +1132,7 @@ function stepFrame(dt, render = true, real = dt) {
   world.monitor.update(t, dt);
   world.frogs.update(t, dt);
   world.groundboa.update(t, dt); // after the frogs: it reads who is calling
+  world.python.update(t, dt); // after the nuts: it goes to where they lie
   world.hammock.update(t, dt);
   world.swing.update(t, dt);
   sandcastles.update(t, dt);
@@ -1252,6 +1264,7 @@ window.__beach = {
   // cue the whole frog chorus right now (whatever the hour or the weather)
   frogsong: () => world.frogs.chorus(),
   get groundboa() { return world.groundboa; },
+  get python() { return world.python; },
   get hermits() { return world.hermits; },
   // the field journal: state(), survey(), unlock(id|'all'), reset(), open(),
   // close(), turn(n), goto(id), instant(), portrait(id)
@@ -1568,6 +1581,23 @@ window.__beach = {
     return {
       ...p, den: [+gb.den.x.toFixed(1), +gb.den.z.toFixed(1)],
       hint: "it freezes at 4 m and puffs at 2 · groundboa.force('shift') moves it along the bank",
+    };
+  },
+  // stand off the ringed python, looking down at its husk pile under the
+  // palms (or at wherever it has got to in the night). It freezes at 3.6 m
+  // and withdraws at 2, so the default keeps you just outside the freeze;
+  // __beach.python.force('shift' | 'home' | 'test' | 'freeze' | 'hide') pushes it.
+  pythonview(dist = 5, bearing = null) {
+    const py = world.python;
+    if (!py.den) return 'no palms, no python';
+    const p = py.pos();
+    const az = bearing === null ? -py.den.yaw + Math.PI : bearing; // from behind its facing, by default
+    const x = p.x + Math.cos(az) * dist, z = p.z + Math.sin(az) * dist;
+    const eyeY = Math.max(standHeight(x, z, -1e4), -1) + 1.66;
+    this.teleport(x, z, Math.atan2(-(p.x - x), -(p.z - z)), Math.atan2(p.y - eyeY, dist) * 0.9);
+    return {
+      ...p, den: [+py.den.x.toFixed(1), +py.den.z.toFixed(1)], nutsAtDen: py.den.nuts,
+      hint: "it freezes at 3.6 m and withdraws at 2 · python.force('shift') sends it out",
     };
   },
   // stand off the reef heron on the beach side, looking out at it against

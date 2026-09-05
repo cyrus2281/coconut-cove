@@ -240,6 +240,19 @@ Everything is generated at startup from seeded noise — geometry, textures
   hisses; press it and it withdraws slowly into its reeds, head last. It
   never strikes and never hurries: the real animal is harmless
   (`__beach.boaview()` stands you off it).
+- **The Bismarck ringed python** — one per island, denned in a heap of split
+  coconut husks under the palms, at the most nut-littered patch of grove
+  floor: a slender python a metre and a half to two metres long, glossy
+  blue-black with a paler belly and a rainbow sheen wherever the light rakes
+  its scales (the young are a different animal, bright orange ringed in
+  black). By day it lies coiled in the pocket of the pile, a glimpse of coils
+  between the husks and a head held up out of the middle. After dusk it works
+  the grove floor and the forest edge in a slow lateral crawl, fallen nut to
+  fallen nut, pausing over each with its tongue going, stopping now and then
+  to raise its head and hold it still to test the air, and crawls home to
+  coil before dawn. Walk up and it freezes; press it and it withdraws
+  unhurriedly into the husks, the head going down last. It never strikes and
+  never chases (`__beach.pythonview()` stands you off it).
 - **Hermit crabs** — one to three of them live on the drift line, each
   wearing a real beach shell: the same spiral the scatter litters the wrack
   with, tinted from the same palette. They amble slowly, because they are
@@ -803,6 +816,7 @@ __beach.parrotroost()           // stand under the parrots and send them across
 __beach.geckorock()             // stand off the gecko's boulder (.gecko.spook())
 __beach.monitorden()            // stand off the mangrove monitor (.monitor.spook() / .summon())
 __beach.boaview()               // stand off the ground boa on the pond's bank (.groundboa.force('shift' | 'puff' | 'hide'))
+__beach.pythonview()            // stand off the ringed python's husk pile in the grove (.python.force('shift' | 'home' | 'test' | 'hide'))
 __beach.postcard()              // compose the view into a postcard and download it
 __beach.postcard({save:false})  // ...leave it on window.__card instead, no file
 __beach.snorkel()               // float at the surface over a coral garden

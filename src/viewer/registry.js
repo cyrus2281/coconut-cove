@@ -38,6 +38,8 @@ import { buildShark } from '../creatures/shark.js';
 import { buildKrait, Trail } from '../creatures/krait.js';
 import { buildBoa, boaCoil, boaCoilR0, BOA_MORPHS } from '../creatures/boa.js';
 import { boaLitter } from '../world/groundboa.js';
+import { buildPython, pythonCoil, pythonCoilR0 } from '../creatures/python.js';
+import { huskPile } from '../world/python.js';
 import { buildWhaleSharkMesh } from '../creatures/whaleshark.js';
 import { hammerheadGeometry, hammerheadMaterial, poseAttribute } from '../creatures/hammerhead.js';
 import { buildDugongMesh } from '../creatures/dugong.js';
@@ -989,6 +991,106 @@ export const CREATURES = [
             if (state.hold > 0) { state.hold -= dt; wave.tongue = Math.abs(Math.sin(state.hold / 0.5 * Math.PI)); } else wave.tongue = 0;
           }
           rig.update(trail, wave);
+        },
+      };
+    },
+  },
+  {
+    id: 'python', label: 'Bismarck ringed python', section: 'interior', env: 'beach',
+    // the hides, the scale bump, the sheen map and the eyes are session-shared
+    // per colourway; the hulls, the eyes and the tongues rebuild per view, so
+    // the viewer may drop them
+    shared: true,
+    build(rand) {
+      const size = 0.95 + rand() * 0.15;
+      const adult = buildPython(size, 'adult');
+      // a hatchling-sized juvenile in its rings, brought out by its own pose
+      const young = buildPython(0.36 + rand() * 0.08, 'juvenile');
+      young.group.visible = false;
+      const root = new THREE.Group();
+      root.add(adult.group);
+      root.add(young.group);
+      const R0 = pythonCoilR0(size);
+      // the husk pile it lies in; the journal's plate frames the snake
+      root.add(huskPile(rand, 0, 0, () => 0, R0));
+      const mk = (rig, sz) => ({
+        rig, size: sz, L: rig.len, R: rig.extent.down, trail: new Trail(300),
+        wave: { amp: 0, waves: 1.3, phase: 0, lift: 0, tongue: 0, girth: 1 },
+        head: new THREE.Vector3(), prev: new THREE.Vector3(),
+      });
+      const A = mk(adult, size), J = mk(young, 0.4);
+      // it opens head up beside the pile (the journal's plate is drawn from
+      // the opening pose, and coiled it is mostly husk)
+      const state = { anim: 'headup', was: null, u: 0, hold: 0, tongueT: 2 };
+      // the crawl: the head threads a slow figure of eight out past the pile,
+      // at the brain's unhurried pace; the juvenile the same path at its scale
+      const crawlAt = (S, k, u, out) => out.set(0.8 * k * Math.sin(u) + 1.25, S.R, 0.45 * k * Math.sin(2 * u) + 0.95);
+      // head up: a sinuous body laid out beside the pile, the front lifted still
+      const layS = (S) => {
+        const pts = [];
+        for (let i = 0; i <= 120; i++) {
+          const x = 0.9 - S.L * 0.92 + (S.L * 0.92) * i / 120;
+          pts.push({ x, y: S.R, z: 1.2 + 0.09 * Math.sin(x * 5.5) });
+        }
+        S.trail.reset(pts[0].x, pts[0].y, pts[0].z, 1, 0, 0, S.L);
+        S.trail.lay(pts);
+      };
+      const enter = (anim, from) => {
+        const juvenile = anim === 'juvenile';
+        adult.group.visible = !juvenile;
+        young.group.visible = juvenile;
+        const S = juvenile ? J : A;
+        if (anim === 'crawl' || juvenile) {
+          state.u = 0;
+          crawlAt(S, juvenile ? 0.5 : 1, 0, S.head);
+          S.prev.copy(S.head);
+          S.trail.reset(S.head.x, S.head.y, S.head.z, 1, 0, 0, S.L);
+          S.wave.amp = 0.75; S.wave.waves = 1.3; S.wave.lift = 0.014 * S.size;
+        } else if (anim === 'headup') {
+          layS(S);
+          S.wave.amp = 0; S.wave.waves = 1.3;
+        } else if (from === null || from !== 'coil') {
+          // the brain's coil, laid all at once in the pile's pocket
+          const c = pythonCoil(0, -R0, 0, size, () => 0, S.R, 1);
+          const p0 = c.pts[0];
+          S.trail.reset(p0.x, p0.y, p0.z, 1, 0, 0, S.L);
+          S.trail.lay(c.pts);
+          S.wave.amp = 0; S.wave.waves = 1.5;
+        }
+      };
+      return {
+        object: root,
+        anims: [
+          { id: 'headup', label: 'head up' },
+          { id: 'coil', label: 'coiled in the husks' },
+          { id: 'crawl', label: 'crawl' },
+          { id: 'juvenile', label: 'juvenile' },
+        ],
+        state,
+        tick(t, dt) {
+          if (state.anim !== state.was) { enter(state.anim, state.was); state.was = state.anim; }
+          const a = state.anim;
+          const S = a === 'juvenile' ? J : A;
+          if (a === 'crawl' || a === 'juvenile') {
+            state.u += dt * (a === 'juvenile' ? 0.22 : 0.14);
+            crawlAt(S, a === 'juvenile' ? 0.5 : 1, state.u, S.head);
+            // the brain's phase rule: wavelengths times the way made, over the length
+            const spd = S.head.distanceTo(S.prev) / Math.max(dt, 1e-4);
+            S.prev.copy(S.head);
+            S.wave.phase += dt * (Math.PI * 2 * 1.3 * spd * 1.9 / S.L);
+            S.trail.push(S.head.x, S.head.y, S.head.z);
+          } else if (a === 'headup') {
+            state.u += dt;
+            S.wave.lift += (0.10 * S.size + 0.003 * Math.sin(state.u * 0.5) - S.wave.lift) * Math.min(dt * 1.4, 1);
+          } else {
+            // resting in the pocket: the head up out of the middle, a slow breath
+            state.u += dt;
+            S.wave.lift += (0.05 * S.size + 0.002 * Math.sin(state.u * 0.25) - S.wave.lift) * Math.min(dt * 2, 1);
+          }
+          state.tongueT -= dt;
+          if (state.tongueT <= 0) { state.hold = 0.45 * (a === 'crawl' || a === 'juvenile' ? 1 : 2); state.tongueT = (a === 'headup' ? 2 : 4) + Math.random() * 4; }
+          if (state.hold > 0) { state.hold -= dt; S.wave.tongue = Math.abs(Math.sin(state.hold / 0.45 * Math.PI)); } else S.wave.tongue = 0;
+          S.rig.update(S.trail, S.wave);
         },
       };
     },
